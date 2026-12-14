@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>운해 위의 하루 — Karst Timelapse</title>
+<meta name="claude:search" content="A generative WebGL timelapse of a full day over karst peaks rising out of a sea of clouds. The sun rises on the left, arcs across the sky and sets on the right while clouds drift through the valleys, with stars and a moon at night. Viewers can pause, scrub the time of day and change the speed. A procedural landscape animation, like a mountain sunrise timelapse.">
+
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #ui {
+    position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px; border-radius: 999px;
+    background: rgba(10, 12, 16, 0.42); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #e9e4da; font: 500 13px/1 -apple-system, "Helvetica Neue", "Apple SD Gothic Neo", sans-serif;
+    letter-spacing: 0.02em; transition: opacity .6s ease; user-select: none; -webkit-user-select: none;
+  }
+  #ui.hidden { opacity: 0; pointer-events: none; }
+  #ui button {
+    background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+    padding: 6px 4px; min-width: 28px;
+  }
+  #ui button.on { color: #ffd59a; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; }
+  #scrub { width: min(42vw, 320px); accent-color: #ffd59a; }
+  .speeds { display: flex; gap: 2px; opacity: .85; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <span id="clock">05:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="시간">
+  <div class="speeds">
+    <button data-s="0.25">¼×</button><button data-s="0.5">½×</button>
+    <button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button>
+  </div>
+</div>
+
+<script id="vs" type="x-shader">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="common" type="x-shader">
+precision highp float;
+#define N 7
+#define HORIZON 0.55
+float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise1(float x){ float i = floor(x), f = fract(x); float u = f * f * (3.0 - 2.0 * f); return mix(hash11(i), hash11(i + 1.0), u); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p){
+  float s = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 5; i++){ s += a * vnoise(p); p = m * p; a *= 0.5; }
+  return s;
+}
+// layer i : 0 = farthest, N-1 = nearest
+float layerF(float i){ return i / float(N - 1); }
+float layerBase(float f){ return mix(0.53, 0.06, pow(f, 0.85)); }
+float layerAmp(float f){ return mix(0.05, 0.36, pow(f, 1.2)); }
+</script>
+
+<!-- Pass 1: mountain ridge heights, one texel per screen column per layer (run on resize only) -->
+<script id="fsHeight" type="x-shader">
+uniform vec2 uRes;
+float smax(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
+float karst(float x, float seed){
+  float h = 0.0;
+  float id = floor(x);
+  for (int k = -2; k <= 2; k++){
+    float c  = id + float(k);
+    float r1 = hash11(c * 1.13 + seed);
+    float r2 = hash11(c * 2.71 + seed * 1.7 + 5.3);
+    float r3 = hash11(c * 3.97 + seed * 2.3 + 11.1);
+    float r4 = hash11(c * 5.31 + seed * 3.1 + 17.7);
+    float r5 = hash11(c * 7.07 + seed * 0.7 + 23.9);
+    if (r4 < 0.14) continue;                       // empty cell -> valley
+    float center = c + 0.5 + (r1 - 0.5) * 0.8;
+    float w = 0.34 + r2 * 0.45;
+    float H = 0.3 + 0.7 * r3;
+    float d = (x - center) / w;
+    d *= d > 0.0 ? (1.0 + (r5 - 0.5) * 0.6) : (1.0 - (r5 - 0.5) * 0.6); // lean
+    float dome = pow(max(1.0 - d * d, 0.0), 0.75);
+    float cone = pow(max(1.0 - sqrt(d * d + 0.02), 0.0), 1.0);
+    h = smax(h, H * mix(dome, cone, fract(r5 * 7.3)), 0.12);
+  }
+  return h;
+}
+void main(){
+  float x = gl_FragCoord.x / uRes.y;
+  float i = floor(gl_FragCoord.y);
+  float f = layerF(i);
+  float dens = mix(16.0, 3.2, f);
+  float seed = i * 17.13 + 3.0;
+  float h = karst(x * dens, seed);
+  h = smax(h, 0.55 * karst(x * dens * 2.1 + 7.7, seed + 41.0), 0.1);
+  h += 0.06 * noise1(x * dens * 0.35 + seed);
+  h += (noise1(x * dens * 18.0 + seed) - 0.5) * 0.012 * smoothstep(0.02, 0.08, h);
+  float top = clamp(layerBase(f) + layerAmp(f) * h, 0.0, 0.9999);
+  float hi = floor(top * 255.0) / 255.0;
+  float lo = fract(top * 255.0);
+  gl_FragColor = vec4(hi, lo, 0.0, 1.0);
+}
+</script>
+
+<!-- Pass 2: scene (sky, sun, mountains, sea of clouds). alpha = sky visibility -->
+<script id="fsScene" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uH;
+uniform float uTime, uE, uSunInt, uMoonInt, uStars, uCover;
+uniform vec2 uSun, uMoon;
+uniform vec3 uSunCol, uSkyZ, uSkyH, uAmb;
+
+float topAt(float i, float px){
+  vec4 t = texture2D(uH, vec2(px / uRes.x, (i + 0.5) / float(N)));
+  return t.r + t.g / 255.0;
+}
+
+vec3 skyCol(vec2 p, float dSun){
+  float h = clamp((p.y - HORIZON) / (1.0 - HORIZON), 0.0, 1.0);
+  vec3 c = mix(uSkyH, uSkyZ, pow(h, 0.6));
+  float pre = smoothstep(-0.2, 0.02, uE);
+  c += uSunCol * (0.45 * exp(-dSun * 4.0) + 0.18 * exp(-dSun * 1.2)) * pre;
+  c += uSunCol * smoothstep(0.03, 0.016, dSun) * uSunInt * (1.5 + 1.5 * smoothstep(0.0, 0.2, uE));
+  float dMoon = length(p - uMoon);
+  c += vec3(0.9, 0.92, 1.0) * smoothstep(0.018, 0.015, dMoon) * uMoonInt;
+  c += vec3(0.3, 0.35, 0.5) * exp(-dMoon * 12.0) * uMoonInt * 0.3;
+  vec2 g = p * 260.0;
+  float r = hash12(floor(g));
+  float st = step(0.9965, r) * smoothstep(0.35, 0.0, length(fract(g) - 0.5));
+  st *= 0.55 + 0.45 * sin(uTime * 3.0 + r * 100.0);
+  c += st * uStars * smoothstep(0.0, 0.15, h) * 0.9;
+  return c;
+}
+
+void main(){
+  vec2 p = gl_FragCoord.xy / uRes.y;
+  vec2 toSun = uSun - p;
+  float dSun = length(toSun);
+  vec2 sdir = toSun / max(dSun, 1e-4);
+  vec3 hazeCol = uSkyH * 0.92 + uAmb * 0.1 + uSunCol * uSunInt * 0.55 * exp(-dSun * 2.2);
+  float reach = mix(0.45, 0.12, clamp(uE, 0.0, 1.0));
+
+  vec3 col = vec3(0.0);
+  float T = 1.0;
+
+  for (int k = 0; k < N; k++){
+    float fi = float(N - 1 - k);
+    float f = layerF(fi);
+    float base = layerBase(f), amp = layerAmp(f);
+    float hz = mix(0.82, 0.04, pow(f, 0.6));
+
+    // ---- sea of clouds in front of this layer ----
+    float sc = mix(7.0, 1.6, f);
+    float wind = uTime * mix(0.012, 0.05, f);
+    float ctop = base + amp * (0.18 + 0.55 * fbm(vec2(p.x * sc * 0.8 - wind, fi * 7.3 + uTime * 0.015))) * uCover + 0.012 * (1.0 - f);
+    if (p.y < ctop + 0.08){
+      float thick = 0.04 + 0.1 * f;
+      float d = smoothstep(ctop + 0.004, ctop - thick, p.y);
+      float n = fbm(vec2(p.x * sc * 1.4 - wind * 1.3, p.y * sc * 4.5 + fi * 3.1 - uTime * 0.01));
+      float a = clamp(d * (0.3 + 1.1 * n), 0.0, 1.0) * mix(0.8, 0.98, d);
+      float wisp = smoothstep(0.5, 0.85, n) * smoothstep(ctop + 0.07, ctop, p.y) * (1.0 - d) * 0.45;
+      a = max(a, wisp) * mix(0.75, 1.0, uCover);
+      if (a > 0.002){
+        float sh = 0.0;
+        if (uSunInt > 0.0){
+          for (int s = 1; s <= 8; s++){
+            vec2 q = p + sdir * reach * float(s) / 8.0;
+            float pxq = q.x * uRes.y;
+            float occ = smoothstep(-0.002, 0.01, topAt(fi, pxq) - q.y);
+            if (fi > 0.0) occ = max(occ, 0.7 * smoothstep(-0.002, 0.01, topAt(fi - 1.0, pxq) - q.y));
+            sh = max(sh, occ * (1.0 - float(s) / 10.0));
+          }
+        }
+        float light = (1.0 - sh * 0.8 * uSunInt) * (0.55 + 0.45 * (1.0 - d));
+        vec3 lit = uSunCol * uSunInt * 1.25 + uAmb * 1.2;
+        vec3 shd = uAmb * 0.9 + uSkyH * 0.25;
+        vec3 cc = mix(shd, lit, light);
+        cc += uSunCol * uSunInt * 0.6 * exp(-dSun * 2.8) * (1.0 - sh) * (0.4 + 0.6 * (1.0 - a));
+        cc = mix(cc, hazeCol, hz * 0.7);
+        col += T * a * cc; T *= 1.0 - a;
+      }
+    }
+
+    // ---- karst mountain layer ----
+    float px = gl_FragCoord.x;
+    float top = topAt(fi, px);
+    float soft = mix(4.0, 1.3, f);
+    float ma = (clamp((topAt(fi, px - 1.0) - p.y) * uRes.y / soft + 0.5, 0.0, 1.0)
+              + clamp((top - p.y) * uRes.y / soft + 0.5, 0.0, 1.0) * 2.0
+              + clamp((topAt(fi, px + 1.0) - p.y) * uRes.y / soft + 0.5, 0.0, 1.0)) * 0.25;
+    if (ma > 0.0){
+      float slope = (topAt(fi, px + 2.0) - topAt(fi, px - 2.0)) * uRes.y * 0.25;
+      float facing = clamp(slope * sign(p.x - uSun.x) * 0.6, 0.0, 1.0);
+      float depth = top - p.y;
+      float rim = exp(-max(depth, 0.0) * mix(140.0, 55.0, f)) * uSunInt * (0.25 + 0.75 * facing);
+      float v = clamp((p.y - base) / max(top - base, 1e-3), 0.0, 1.0);
+      float tex = vnoise(vec2(p.x * mix(260.0, 70.0, f), p.y * mix(90.0, 30.0, f)));
+      vec3 rock = vec3(0.03, 0.04, 0.035) * (0.8 + 0.4 * tex)
+                + uAmb * 0.12 * (0.6 + 0.4 * facing)
+                + uSunCol * rim * 0.9;
+      float hzA = mix(min(1.0, hz + 0.25), hz, smoothstep(0.0, 0.35, v));
+      float veil = exp(-dSun * 4.5) * uSunInt * (1.0 - smoothstep(0.1, 0.5, uE)) * 0.7;
+      hzA = max(hzA, veil * (1.0 - 0.5 * f));
+      col += T * ma * mix(rock, hazeCol, hzA); T *= 1.0 - ma;
+    }
+    if (T < 0.005) break;
+  }
+
+  // ---- distant cloud sea at the horizon ----
+  if (T > 0.005){
+    float hn = fbm(vec2(p.x * 12.0 - uTime * 0.008, 3.0));
+    float hy = HORIZON + 0.02 * (hn - 0.5);
+    float ha = smoothstep(hy + 0.03, hy - 0.025, p.y);
+    col += T * ha * mix(skyCol(p, dSun), hazeCol, 0.5); T *= 1.0 - ha;
+  }
+
+  col += T * skyCol(p, dSun);
+  col = vec3(1.0) - exp(-col * 1.25);
+  gl_FragColor = vec4(col, T);
+}
+</script>
+
+<!-- Pass 3: god rays (radial blur toward the sun) + grade -->
+<script id="fsFinal" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uScene;
+uniform vec2 uSunUV;
+uniform float uRay, uT;
+uniform vec3 uRayCol;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 col = texture2D(uScene, uv).rgb;
+  if (uRay > 0.001){
+    vec2 delta = (uv - uSunUV) / 56.0 * 0.95;
+    vec2 c = uv; float ill = 1.0; vec3 acc = vec3(0.0);
+    for (int i = 0; i < 56; i++){
+      c -= delta;
+      vec4 s = texture2D(uScene, c);
+      float l = dot(s.rgb, vec3(0.3, 0.59, 0.11));
+      acc += s.rgb * mix(0.2, 1.0, s.a) * smoothstep(0.5, 1.0, l) * ill;
+      ill *= 0.966;
+    }
+    col += acc * uRay * 0.04 * uRayCol;
+  }
+  col *= 1.0 - 0.35 * pow(length(uv - 0.5) * 1.2, 2.5);
+  col += (hash12(gl_FragCoord.xy + fract(uT) * 613.0) - 0.5) * 0.025;
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false });
+  if (!gl) { document.body.innerHTML = '<p style="color:#ccc;font:14px sans-serif;padding:20px">WebGL을 지원하지 않는 브라우저입니다.</p>'; return; }
+
+  const src = id => document.getElementById(id).textContent;
+  const common = src('common');
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, src('vs')));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, common + src(fsId)));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  const P_H = program('fsHeight'), P_S = program('fsScene'), P_F = program('fsFinal');
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTarget(w, h, filter) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, w, h };
+  }
+  function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } }
+
+  const LAYERS = 7;
+  let W = 0, H = 0, heightT = null, sceneT = null;
+  function resize() {
+    const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = Math.min(maxTex, Math.floor(innerWidth * dpr));
+    H = Math.min(maxTex, Math.floor(innerHeight * dpr));
+    canvas.width = W; canvas.height = H;
+    freeTarget(heightT); freeTarget(sceneT);
+    heightT = makeTarget(W, LAYERS, gl.NEAREST);
+    sceneT = makeTarget(W, H, gl.LINEAR);
+    gl.useProgram(P_H.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, heightT.fb);
+    gl.viewport(0, 0, W, LAYERS);
+    gl.uniform2f(P_H.u.uRes, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  // ---------- day cycle (t: 0 = midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset) ----------
+  const mix = (a, b, t) => a + (b - a) * t;
+  const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+  const add3 = (a, b, s = 1) => a.map((v, i) => v + b[i] * s);
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+  const NZ = [0.008, 0.012, 0.03], TZ = [0.22, 0.2, 0.36], DZ = [0.32, 0.5, 0.78];
+  const NH = [0.03, 0.04, 0.075], BH = [0.12, 0.16, 0.3], TH = [1.0, 0.5, 0.22], DH = [0.88, 0.86, 0.8], GH = [1.0, 0.8, 0.52];
+  const SUN_LOW = [1.0, 0.42, 0.12], SUN_MID = [1.0, 0.76, 0.46], SUN_HIGH = [1.0, 0.96, 0.88];
+
+  function dayState(t) {
+    const a = (t - 0.25) * Math.PI * 2;
+    const e = Math.sin(a);
+    const dayF = ss(-0.05, 0.35, e);
+    const twA = ss(-0.3, -0.02, e);
+    const gold = Math.exp(-Math.pow((e - 0.1) / 0.16, 2));
+    const skyZ = mix3(mix3(NZ, TZ, twA), DZ, dayF);
+    let skyH = mix3(mix3(mix3(NH, BH, ss(-0.32, -0.14, e)), TH, ss(-0.14, 0.0, e)), DH, dayF);
+    skyH = mix3(skyH, GH, gold * 0.55);
+    const sunCol = mix3(mix3(SUN_LOW, SUN_MID, ss(0.0, 0.25, e)), SUN_HIGH, ss(0.25, 0.7, e));
+    const sunInt = ss(-0.03, 0.06, e);
+    const moonInt = ss(0.0, 0.15, -e) * 0.6;
+    const tw = Math.exp(-Math.pow(e / 0.12, 2));
+    let amb = mix3([0.02, 0.028, 0.05], [0.32, 0.36, 0.42], dayF);
+    amb = add3(amb, [0.25, 0.15, 0.18], tw * 0.6);
+    amb = add3(amb, [0.04, 0.05, 0.08], moonInt);
+    const aspect = W / H;
+    const sun = [aspect * (0.5 - 0.45 * Math.cos(a)), 0.55 + 0.42 * Math.sin(a)];
+    const moon = [aspect * (0.5 - 0.5 * Math.cos(a + Math.PI)), 0.55 + 0.36 * Math.sin(a + Math.PI)];
+    return {
+      e, skyZ, skyH, sunCol, sunInt, moonInt, amb, sun, moon,
+      stars: ss(-0.05, -0.25, e),
+      cover: mix(1.0, 0.6, ss(0.25, 0.8, e)),          // the cloud sea thins at midday
+      ray: sunInt * mix(1.0, 0.2, ss(0.1, 0.6, e)),
+    };
+  }
+
+  // ---------- state & UI ----------
+  const qs = new URLSearchParams(location.search);
+  let dayT = qs.has('t') ? parseFloat(qs.get('t')) : 0.2;
+  let playing = !qs.has('pause');
+  let speed = 1;
+  const DAY_SECONDS = 48;                 // one day at 1x
+  let cloudTime = 30;
+
+  const ui = document.getElementById('ui');
+  const playBtn = document.getElementById('play');
+  const clock = document.getElementById('clock');
+  const scrub = document.getElementById('scrub');
+  if (qs.get('ui') === '0') ui.classList.add('hidden');
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  setPlaying(playing);
+  playBtn.onclick = () => setPlaying(!playing);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  let scrubbing = false;
+  scrub.addEventListener('input', () => { scrubbing = true; dayT = scrub.value / 1000; });
+  scrub.addEventListener('change', () => { scrubbing = false; });
+
+  let idle;
+  function wake() {
+    if (qs.get('ui') === '0') return;
+    ui.classList.remove('hidden');
+    clearTimeout(idle);
+    idle = setTimeout(() => ui.classList.add('hidden'), 3000);
+  }
+  ['pointermove', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, wake));
+  wake();
+  addEventListener('keydown', ev => {
+    if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
+    else if (ev.code === 'ArrowRight') dayT = (dayT + 1 / 48) % 1;
+    else if (ev.code === 'ArrowLeft') dayT = (dayT - 1 / 48 + 1) % 1;
+    else if (ev.key === 'f' || ev.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+  });
+
+  // test hook
+  window.__karst = { set(t, c) { dayT = t; if (c !== undefined) cloudTime = c; }, pause() { setPlaying(false); } };
+
+  // ---------- render loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing && !scrubbing) {
+      dayT = (dayT + dt * speed / DAY_SECONDS) % 1;
+      cloudTime += dt * speed;
+    }
+    const s = dayState(dayT);
+
+    gl.useProgram(P_S.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heightT.tex);
+    const u = P_S.u;
+    gl.uniform1i(u.uH, 0);
+    gl.uniform2f(u.uRes, W, H);
+    gl.uniform1f(u.uTime, cloudTime);
+    gl.uniform1f(u.uE, s.e);
+    gl.uniform1f(u.uSunInt, s.sunInt);
+    gl.uniform1f(u.uMoonInt, s.moonInt);
+    gl.uniform1f(u.uStars, s.stars);
+    gl.uniform1f(u.uCover, s.cover);
+    gl.uniform2f(u.uSun, s.sun[0], s.sun[1]);
+    gl.uniform2f(u.uMoon, s.moon[0], s.moon[1]);
+    gl.uniform3fv(u.uSunCol, s.sunCol);
+    gl.uniform3fv(u.uSkyZ, s.skyZ);
+    gl.uniform3fv(u.uSkyH, s.skyH);
+    gl.uniform3fv(u.uAmb, s.amb);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(P_F.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+    const f = P_F.u;
+    gl.uniform1i(f.uScene, 0);
+    gl.uniform2f(f.uRes, W, H);
+    gl.uniform2f(f.uSunUV, s.sun[0] * H / W, s.sun[1]);
+    gl.uniform1f(f.uRay, s.ray);
+    gl.uniform1f(f.uT, now / 1000);
+    gl.uniform3fv(f.uRayCol, s.sunCol);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (!scrubbing) scrub.value = Math.round(dayT * 1000);
+    const mins = Math.floor(dayT * 24 * 60);
+    clock.textContent = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>운해 위의 하루 — 카르스트 타임랩스</title>
+<meta name="claude:search" content="운해 위로 솟은 카르스트 봉우리들 위에서 하루가 흘러가는 8비트 도트 그림 타임랩스입니다. 아래 콘솔에는 그림이 바뀔 때마다 그 프레임을 만든 함수와 값이 표시됩니다. 해가 왼쪽에서 떠올라 하늘을 가로질러 오른쪽으로 지고, 골짜기 사이로 구름이 흐르며, 밤에는 별과 달이 뜹니다. 재생을 멈추거나 시간대를 옮기고 속도를 ¼배부터 16배까지 바꿀 수 있습니다. 레트로 게임 화면 같은 절차적 풍경 애니메이션입니다.">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e9e4da;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #14171c; border-top: 2px solid #2a2f38; border-bottom: 2px solid #2a2f38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+                padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #ffd23f; }
+  #bar button:focus-visible { outline: 2px solid #ffd23f; }
+  #clock { min-width: 40px; text-align: center; color: #ffd23f; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd23f; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0b0d10; color: #8fe39b; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #5b6573; }          /* 주석 */
+  #con .k { color: #e9e4da; }          /* 변수 이름 */
+  #con .v { color: #ffd23f; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #ffd23f; color: #0b0d10; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 30px; height: clamp(240px, 38vh, 440px); } #bar button { padding: 8px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <span id="clock">05:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="시간">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
+
+<script id="vs" type="x-shader">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="common" type="x-shader">
+precision highp float;
+#define N 7
+#define HORIZON 0.55
+float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise1(float x){ float i = floor(x), f = fract(x); float u = f * f * (3.0 - 2.0 * f); return mix(hash11(i), hash11(i + 1.0), u); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p){
+  float s = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 5; i++){ s += a * vnoise(p); p = m * p; a *= 0.5; }
+  return s;
+}
+// 레이어 i : 0 = 가장 먼 산, N-1 = 가장 가까운 산
+float layerF(float i){ return i / float(N - 1); }
+float layerBase(float f){ return mix(0.53, 0.06, pow(f, 0.85)); }
+float layerAmp(float f){ return mix(0.05, 0.36, pow(f, 1.2)); }
+</script>
+
+<!-- 1단계: 산 능선 높이 계산. 레이어마다 화면 가로 픽셀 1개당 텍셀 1개 (화면 크기가 바뀔 때만 실행) -->
+<script id="fsHeight" type="x-shader">
+uniform vec2 uRes;
+float smax(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
+float karst(float x, float seed){
+  float h = 0.0;
+  float id = floor(x);
+  for (int k = -2; k <= 2; k++){
+    float c  = id + float(k);
+    float r1 = hash11(c * 1.13 + seed);
+    float r2 = hash11(c * 2.71 + seed * 1.7 + 5.3);
+    float r3 = hash11(c * 3.97 + seed * 2.3 + 11.1);
+    float r4 = hash11(c * 5.31 + seed * 3.1 + 17.7);
+    float r5 = hash11(c * 7.07 + seed * 0.7 + 23.9);
+    if (r4 < 0.14) continue;                       // 빈 칸 -> 골짜기
+    float center = c + 0.5 + (r1 - 0.5) * 0.8;
+    float w = 0.34 + r2 * 0.45;
+    float H = 0.3 + 0.7 * r3;
+    float d = (x - center) / w;
+    d *= d > 0.0 ? (1.0 + (r5 - 0.5) * 0.6) : (1.0 - (r5 - 0.5) * 0.6); // 봉우리 기울기
+    float dome = pow(max(1.0 - d * d, 0.0), 0.75);
+    float cone = pow(max(1.0 - sqrt(d * d + 0.02), 0.0), 1.0);
+    h = smax(h, H * mix(dome, cone, fract(r5 * 7.3)), 0.12);
+  }
+  return h;
+}
+void main(){
+  float x = gl_FragCoord.x / uRes.y;
+  float i = floor(gl_FragCoord.y);
+  float f = layerF(i);
+  float dens = mix(16.0, 3.2, f);
+  float seed = i * 17.13 + 3.0;
+  float h = karst(x * dens, seed);
+  h = smax(h, 0.55 * karst(x * dens * 2.1 + 7.7, seed + 41.0), 0.1);
+  h += 0.06 * noise1(x * dens * 0.35 + seed);
+  h += (noise1(x * dens * 18.0 + seed) - 0.5) * 0.012 * smoothstep(0.02, 0.08, h);
+  float top = clamp(layerBase(f) + layerAmp(f) * h, 0.0, 0.9999);
+  float hi = floor(top * 255.0) / 255.0;
+  float lo = fract(top * 255.0);
+  gl_FragColor = vec4(hi, lo, 0.0, 1.0);
+}
+</script>
+
+<!-- 2단계: 장면 (하늘, 해, 산, 운해). 알파 = 하늘이 보이는 정도 -->
+<script id="fsScene" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uH;
+uniform float uTime, uE, uSunInt, uMoonInt, uStars, uCover;
+uniform vec2 uSun, uMoon;
+uniform vec3 uSunCol, uSkyZ, uSkyH, uAmb;
+
+float topAt(float i, float px){
+  vec4 t = texture2D(uH, vec2(px / uRes.x, (i + 0.5) / float(N)));
+  return t.r + t.g / 255.0;
+}
+
+vec3 skyCol(vec2 p, float dSun){
+  float h = clamp((p.y - HORIZON) / (1.0 - HORIZON), 0.0, 1.0);
+  vec3 c = mix(uSkyH, uSkyZ, pow(h, 0.6));
+  float pre = smoothstep(-0.2, 0.02, uE);
+  c += uSunCol * (0.45 * exp(-dSun * 4.0) + 0.18 * exp(-dSun * 1.2)) * pre;
+  c += uSunCol * smoothstep(0.03, 0.016, dSun) * uSunInt * (1.5 + 1.5 * smoothstep(0.0, 0.2, uE));
+  float dMoon = length(p - uMoon);
+  c += vec3(0.9, 0.92, 1.0) * smoothstep(0.018, 0.015, dMoon) * uMoonInt;
+  c += vec3(0.3, 0.35, 0.5) * exp(-dMoon * 12.0) * uMoonInt * 0.3;
+  float r = hash12(floor(gl_FragCoord.xy));
+  float st = step(0.995, r) * step(-0.3, sin(uTime * 2.0 + r * 90.0));
+  c += st * uStars * smoothstep(0.0, 0.15, h) * 0.9;
+  return c;
+}
+
+void main(){
+  vec2 p = gl_FragCoord.xy / uRes.y;
+  vec2 toSun = uSun - p;
+  float dSun = length(toSun);
+  vec2 sdir = toSun / max(dSun, 1e-4);
+  vec3 hazeCol = uSkyH * 0.92 + uAmb * 0.1 + uSunCol * uSunInt * 0.55 * exp(-dSun * 2.2);
+  float reach = mix(0.45, 0.12, clamp(uE, 0.0, 1.0));
+
+  vec3 col = vec3(0.0);
+  float T = 1.0;
+
+  for (int k = 0; k < N; k++){
+    float fi = float(N - 1 - k);
+    float f = layerF(fi);
+    float base = layerBase(f), amp = layerAmp(f);
+    float hz = mix(0.82, 0.04, pow(f, 0.6));
+
+    // ---- 이 레이어 앞의 운해 ----
+    float sc = mix(7.0, 1.6, f);
+    float wind = uTime * mix(0.012, 0.05, f);
+    float ctop = base + amp * (0.18 + 0.55 * fbm(vec2(p.x * sc * 0.8 - wind, fi * 7.3 + uTime * 0.015))) * uCover + 0.012 * (1.0 - f);
+    if (p.y < ctop + 0.08){
+      float thick = 0.04 + 0.1 * f;
+      float d = smoothstep(ctop + 0.004, ctop - thick, p.y);
+      float n = fbm(vec2(p.x * sc * 1.4 - wind * 1.3, p.y * sc * 4.5 + fi * 3.1 - uTime * 0.01));
+      float a = clamp(d * (0.3 + 1.1 * n), 0.0, 1.0) * mix(0.8, 0.98, d);
+      float wisp = smoothstep(0.5, 0.85, n) * smoothstep(ctop + 0.07, ctop, p.y) * (1.0 - d) * 0.45;
+      a = max(a, wisp) * mix(0.75, 1.0, uCover);
+      if (a > 0.002){
+        float sh = 0.0;
+        if (uSunInt > 0.0){
+          for (int s = 1; s <= 8; s++){
+            vec2 q = p + sdir * reach * float(s) / 8.0;
+            float pxq = q.x * uRes.y;
+            float occ = smoothstep(-0.002, 0.01, topAt(fi, pxq) - q.y);
+            if (fi > 0.0) occ = max(occ, 0.7 * smoothstep(-0.002, 0.01, topAt(fi - 1.0, pxq) - q.y));
+            sh = max(sh, occ * (1.0 - float(s) / 10.0));
+          }
+        }
+        float light = (1.0 - sh * 0.8 * uSunInt) * (0.55 + 0.45 * (1.0 - d));
+        vec3 lit = uSunCol * uSunInt * 1.25 + uAmb * 1.2;
+        vec3 shd = uAmb * 0.9 + uSkyH * 0.25;
+        vec3 cc = mix(shd, lit, light);
+        cc += uSunCol * uSunInt * 0.6 * exp(-dSun * 2.8) * (1.0 - sh) * (0.4 + 0.6 * (1.0 - a));
+        cc = mix(cc, hazeCol, hz * 0.7);
+        col += T * a * cc; T *= 1.0 - a;
+      }
+    }
+
+    // ---- 카르스트 산 레이어 ----
+    float px = gl_FragCoord.x;
+    float top = topAt(fi, px);
+    float ma = step(p.y, top);                     // 도트 그림처럼 경계를 딱 떨어지게
+    if (ma > 0.0){
+      float slope = (topAt(fi, px + 1.0) - topAt(fi, px - 1.0)) * uRes.y * 0.5;
+      // 해 바로 아래에서 밝기가 뒤집히지 않도록 좌우 판정을 넓은 그라데이션으로 처리
+      float side = clamp((p.x - uSun.x) / mix(0.12, 0.6, clamp(uE, 0.0, 1.0)), -1.0, 1.0);
+      side = side * (1.5 - 0.5 * side * side);
+      float facing = clamp(slope * side * 0.6, 0.0, 1.0);
+      float depth = top - p.y;
+      float rim = exp(-max(depth, 0.0) * mix(140.0, 55.0, f)) * uSunInt * (0.25 + 0.75 * facing);
+      float v = clamp((p.y - base) / max(top - base, 1e-3), 0.0, 1.0);
+      float tex = vnoise(vec2(p.x * mix(120.0, 40.0, f), p.y * mix(45.0, 16.0, f)));
+      vec3 rock = vec3(0.03, 0.04, 0.035) * (0.8 + 0.4 * tex)
+                + uAmb * 0.12 * (0.6 + 0.4 * facing)
+                + uSunCol * rim * 0.9;
+      float hzA = mix(min(1.0, hz + 0.25), hz, smoothstep(0.0, 0.35, v));
+      float veil = exp(-dSun * 4.5) * uSunInt * (1.0 - smoothstep(0.1, 0.5, uE)) * 0.7;
+      hzA = max(hzA, veil * (1.0 - 0.5 * f));
+      col += T * ma * mix(rock, hazeCol, hzA); T *= 1.0 - ma;
+    }
+    if (T < 0.005) break;
+  }
+
+  // ---- 지평선의 먼 운해 ----
+  if (T > 0.005){
+    float hn = fbm(vec2(p.x * 12.0 - uTime * 0.008, 3.0));
+    float hy = HORIZON + 0.02 * (hn - 0.5);
+    float ha = smoothstep(hy + 0.03, hy - 0.025, p.y);
+    col += T * ha * mix(skyCol(p, dSun), hazeCol, 0.5); T *= 1.0 - ha;
+  }
+
+  col += T * skyCol(p, dSun);
+  col = vec3(1.0) - exp(-col * 1.25);
+  gl_FragColor = vec4(col, T);
+}
+</script>
+
+<!-- 3단계: 빛내림 (해 방향 방사형 블러) + 8비트 색 (채널당 6단계 216색, 바이어 4×4 디더링) -->
+<script id="fsFinal" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uScene;
+uniform vec2 uSunUV;
+uniform float uRay, uT;
+uniform vec3 uRayCol;
+float bayer2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 col = texture2D(uScene, uv).rgb;
+  if (uRay > 0.001){
+    vec2 delta = (uv - uSunUV) / 56.0 * 0.95;
+    vec2 c = uv; float ill = 1.0; vec3 acc = vec3(0.0);
+    for (int i = 0; i < 56; i++){
+      c -= delta;
+      vec4 s = texture2D(uScene, c);
+      float l = dot(s.rgb, vec3(0.3, 0.59, 0.11));
+      acc += s.rgb * mix(0.2, 1.0, s.a) * smoothstep(0.5, 1.0, l) * ill;
+      ill *= 0.966;
+    }
+    col += acc * uRay * 0.04 * uRayCol;
+  }
+  col *= 1.0 - 0.35 * pow(length(uv - 0.5) * 1.2, 2.5);
+  // 빨강·초록·파랑 각 6단계 = 216색 (1바이트 안에 들어가는 8비트 팔레트)
+  // 세 채널의 계단 간격이 같아서 회색이 색 얼룩으로 깨지지 않음
+  float b = (bayer4(gl_FragCoord.xy) - 0.5) * 0.85 + 0.5;
+  col = floor(clamp(col, 0.0, 1.0) * 5.0 + b) / 5.0;
+  gl_FragColor = vec4(min(col, 1.0), 1.0);
+}
+</script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false });
+  if (!gl) { document.body.innerHTML = '<p style="color:#ccc;font:14px sans-serif;padding:20px">WebGL을 지원하지 않는 브라우저입니다.</p>'; return; }
+
+  const src = id => document.getElementById(id).textContent;
+  const common = src('common');
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, src('vs')));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, common + src(fsId)));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  const P_H = program('fsHeight'), P_S = program('fsScene'), P_F = program('fsFinal');
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTarget(w, h, filter) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, w, h };
+  }
+  function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } }
+
+  const LAYERS = 7;
+  let W = 0, H = 0, heightT = null, sceneT = null;
+  const PIX_H = 160;                       // 도트 화면의 세로 픽셀 수
+  const stage = document.getElementById('stage');
+  let dot = 2;                               // 도트 1개가 차지하는 실제 화면 픽셀 수
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const sw = Math.max(1, stage.clientWidth), sh = Math.max(1, stage.clientHeight);
+    dot = Math.max(2, Math.round(sh * dpr / PIX_H));
+    W = Math.ceil(sw * dpr / dot);
+    H = Math.ceil(sh * dpr / dot);
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = (W * dot / dpr) + 'px';
+    canvas.style.height = (H * dot / dpr) + 'px';
+    freeTarget(heightT); freeTarget(sceneT);
+    heightT = makeTarget(W, LAYERS, gl.NEAREST);
+    sceneT = makeTarget(W, H, gl.LINEAR);
+    gl.useProgram(P_H.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, heightT.fb);
+    gl.viewport(0, 0, W, LAYERS);
+    gl.uniform2f(P_H.u.uRes, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  // ---------- 하루 주기 (t: 0 = 자정, 0.25 일출, 0.5 정오, 0.75 일몰) ----------
+  const mix = (a, b, t) => a + (b - a) * t;
+  const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+  const add3 = (a, b, s = 1) => a.map((v, i) => v + b[i] * s);
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+  const NZ = [0.02, 0.03, 0.09], TZ = [0.22, 0.2, 0.36], DZ = [0.32, 0.5, 0.78];
+  const NH = [0.07, 0.09, 0.18], BH = [0.12, 0.16, 0.3], TH = [1.0, 0.5, 0.22], DH = [0.88, 0.86, 0.8], GH = [1.0, 0.8, 0.52];
+  const SUN_LOW = [1.0, 0.42, 0.12], SUN_MID = [1.0, 0.76, 0.46], SUN_HIGH = [1.0, 0.96, 0.88];
+
+  function dayState(t) {
+    const a = (t - 0.25) * Math.PI * 2;
+    const e = Math.sin(a);
+    const dayF = ss(-0.05, 0.35, e);
+    const twA = ss(-0.3, -0.02, e);
+    const gold = Math.exp(-Math.pow((e - 0.1) / 0.16, 2));
+    const skyZ = mix3(mix3(NZ, TZ, twA), DZ, dayF);
+    let skyH = mix3(mix3(mix3(NH, BH, ss(-0.32, -0.14, e)), TH, ss(-0.14, 0.0, e)), DH, dayF);
+    skyH = mix3(skyH, GH, gold * 0.55);
+    const sunCol = mix3(mix3(SUN_LOW, SUN_MID, ss(0.0, 0.25, e)), SUN_HIGH, ss(0.25, 0.7, e));
+    const sunInt = ss(-0.03, 0.06, e);
+    const moonInt = ss(0.0, 0.15, -e) * 0.6;
+    const tw = Math.exp(-Math.pow(e / 0.12, 2));
+    let amb = mix3([0.06, 0.07, 0.14], [0.32, 0.36, 0.42], dayF);
+    amb = add3(amb, [0.25, 0.15, 0.18], tw * 0.6);
+    amb = add3(amb, [0.04, 0.05, 0.08], moonInt);
+    const aspect = W / H;
+    const sun = [aspect * (0.5 - 0.45 * Math.cos(a)), 0.55 + 0.42 * Math.sin(a)];
+    const moon = [aspect * (0.5 - 0.5 * Math.cos(a + Math.PI)), 0.55 + 0.36 * Math.sin(a + Math.PI)];
+    return {
+      e, skyZ, skyH, sunCol, sunInt, moonInt, amb, sun, moon,
+      stars: ss(-0.05, -0.25, e),
+      cover: mix(1.0, 0.6, ss(0.25, 0.8, e)),          // 한낮에는 운해가 옅어짐
+      ray: sunInt * mix(1.0, 0.2, ss(0.1, 0.6, e)),
+    };
+  }
+
+  // ---------- 상태와 조작 화면 ----------
+  const qs = new URLSearchParams(location.search);
+  let dayT = qs.has('t') ? parseFloat(qs.get('t')) : 0.2;
+  let playing = !qs.has('pause');
+  let speed = 1;
+  const DAY_SECONDS = 48;                 // 1배속 기준 하루 길이(초)
+  let cloudTime = 30;
+
+  const playBtn = document.getElementById('play');
+  const clock = document.getElementById('clock');
+  const scrub = document.getElementById('scrub');
+  if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  setPlaying(playing);
+  playBtn.onclick = () => setPlaying(!playing);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  let scrubbing = false;
+  scrub.addEventListener('input', () => { scrubbing = true; dayT = scrub.value / 1000; });
+  scrub.addEventListener('change', () => { scrubbing = false; });
+
+  addEventListener('keydown', ev => {
+    if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
+    if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
+    else if (ev.code === 'ArrowRight') dayT = (dayT + 1 / 48) % 1;
+    else if (ev.code === 'ArrowLeft') dayT = (dayT - 1 / 48 + 1) % 1;
+    else if (ev.key === 'f' || ev.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    }
+  });
+
+  // ---------- 콘솔: 그림이 바뀔 때마다 그 프레임을 만든 함수와 값 ----------
+  const con = document.getElementById('con');
+  const hhmm = t => { const m = Math.floor(t * 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const f2 = x => (x < 0 ? '' : ' ') + x.toFixed(2);
+  const f3 = x => (x < 0 ? '' : ' ') + x.toFixed(3);
+  const q8 = c =>                            // 화면과 같은 8비트(216색) 팔레트 색으로 변환
+    '#' + c.map(v => (Math.round(Math.min(1, Math.max(0, v)) * 5) * 51).toString(16).padStart(2, '0')).join('').toUpperCase();
+  function phaseOf(t, e) {
+    if (e < -0.25) return '밤';
+    if (e < -0.03) return t < 0.5 ? '여명' : '황혼';
+    if (e < 0.15) return t < 0.5 ? '일출' : '일몰';
+    return Math.abs(t - 0.5) < 0.03 ? '정오' : '낮';
+  }
+  // [이름, 식, 값 계산, 주석]
+  const ROWS = [
+    ['t',      '',                                   (s, t) => f3(t),                      '하루 진행도 (0 자정 · 0.5 정오)'],
+    ['a',      '(t - 0.25) * 2π',                    s => f3(s.a),                         '해의 회전각'],
+    ['e',      'sin(a)',                             s => f3(s.e),                         '해 고도 (+ 낮 / - 밤)'],
+    ['sun',    '(0.5-0.45cos a, 0.55+0.42sin a)',    s => `(${Math.round(s.sun[0] * H)}, ${Math.round(H - s.sun[1] * H)})px`, '해 위치 (도트 좌표)'],
+    ['sunInt', 'ss(-0.03, 0.06, e)',                 s => f2(s.sunInt),                    '햇빛 세기'],
+    ['sunCol', 'mix3(LOW, MID, HIGH ← e)',           s => 'SW' + q8(s.sunCol),           '햇빛 색'],
+    ['skyZ',   'mix3(밤, 노을, 낮 ← e).천정',        s => 'SW' + q8(s.skyZ),             '하늘 위쪽 색'],
+    ['skyH',   'mix3(밤, 노을, 낮 ← e).지평',        s => 'SW' + q8(s.skyH),             '지평선 색'],
+    ['cover',  'mix(1.0, 0.6, ss(0.25, 0.8, e))',    s => f2(s.cover),                     '운해 두께'],
+    ['ray',    'sunInt * mix(1, 0.2, ss(.1,.6,e))',  s => f2(s.ray),                       '빛내림 세기'],
+    ['stars',  'ss(-0.05, -0.25, e)',                s => f2(s.stars),                     '별 밝기'],
+    ['moon',   'ss(0, 0.15, -e) * 0.6',              s => f2(s.moonInt),                   '달빛'],
+  ];
+  const NO_FLASH = new Set(['t', 'a', 'e', 'sun']);    // 매 프레임 바뀌는 값은 깜빡이지 않음
+  const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  con.innerHTML =
+    `<span class="c">// karst.render() — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> · <span id="cphase">-</span></span>\n` +
+    '<div class="grid">' +
+    ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
+    `</div><span class="c">// 출력: ${PIX_H}px 도트 · 216색 팔레트 · 바이어 4×4 디더링</span>\n<span class="c">// 단계 기록</span>\n<span id="log"></span>`;
+  const valEls = ROWS.map((_, i) => document.getElementById('v' + i));
+  const cntEl = document.getElementById('cnt'), ctimeEl = document.getElementById('ctime'),
+        cphaseEl = document.getElementById('cphase'), logEl = document.getElementById('log');
+  const prev = [];
+  let imgCount = 0, lastKey = '', lastPhase = '', lastConsole = 0;
+  const logLines = [];
+  function flash(el) { el.classList.remove('chg'); void el.offsetWidth; el.classList.add('chg'); }
+  function updateConsole(s, now) {
+    const key = dayT.toFixed(5) + '|' + W + 'x' + H;
+    if (key === lastKey) return;          // 그림이 그대로면 콘솔도 그대로
+    lastKey = key;
+    imgCount++;
+    const ph = phaseOf(dayT, s.e);
+    if (ph !== lastPhase) {
+      if (lastPhase) {
+        logLines.push(`[${hhmm(dayT)}] ${lastPhase} → ${ph}  하늘 ${q8(s.skyH)} · 햇빛 ${q8(s.sunCol)}`);
+        if (logLines.length > 4) logLines.shift();
+        logEl.textContent = logLines.join('\n');
+        flash(logEl);
+      }
+      lastPhase = ph;
+    }
+    if (now - lastConsole < 80) return;   // 글자 갱신은 초당 12번 정도로 제한
+    lastConsole = now;
+    cntEl.textContent = String(imgCount).padStart(6, '0');
+    ctimeEl.textContent = hhmm(dayT);
+    cphaseEl.textContent = ph;
+    ROWS.forEach((r, i) => {
+      const v = r[2](s, dayT);
+      if (v === prev[i]) return;
+      prev[i] = v;
+      const el = valEls[i];
+      if (v.startsWith('SW')) {
+        const hex = v.slice(2);
+        el.innerHTML = `<span class="sw" style="background:${hex}"></span> ${hex}`;
+      } else el.textContent = v;
+      if (!NO_FLASH.has(r[0])) flash(el);
+    });
+  }
+
+  // 테스트용 연결 고리
+  window.__karst = { set(t, c) { dayT = t; if (c !== undefined) cloudTime = c; }, pause() { setPlaying(false); } };
+
+  // ---------- 렌더 루프 ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing && !scrubbing) {
+      dayT = (dayT + dt * speed / DAY_SECONDS) % 1;
+      cloudTime += dt * speed;
+    }
+    const s = dayState(dayT);
+    s.a = (dayT - 0.25) * Math.PI * 2;
+
+    gl.useProgram(P_S.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, heightT.tex);
+    const u = P_S.u;
+    gl.uniform1i(u.uH, 0);
+    gl.uniform2f(u.uRes, W, H);
+    gl.uniform1f(u.uTime, cloudTime);
+    gl.uniform1f(u.uE, s.e);
+    gl.uniform1f(u.uSunInt, s.sunInt);
+    gl.uniform1f(u.uMoonInt, s.moonInt);
+    gl.uniform1f(u.uStars, s.stars);
+    gl.uniform1f(u.uCover, s.cover);
+    gl.uniform2f(u.uSun, s.sun[0], s.sun[1]);
+    gl.uniform2f(u.uMoon, s.moon[0], s.moon[1]);
+    gl.uniform3fv(u.uSunCol, s.sunCol);
+    gl.uniform3fv(u.uSkyZ, s.skyZ);
+    gl.uniform3fv(u.uSkyH, s.skyH);
+    gl.uniform3fv(u.uAmb, s.amb);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(P_F.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+    const f = P_F.u;
+    gl.uniform1i(f.uScene, 0);
+    gl.uniform2f(f.uRes, W, H);
+    gl.uniform2f(f.uSunUV, s.sun[0] * H / W, s.sun[1]);
+    gl.uniform1f(f.uRay, s.ray);
+    gl.uniform1f(f.uT, now / 1000);
+    gl.uniform3fv(f.uRayCol, s.sunCol);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (!scrubbing) scrub.value = Math.round(dayT * 1000);
+    clock.textContent = hhmm(dayT);
+    updateConsole(s, now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
