@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>말티재</title>
+<meta name="claude:search" content="굽이굽이 S자로 휘어지는 고갯길을 자동차들이 오르내리는 낮 풍경을 코드로 그린 16비트·8비트 도트 애니메이션입니다. 산들바람에 숲의 나뭇잎이 물결처럼 흔들리고, 역광 빛내림이 골짜기로 떨어집니다. 차들은 헤어핀 커브에서 속도를 줄이고 앞차와 간격을 지킵니다. 아래 콘솔에는 바람과 각 차량의 속도, 커브 곡률, 상태를 계산하는 함수와 값이 표시됩니다. 재생 속도, 바람 세기, 차량 수를 바꿀 수 있습니다.">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e9e4da;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #14171c; border-top: 2px solid #2a2f38; border-bottom: 2px solid #2a2f38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; overflow-x: auto; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+                padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #ffd23f; }
+  #bar .box { color: #8fe39b; border: 1px solid #2f3a33 !important; padding: 4px 5px !important; min-height: 0 !important; }
+  #bar button:focus-visible { outline: 2px solid #ffd23f; }
+  #clock { min-width: 40px; text-align: center; color: #ffd23f; }
+  .grow { flex: 1 1 auto; }
+  .grp { display: flex; gap: 1px; align-items: center; }
+  #ncar { min-width: 2ch; text-align: center; color: #ffd23f; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0b0d10; color: #8fe39b; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #5b6573; }          /* 주석 */
+  #con .k { color: #e9e4da; }          /* 변수 이름 */
+  #con .v { color: #ffd23f; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  #con .up { color: #8fd0ff; } #con .dn { color: #ff9f7a; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #ffd23f; color: #0b0d10; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 30px; height: clamp(240px, 38vh, 440px); } #bar button { padding: 8px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <button id="bit" class="box" aria-label="색 단계 전환 (8비트/16비트)">16비트</button>
+  <span id="clock">00:00</span>
+  <button id="wind" class="box" aria-label="바람 세기 전환">바람 중</button>
+  <div class="grp" aria-label="차량 수">
+    <button id="carDn" aria-label="차량 줄이기">－</button><span id="ncar">8</span><span>대</span><button id="carUp" aria-label="차량 늘리기">＋</button>
+  </div>
+  <span class="grow"></span>
+  <div class="grp" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
+
+<script id="vs" type="x-shader">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="common" type="x-shader">
+precision highp float;
+float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise1(float x){ float i = floor(x), f = fract(x); float u = f * f * (3.0 - 2.0 * f); return mix(hash11(i), hash11(i + 1.0), u); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p){
+  float s = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 4; i++){ s += a * vnoise(p); p = m * p; a *= 0.5; }
+  return s;
+}
+</script>
+
+<!-- 1단계: 장면 (하늘, 먼 산, 숲, 길·차 레이어, 앞쪽 나무). 알파 = 하늘이 보이는 정도 -->
+<script id="fsScene" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uLayer;      // 자바스크립트가 매 프레임 그리는 길·차·마을 (도트 좌표 그대로)
+uniform float uTime, uWind, uGustX;
+uniform vec2 uSun;
+
+const vec3 SKY_Z = vec3(0.22, 0.45, 0.80);
+const vec3 SKY_H = vec3(0.78, 0.85, 0.89);
+const vec3 SUN_C = vec3(1.00, 0.92, 0.74);
+
+float ridge(float x){ return noise1(x) * 0.6 + noise1(x * 2.3 + 3.1) * 0.3 + noise1(x * 5.1 + 7.7) * 0.1; }
+
+// 돌풍: 오른쪽으로 흘러가는 바람 띠
+float gustAt(vec2 p){
+  float g = vnoise(vec2(p.x * 1.8 - uGustX, p.y * 1.5 + 3.7));
+  return smoothstep(0.35, 0.85, g) * uWind;
+}
+
+// 나무 꼭대기가 이어진 능선 (둥근 수관을 겹쳐 만든 윤곽)
+float crownLine(float x, float seed){
+  float id = floor(x), h = 0.0;
+  for (int k = -1; k <= 1; k++){
+    float c = id + float(k);
+    float r = 0.45 + 0.35 * hash11(c * 1.7 + seed);
+    float cx = c + 0.5 + (hash11(c * 3.1 + seed) - 0.5) * 0.5;
+    float d = (x - cx) / r;
+    h = max(h, (0.55 + 0.45 * hash11(c * 5.3 + seed)) * sqrt(max(1.0 - d * d, 0.0)));
+  }
+  return h;
+}
+
+float crownN(vec2 q){ return vnoise(q) * 0.55 + vnoise(q * 2.13 + 7.1) * 0.3 + vnoise(q * 4.7 + 3.3) * 0.15; }
+
+vec3 leafRamp(float l, float hv, float au){
+  vec3 c0 = vec3(0.04, 0.10, 0.05);
+  vec3 c1 = mix(vec3(0.13, 0.28, 0.09), vec3(0.08, 0.22, 0.13), hv);
+  vec3 c2 = mix(vec3(0.46, 0.58, 0.18), vec3(0.32, 0.50, 0.17), hv);
+  vec3 c3 = vec3(0.78, 0.84, 0.40);
+  vec3 c = l < 0.33 ? mix(c0, c1, l / 0.33) : (l < 0.66 ? mix(c1, c2, (l - 0.33) / 0.33) : mix(c2, c3, (l - 0.66) / 0.34));
+  vec3 a = l < 0.5 ? mix(vec3(0.16, 0.06, 0.04), vec3(0.55, 0.20, 0.10), l * 2.0)
+                   : mix(vec3(0.55, 0.20, 0.10), vec3(0.90, 0.58, 0.32), l * 2.0 - 1.0);
+  return mix(c, a, au);
+}
+
+// 숲 지붕: 수관 노이즈 + 해 쪽(위) 엠보싱 + 바람에 흔들리는 좌표
+vec3 canopy(vec2 p, float sc, float amp, float seed){
+  float g = gustAt(p);
+  vec2 q = vec2(p.x, p.y * 1.25) * sc;
+  float ph = vnoise(q * 0.37 + seed) * 6.2832;
+  q += vec2(sin(uTime * 2.2 + ph), 0.45 * cos(uTime * 1.6 + ph * 1.3)) * amp * (0.2 + g);
+  float c = crownN(q);
+  float e = c - crownN(q + vec2(0.06, 0.32));          // 위쪽(해 쪽)으로 낮아지면 빛을 받음
+  float l = clamp(0.46 + 2.4 * e + 0.6 * (c - 0.5), 0.0, 1.0);
+  l *= 0.45 + 0.55 * smoothstep(0.18, 0.42, c);        // 수관 사이 틈은 어둡게
+  l *= 0.72 + 0.5 * fbm(p * 3.0 + seed);                // 비탈의 큰 명암
+  float hv = vnoise(q * 0.21 + seed * 1.3);
+  float au = smoothstep(0.86, 0.93, vnoise(q * 0.45 + seed + 19.0)) * 0.7;
+  vec3 col = leafRamp(l, hv, au);
+  col = mix(col, vec3(0.74, 0.82, 0.58), g * 0.25 * smoothstep(0.45, 0.9, l));   // 바람에 뒤집힌 잎 뒷면
+  return col;
+}
+
+vec3 sky(vec2 p, float dSun){
+  float h = clamp((p.y - 0.62) / 0.38, 0.0, 1.0);
+  vec3 c = mix(SKY_H, SKY_Z, pow(h, 0.7));
+  vec2 cq = vec2(p.x * 1.4 - uTime * 0.006, p.y * 7.0);
+  float n = fbm(cq + vec2(fbm(cq * 0.5 + 4.0) * 1.6, 0.0));
+  float cl = smoothstep(0.58, 0.82, n) * smoothstep(0.80, 0.94, p.y);
+  vec3 cloudC = mix(vec3(0.93, 0.94, 0.96), SUN_C * 1.15, exp(-dSun * 3.0));
+  c = mix(c, cloudC, cl * 0.7);
+  c += SUN_C * (0.45 * exp(-dSun * 9.0) + 0.10 * exp(-dSun * 2.0));
+  c += SUN_C * smoothstep(0.030, 0.022, dSun) * 2.0;
+  return c;
+}
+
+void main(){
+  float A = uRes.x / uRes.y;
+  vec2 p = gl_FragCoord.xy / uRes.y;          // 세로 1 기준 좌표
+  float u = p.x / A;                          // 가로 0~1
+  float dSun = length(p - uSun);
+  float px = 1.0 / uRes.y;                    // 도트 1개 크기
+  vec3 hazeC = mix(vec3(0.62, 0.74, 0.82), SKY_H, 0.4) + SUN_C * 0.16 * exp(-dSun * 2.6);
+  float valley = exp(-abs(u - 0.58) * 7.0);   // 해가 내려앉는 골짜기
+
+  vec3 col = sky(p, dSun);
+  float skyA = 1.0;
+
+  // ---- 먼 산 3겹 (푸른 대기 원근, 위는 진하고 아래 골짜기는 안개) ----
+  for (int i = 0; i < 3; i++){
+    float fi = float(i);
+    float x = u * (4.0 + 2.0 * fi) + 1.0 + 6.0 * fi;
+    float top = 0.735 - 0.028 * fi + (0.045 + 0.012 * fi) * (ridge(x) + 0.35 * pow(noise1(x * 3.7), 3.0))
+              - 0.035 * exp(-pow((u - 0.56) / 0.14, 2.0));
+    if (p.y < top){
+      vec3 c = mix(vec3(0.28, 0.40, 0.57), hazeC, 0.58 - 0.16 * fi);
+      c = mix(c, hazeC, smoothstep(top - 0.01, top - 0.05, p.y) * 0.55);      // 골짜기 안개
+      c += SUN_C * 0.10 * exp(-(top - p.y) / px * 0.8) * (0.5 + valley);   // 역광 능선
+      col = c; skyA = 0.0;
+    }
+  }
+
+  // ---- 중간 능선 (V자 골짜기, 흐린 숲) ----
+  {
+    float tl = 0.615 + 0.15 * pow(smoothstep(0.52, 0.0, u), 1.1);
+    float tr = 0.615 + 0.19 * smoothstep(0.62, 1.0, u);
+    float top = max(tl, tr) + 0.010 * crownLine(u * A * 70.0, 2.0);
+    if (p.y < top){
+      vec3 c = canopy(p, 110.0, 0.2, 5.0) * vec3(0.75, 0.92, 1.1);
+      float hz = 0.6 + 0.12 * smoothstep(0.62, 0.8, p.y);
+      c = mix(c, hazeC, hz) + SUN_C * 0.18 * exp(-(top - p.y) / px * 0.7);
+      col = c; skyA = 0.0;
+    }
+  }
+
+  // ---- 가까운 능선 (길이 놓인 비탈) ----
+  {
+    float tl = 0.47 + 0.24 * pow(smoothstep(0.46, 0.0, u), 0.9);
+    float tr = 0.44 + 0.34 * smoothstep(0.60, 1.04, u);
+    float g = gustAt(p);
+    float sway = sin(uTime * 2.0 + u * 40.0) * 0.12 * (0.2 + g);
+    float top = max(tl, tr) + 0.016 * crownLine(u * A * 44.0 + sway, 7.0);
+    if (p.y < top){
+      float sc = mix(18.0, 85.0, smoothstep(0.02, 0.62, p.y));
+      vec3 c = canopy(p, sc, 0.28, 11.0);
+      c += SUN_C * 0.10 * valley * smoothstep(0.25, 0.6, p.y);
+      float hz = 0.05 + 0.42 * smoothstep(0.05, 0.62, p.y);
+      c = mix(c, hazeC, hz) + SUN_C * 0.22 * exp(-(top - p.y) / px * 0.8);
+      col = c; skyA = 0.0;
+    }
+  }
+
+  // ---- 길·차·마을 레이어 (나무 그림자가 바람에 흔들리며 드리움) ----
+  vec4 L = texture2D(uLayer, gl_FragCoord.xy / uRes);
+  if (L.a > 0.0){
+    vec2 dq = vec2(p.x * 38.0, p.y * 60.0);
+    float g = gustAt(p);
+    dq.x += sin(uTime * 2.4 + dq.y * 0.3) * 0.25 * (0.2 + g);
+    float sh = smoothstep(0.60, 0.66, fbm(dq));
+    vec3 c = L.rgb * (1.0 - 0.22 * sh * vec3(1.0, 0.92, 1.05));
+    c = mix(c, hazeC, 0.04 + 0.42 * smoothstep(0.1, 0.62, p.y));
+    col = mix(col, c, L.a);
+  }
+
+  // ---- 길 끝을 가리는 마을 앞 숲 ----
+  {
+    float top = 0.616 - 25.0 * (u - 0.52) * (u - 0.52) + 0.006 * crownLine(u * A * 80.0, 13.0);
+    if (p.y < top && p.y > 0.5){
+      vec3 c = canopy(p, 85.0, 0.25, 17.0);
+      c = mix(c, hazeC, 0.48) + SUN_C * 0.2 * exp(-(top - p.y) / px * 0.8);
+      col = c;
+    }
+  }
+
+  // ---- 앞쪽 나무 (화면 아래와 오른쪽 비탈, 가장 크게 흔들림) ----
+  {
+    float g = gustAt(p);
+    float sway = sin(uTime * 1.8 + noise1(u * 9.0) * 6.28) * 0.22 * (0.2 + g);
+    float top = 0.055 + 0.05 * ridge(u * 6.0 + 2.0) + 0.10 * smoothstep(0.18, 0.0, u)
+              + 0.62 * smoothstep(0.74, 1.08, u);
+    top += 0.045 * crownLine(u * A * 13.0 + sway, 3.0) + 0.02 * crownLine(u * A * 27.0 + sway * 1.6, 9.0);
+    if (p.y < top){
+      vec3 c = canopy(p, 15.0, 0.38, 23.0);
+      float d = (top - p.y) / px;
+      c *= 0.75 + 0.25 * smoothstep(0.0, 0.25, p.y);
+      c += SUN_C * 0.28 * exp(-d * 0.6);                  // 역광 테두리
+      c = mix(c, hazeC, 0.04 + 0.2 * smoothstep(0.2, 0.8, p.y));
+      col = c; skyA = 0.0;
+    }
+  }
+
+  gl_FragColor = vec4(col, skyA);
+}
+</script>
+
+<!-- 2단계: 빛내림 (해 방향 방사형 블러) + 렌즈 플레어 + 도트 색 단계 (8비트 216색 / 16비트 32,768색) + 바이어 4×4 디더링 -->
+<script id="fsFinal" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uScene;
+uniform vec2 uSunUV;
+uniform float uRay;
+uniform float uLevels, uDither;
+float bayer2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float A = uRes.x / uRes.y;
+  vec3 col = texture2D(uScene, uv).rgb;
+  vec2 delta = (uv - uSunUV) / 48.0 * 0.95;
+  vec2 c = uv; float ill = 1.0; vec3 acc = vec3(0.0);
+  for (int i = 0; i < 48; i++){
+    c -= delta;
+    vec4 s = texture2D(uScene, c);
+    float l = dot(s.rgb, vec3(0.3, 0.59, 0.11));
+    acc += s.rgb * mix(0.1, 1.0, s.a) * smoothstep(0.7, 1.0, l) * ill;
+    ill *= 0.962;
+  }
+  col += acc * uRay * 0.035 * vec3(1.0, 0.93, 0.78);
+  // 렌즈 플레어: 해와 화면 가운데를 잇는 선 위의 고스트
+  vec2 fd = vec2(0.5) - uSunUV;
+  for (int i = 0; i < 3; i++){
+    float t = 0.55 + 0.5 * float(i);
+    float r = 0.025 + 0.02 * float(i);
+    vec2 g = (uv - (uSunUV + fd * t)) * vec2(A, 1.0);
+    col += vec3(0.55, 0.75, 0.6 + 0.2 * float(i)) * smoothstep(r, r * 0.6, length(g)) * 0.05;
+  }
+  col *= 1.0 - 0.3 * pow(length(uv - 0.5) * 1.2, 2.5);
+  float b = (bayer4(gl_FragCoord.xy) - 0.5) * uDither + 0.5;
+  col = floor(clamp(col, 0.0, 1.0) * uLevels + b) / uLevels;
+  gl_FragColor = vec4(min(col, 1.0), 1.0);
+}
+</script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
+  if (!gl) { document.body.innerHTML = '<p style="color:#ccc;font:14px sans-serif;padding:20px">WebGL을 지원하지 않는 브라우저입니다.</p>'; return; }
+
+  const src = id => document.getElementById(id).textContent;
+  const common = src('common');
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, src('vs')));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, common + src(fsId)));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  const P_S = program('fsScene'), P_F = program('fsFinal');
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTex(w, h, filter) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function makeTarget(w, h) {
+    const tex = makeTex(w, h, gl.LINEAR);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb };
+  }
+
+  // ---------- 고정 난수 (매번 같은 장면에서 시작) ----------
+  let seed = 20261214;
+  const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const n1 = x => { const i = Math.floor(x), f = x - i, h = k => { const s = Math.sin(k * 127.1) * 43758.5453; return s - Math.floor(s); };
+    const u = f * f * (3 - 2 * f); return h(i) + (h(i + 1) - h(i)) * u; };
+
+  // ---------- 도트 모드 ----------
+  const MODES = {
+    8:  { bits: 8,  h: 160, L: 5,  dither: 0.85, label: '160px 도트 · 216색 팔레트' },
+    16: { bits: 16, h: 224, L: 31, dither: 0.6,  label: '224px 도트 · 32,768색 (RGB555)' },
+  };
+  const qs = new URLSearchParams(location.search);
+  let MODE = MODES[qs.get('bit') === '8' ? 8 : 16];
+
+  // ---------- 길: S자 헤어핀 고갯길 (가로 0~1, 세로 0~1, 아래가 0) ----------
+  const ROAD_PTS = [
+    [-0.06, 0.05], [0.04, 0.14], [0.12, 0.27], [0.20, 0.355], [0.27, 0.385], [0.33, 0.37],
+    [0.45, 0.285], [0.56, 0.205], [0.62, 0.175], [0.67, 0.19], [0.685, 0.235], [0.64, 0.29],
+    [0.56, 0.335], [0.50, 0.375], [0.485, 0.415], [0.53, 0.445], [0.62, 0.452], [0.70, 0.472],
+    [0.76, 0.50], [0.775, 0.532], [0.73, 0.552], [0.66, 0.565], [0.60, 0.582], [0.55, 0.597], [0.51, 0.607],
+  ];
+  const ROAD_M = 7;                  // 길 폭(미터) — 화면 폭을 실제 거리로 바꾸는 기준
+  const VMAX_KMH = [38, 55];
+  const A_LAT = 2.5, ACC = 1.6, BRAKE = 3.0;    // m/s²
+  const roadWH = y => 0.07 + (0.016 - 0.07) * clamp((y - 0.05) / 0.55, 0, 1);   // 세로 1 기준 폭 (원근)
+
+  let W = 0, H = 0, road = null, base = null, layer = null, layerTex = null, sceneT = null;
+  const stage = document.getElementById('stage');
+
+  function buildRoad() {
+    const xs = [], ys = [], ws = [];
+    const P = ROAD_PTS.map(([u, y]) => [u * W, y * H]);
+    const n = P.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = P[Math.max(i - 1, 0)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(i + 2, n - 1)];
+      const steps = 24;
+      for (let k = 0; k < steps; k++) {
+        const t = k / steps, t2 = t * t, t3 = t2 * t;
+        const cr = j => 0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3);
+        xs.push(cr(0)); ys.push(cr(1));
+      }
+    }
+    xs.push(P[n - 1][0]); ys.push(P[n - 1][1]);
+    const m = xs.length;
+    for (let i = 0; i < m; i++) ws.push(roadWH(ys[i] / H) * H);
+    const s = [0], th = [];
+    for (let i = 1; i < m; i++) {
+      const d = Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+      s.push(s[i - 1] + d / ((ws[i] + ws[i - 1]) / 2) * ROAD_M);
+    }
+    for (let i = 0; i < m; i++) {
+      const a = Math.max(i - 1, 0), b = Math.min(i + 1, m - 1);
+      th.push(Math.atan2(ys[b] - ys[a], xs[b] - xs[a]));
+    }
+    const kr = [];
+    for (let i = 0; i < m; i++) {
+      const a = Math.max(i - 2, 0), b = Math.min(i + 2, m - 1);
+      let dth = th[b] - th[a]; while (dth > Math.PI) dth -= 2 * Math.PI; while (dth < -Math.PI) dth += 2 * Math.PI;
+      kr.push(Math.abs(dth) / Math.max(s[b] - s[a], 1e-3));
+    }
+    const kap = kr.map((_, i) => { let acc = 0, c = 0; for (let j = Math.max(0, i - 5); j <= Math.min(m - 1, i + 5); j++) { acc += kr[j]; c++; } return acc / c; });
+    const vc = kap.map(k => Math.min(VMAX_KMH[1] / 3.6, Math.sqrt(A_LAT / Math.max(k, 1e-4))));
+    return { xs, ys, ws, s, kap, vc, L: s[m - 1], m };
+  }
+  function idxAt(sv) {
+    const S = road.s; let lo = 0, hi = road.m - 1;
+    if (sv <= 0) return [0, 0]; if (sv >= S[hi]) return [hi - 1, 1];
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (S[mid] <= sv) lo = mid; else hi = mid; }
+    return [lo, (sv - S[lo]) / (S[lo + 1] - S[lo])];
+  }
+  function roadAt(sv) {
+    const [i, f] = idxAt(sv), j = Math.min(i + 1, road.m - 1), R = road;
+    const x = R.xs[i] + (R.xs[j] - R.xs[i]) * f, y = R.ys[i] + (R.ys[j] - R.ys[i]) * f;
+    let tx = R.xs[j] - R.xs[i], ty = R.ys[j] - R.ys[i]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    return { x, y, w: R.ws[i] + (R.ws[j] - R.ws[i]) * f, tx, ty, kap: R.kap[i], vc: R.vc[i] };
+  }
+
+  // ---------- 고정 레이어: 길, 마을, 전봇대 (화면 크기가 바뀔 때만) ----------
+  function buildBase() {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const R = road;
+    const pass = (color, widthOf) => {
+      g.strokeStyle = color;
+      for (let i = 0; i < R.m - 1; i++) {
+        g.lineWidth = widthOf(R.ws[i]);
+        g.beginPath(); g.moveTo(R.xs[i], H - R.ys[i]); g.lineTo(R.xs[i + 1], H - R.ys[i + 1]); g.stroke();
+      }
+    };
+    pass('rgb(58,92,58)', w => w + 2.2);          // 초록 가드레일
+    pass('rgb(228,228,218)', w => w + 0.6);       // 흰 바깥 차선
+    pass('rgb(150,148,140)', w => Math.max(1, w - 1.4));   // 아스팔트
+    const img = g.getImageData(0, 0, W, H).data;
+    const out = new Uint8ClampedArray(W * H * 4);
+    for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) {
+      const si = ((H - 1 - yy) * W + xx) * 4, di = (yy * W + xx) * 4;   // 위아래 뒤집기 (GL은 아래가 0)
+      if (img[si + 3] < 128) continue;
+      const tone = (n1(xx * 0.37 + yy * 0.53) - 0.5) * 10;
+      out[di] = img[si] + tone; out[di + 1] = img[si + 1] + tone; out[di + 2] = img[si + 2] + tone; out[di + 3] = 255;
+    }
+    const put = (x, y, r, gg, b, a = 255) => {
+      x = Math.round(x); y = Math.round(y);
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const i = (y * W + x) * 4; out[i] = r; out[i + 1] = gg; out[i + 2] = b; out[i + 3] = a;
+    };
+    // 노란 중앙선 (길이 충분히 넓은 앞쪽에서만)
+    for (let i = 0; i < R.m - 1; i++) {
+      if (R.ws[i] < 7) continue;
+      const d = Math.hypot(R.xs[i + 1] - R.xs[i], R.ys[i + 1] - R.ys[i]);
+      for (let t = 0; t < d; t += 0.5) {
+        const f = t / d; put(R.xs[i] + (R.xs[i + 1] - R.xs[i]) * f, R.ys[i] + (R.ys[i + 1] - R.ys[i]) * f, 226, 184, 52);
+      }
+    }
+    // 골짜기 마을 지붕
+    seed = 7;
+    const ROOFS = [[214, 218, 222], [70, 112, 172], [172, 72, 52], [82, 142, 132], [230, 230, 226]];
+    for (let k = 0; k < 11; k++) {
+      const hx = (0.565 + rnd() * 0.11) * W, hy = (0.598 + rnd() * 0.02) * H;
+      const c = ROOFS[Math.floor(rnd() * ROOFS.length)], w = 2 + Math.floor(rnd() * 2);
+      for (let a = 0; a < w; a++) { put(hx + a, hy, ...c); put(hx + a, hy - 1, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6); }
+    }
+    // 전봇대와 전깃줄 (골짜기로 내려감)
+    const POLES = [[0.86, 0.26, 0.11], [0.835, 0.36, 0.085], [0.815, 0.45, 0.065], [0.79, 0.53, 0.048], [0.74, 0.585, 0.035]];
+    const tops = POLES.map(([u, y, h]) => {
+      const x = u * W, y0 = y * H, hp = Math.max(3, h * H);
+      for (let t = 0; t <= hp; t += 0.5) put(x, y0 + t, 62, 60, 56);
+      put(x - 1, y0 + hp, 62, 60, 56); put(x + 1, y0 + hp, 62, 60, 56);
+      return [x, y0 + hp];
+    });
+    for (let k = 0; k < tops.length - 1; k++) {
+      const [x0, y0] = tops[k], [x1, y1] = tops[k + 1];
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      for (const off of [-1, 1]) for (let t = 0; t <= d; t += 0.5) {
+        const f = t / d, sag = Math.sin(f * Math.PI) * d * 0.08;
+        put(x0 + off + (x1 - x0) * f, y0 + (y1 - y0) * f - sag, 70, 70, 66, 200);
+      }
+    }
+    return out;
+  }
+
+  // ---------- 차 ----------
+  const TYPES = [
+    { name: '승용', len: 4.6, wid: 1.85, p: 0.58 },
+    { name: 'SUV',  len: 4.9, wid: 1.95, p: 0.24 },
+    { name: '트럭', len: 7.2, wid: 2.3,  p: 0.12 },
+    { name: '버스', len: 10.5, wid: 2.5, p: 0.06 },
+  ];
+  const COLORS = [[236, 236, 232], [236, 236, 232], [182, 186, 190], [44, 46, 50], [112, 114, 118], [42, 82, 168], [186, 42, 36], [24, 96, 74]];
+  let cars = [], carId = 0;
+  let targetCars = clamp(parseInt(qs.get('cars') || '8', 10) || 8, 0, 24);
+  function newCar(dir, s) {
+    let r = rnd(), t = TYPES[0];
+    for (const T of TYPES) { if (r < T.p) { t = T; break; } r -= T.p; }
+    const color = t.name === '버스' ? [70, 140, 90] : COLORS[Math.floor(rnd() * COLORS.length)];
+    const vmax = (t.len > 6 ? 32 + rnd() * 8 : VMAX_KMH[0] + rnd() * (VMAX_KMH[1] - VMAX_KMH[0])) / 3.6;
+    return { id: ++carId, dir, s, v: vmax * 0.6, vmax, type: t, color, state: '주행', limit: '' };
+  }
+  function seedCars() {
+    cars = [];
+    for (let k = 0; k < targetCars; k++) {
+      const dir = k % 2 ? -1 : 1;
+      cars.push(newCar(dir, road.L * (k + 0.3 + rnd() * 0.4) / targetCars));
+    }
+  }
+  function gapAhead(c) {
+    let best = Infinity, lead = null;
+    for (const o of cars) {
+      if (o === c || o.dir !== c.dir) continue;
+      const g = (o.s - c.s) * c.dir - (o.type.len + c.type.len) / 2;
+      if (g > -1 && g < best) { best = g; lead = o; }
+    }
+    return [best, lead];
+  }
+  function entranceClear(dir) {
+    const s0 = dir > 0 ? -8 : road.L + 8;
+    return cars.every(o => o.dir !== dir || Math.abs(o.s - s0) > 16);
+  }
+  function stepCars(dt) {
+    for (const c of cars) {
+      let target = c.vmax, limit = '';
+      for (let d = 0; d <= 44; d += 2) {                 // 앞으로 44m 안의 커브를 미리 보고 감속
+        const v = Math.sqrt(Math.pow(roadAt(c.s + c.dir * d).vc, 2) + 2 * BRAKE * d);
+        if (v < target) { target = v; limit = '커브'; }
+      }
+      const [gap] = gapAhead(c);
+      const vf = Math.max(0, (gap - 3) / 1.2);           // 앞차 간격 규칙: 3m + 1.2초
+      if (vf < target) { target = vf; limit = '따라감'; }
+      if (c.v < target) c.v = Math.min(target, c.v + ACC * dt);
+      else c.v = Math.max(target, c.v - BRAKE * 1.6 * dt);
+      c.s += c.dir * c.v * dt;
+      c.limit = limit;
+      c.state = c.v < 0.3 ? '정지' : (c.v < target - 0.2 ? '가속' : (limit || '주행'));
+    }
+    // 길 끝에 닿은 차는 반대 입구에서 다시 출발 (차 수 조절도 여기서)
+    cars = cars.filter(c => {
+      const out = c.dir > 0 ? c.s > road.L + 10 : c.s < -10;
+      return !out;
+    });
+    // 차 수를 줄이면 길 끝에 닿은 차를 다시 출발시키지 않는 방식으로 자연스럽게 줄어든다
+    const up = cars.filter(c => c.dir > 0).length;
+    if (cars.length < targetCars) {
+      const dir = up <= cars.length - up ? 1 : -1;
+      const tryDir = entranceClear(dir) ? dir : (entranceClear(-dir) ? -dir : 0);
+      if (tryDir) cars.push(newCar(tryDir, tryDir > 0 ? -8 : road.L + 8));
+    }
+  }
+
+  // ---------- 바람에 날리는 잎 ----------
+  const leaves = [];
+  seed = 99;
+  for (let k = 0; k < 16; k++) leaves.push({ x: rnd(), y: 0.15 + rnd() * 0.55, ph: rnd() * 6.28, c: [[196, 206, 86], [226, 140, 54], [236, 222, 146], [150, 186, 70]][k % 4] });
+
+  // ---------- 화면 크기 ----------
+  let dot = 2;
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const sw = Math.max(1, stage.clientWidth), sh = Math.max(1, stage.clientHeight);
+    dot = Math.max(2, Math.round(sh * dpr / MODE.h));
+    const oldL = road ? road.L : 0;
+    W = Math.ceil(sw * dpr / dot);
+    H = Math.ceil(sh * dpr / dot);
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = (W * dot / dpr) + 'px';
+    canvas.style.height = (H * dot / dpr) + 'px';
+    if (sceneT) { gl.deleteTexture(sceneT.tex); gl.deleteFramebuffer(sceneT.fb); }
+    if (layerTex) gl.deleteTexture(layerTex);
+    sceneT = makeTarget(W, H);
+    layerTex = makeTex(W, H, gl.NEAREST);
+    road = buildRoad();
+    base = buildBase();
+    layer = new Uint8Array(W * H * 4);
+    if (oldL) cars.forEach(c => c.s = c.s / oldL * road.L);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+  seed = 20261214;
+  seedCars();
+
+  // ---------- 매 프레임: 고정 레이어 + 차 + 잎 ----------
+  function plot(x, y, r, g, b, a = 255) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const i = (y * W + x) * 4; layer[i] = r; layer[i + 1] = g; layer[i + 2] = b; layer[i + 3] = a;
+  }
+  function shade(x, y, k) {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const i = (y * W + x) * 4;
+    if (layer[i + 3] > 0) { layer[i] *= k; layer[i + 1] *= k; layer[i + 2] *= k; }
+    else { layer[i] = 0; layer[i + 1] = 0; layer[i + 2] = 0; layer[i + 3] = 90; }
+  }
+  function drawCar(c) {
+    if (c.s < 0 || c.s > road.L) return;
+    const r = roadAt(c.s);
+    const nx = -r.ty, ny = r.tx;                          // 진행 방향의 왼쪽 (y 위쪽 기준)
+    const off = -c.dir * r.w * 0.24;                      // 우측 통행
+    const cx = r.x + nx * off, cy = r.y + ny * off;
+    const hx = r.tx * c.dir, hy = r.ty * c.dir;
+    const Lp = Math.max(1.5, c.type.len / ROAD_M * r.w), Wp = Math.max(1, c.type.wid / ROAD_M * r.w);
+    const st = 0.5;
+    // 그림자 (해가 앞쪽 위에 있어 그림자는 화면 아래로)
+    for (let a = -Lp / 2; a <= Lp / 2; a += st) for (let b = -Wp / 2; b <= Wp / 2; b += st)
+      shade(cx + hx * a - hy * b, cy + hy * a + hx * b - 1, 0.55);
+    const [cr, cg, cb] = c.color;
+    for (let a = -Lp / 2; a <= Lp / 2; a += st) for (let b = -Wp / 2; b <= Wp / 2; b += st) {
+      let k = 1, col = null;
+      const fa = a / Lp;
+      if (c.type.name === '트럭' && Lp >= 4) { if (fa < 0.22) col = [176, 180, 186]; else k = 0.95; }
+      if (Lp >= 3.5 && fa > 0.12 && fa < 0.3 && c.type.name !== '트럭') col = [38, 48, 58];      // 앞 유리
+      if (Lp >= 6 && fa > -0.42 && fa < -0.3 && c.type.name !== '트럭') col = [44, 54, 64];      // 뒷 유리
+      if (Wp >= 2.5 && Math.abs(b) > Wp / 2 - 0.6) k *= 0.78;                                      // 옆면
+      if (!col && fa > -0.25 && fa < 0.1) k *= 1.1;                                                // 지붕 반사
+      const C = col || [cr, cg, cb];
+      plot(cx + hx * a - hy * b, cy + hy * a + hx * b, Math.min(255, C[0] * k), Math.min(255, C[1] * k), Math.min(255, C[2] * k));
+    }
+  }
+  let windNow = 0, gustX = 0;
+  function drawLayer(simT) {
+    layer.set(base);
+    // 먼 차부터 그려야 가까운 차가 위로 온다
+    const order = cars.slice().sort((a, b) => roadAt(b.s).y - roadAt(a.s).y);
+    order.forEach(drawCar);
+    for (const l of leaves) {
+      const x = l.x * W, y = l.y * H + Math.sin(simT * 2.3 + l.ph) * 2;
+      plot(x, y, ...l.c);
+      if (Math.sin(simT * 5 + l.ph) > 0.3) plot(x + 1, y, ...l.c.map(v => v * 0.8));   // 잎이 돌면서 반짝임
+    }
+  }
+  function stepLeaves(dt, simT) {
+    for (const l of leaves) {
+      l.x += (0.01 + 0.05 * windNow * (0.6 + 0.4 * Math.sin(simT * 0.7 + l.ph))) * dt;
+      l.y += (Math.sin(simT * 1.3 + l.ph) * 0.012 - 0.004) * dt;
+      if (l.x > 1.03 || l.y < 0.05) { l.x = -0.03; l.y = 0.2 + rnd() * 0.5; }
+    }
+  }
+
+  // ---------- 상태와 조작 ----------
+  const WINDS = [{ name: '약', v: 0.35 }, { name: '중', v: 0.75 }, { name: '강', v: 1.25 }];
+  let windIdx = clamp(parseInt(qs.get('wind') ?? '1', 10) || 0, 0, 2);
+  let playing = !qs.has('pause'), speed = 1, simT = 0;
+  const playBtn = document.getElementById('play'), clock = document.getElementById('clock');
+  const windBtn = document.getElementById('wind'), ncarEl = document.getElementById('ncar');
+  if (qs.get('ui') === '0') document.body.classList.add('bare');
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  setPlaying(playing);
+  playBtn.onclick = () => setPlaying(!playing);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  const setWind = i => { windIdx = (i + 3) % 3; windBtn.textContent = '바람 ' + WINDS[windIdx].name; dirty = true; };
+  windBtn.onclick = () => setWind(windIdx + 1);
+  const setCars = n => { targetCars = clamp(n, 0, 24); ncarEl.textContent = targetCars; dirty = true; };
+  document.getElementById('carUp').onclick = () => setCars(targetCars + 1);
+  document.getElementById('carDn').onclick = () => setCars(targetCars - 1);
+  addEventListener('keydown', ev => {
+    if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
+    else if (ev.code === 'ArrowUp') { ev.preventDefault(); setCars(targetCars + 1); }
+    else if (ev.code === 'ArrowDown') { ev.preventDefault(); setCars(targetCars - 1); }
+    else if (ev.key === 'w' || ev.key === 'W') setWind(windIdx + 1);
+    else if (ev.key === 'f' || ev.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    }
+  });
+
+  // ---------- 콘솔 ----------
+  const con = document.getElementById('con');
+  const f2 = x => (x < 0 ? '' : ' ') + x.toFixed(2);
+  const kmh = v => String(Math.round(v * 3.6)).padStart(2, ' ');
+  const mmss = t => String(Math.floor(t / 60) % 100).padStart(2, '0') + ':' + String(Math.floor(t) % 60).padStart(2, '0');
+  const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const ROWS = [
+    ['wind',     'base · (0.65 + 0.35·n(t/4))',   () => f2(windNow) + ` (${WINDS[windIdx].name})`,     '산들바람 세기'],
+    ['gustX',    '∫ 0.35·(0.5 + wind) dt',         () => f2(gustX),                                     '돌풍 띠가 흘러간 거리'],
+    ['sway',     'sin(2.2t + φ)·amp·(0.2 + gust)',  () => `±${(0.38 * (0.2 + windNow) / 15 * H).toFixed(1)}px`, '앞 나무 잎 흔들림 (도트)'],
+    ['road',     'catmull-rom(25점) · Σ ds/w·7m',   () => `${Math.round(road.L)} m`,                     'S자 고갯길 길이'],
+    ['v_curve',  'min(vmax, √(a_lat / |κ|))',       () => `${Math.round(Math.min(...road.vc) * 3.6)} km/h`, '헤어핀 제한 속도 (a_lat 2.5)'],
+    ['v_follow', '(gap − 3m) / 1.2s',               () => `${cars.filter(c => c.limit === '따라감').length}대`, '앞차 간격 규칙에 걸린 차'],
+    ['cars',     '↑ 오르막 / ↓ 내리막',             () => `↑${cars.filter(c => c.dir > 0).length} ↓${cars.filter(c => c.dir < 0).length}`, '지금 길 위의 차'],
+  ];
+  con.innerHTML =
+    `<span class="c">// malti.render() — 프레임 #<span id="cnt">0</span> · <span id="ctime">00:00</span></span>\n` +
+    '<div class="grid">' +
+    ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
+    `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 차량  방향  종류   위치      속도     곡률 κ   상태</span>\n<div id="tbl"></div>`;
+  const valEls = ROWS.map((_, i) => document.getElementById('v' + i));
+  const cntEl = document.getElementById('cnt'), ctimeEl = document.getElementById('ctime'), tblEl = document.getElementById('tbl');
+  const prev = [], prevState = new Map();
+  let frames = 0, lastConsole = -1e9, dirty = true;
+  function flash(el) { el.classList.remove('chg'); void el.offsetWidth; el.classList.add('chg'); }
+  function updateConsole(now) {
+    if (playing) dirty = true;
+    if (!dirty || now - lastConsole < 120) return;
+    dirty = false; lastConsole = now;
+    cntEl.textContent = String(frames).padStart(6, '0');
+    ctimeEl.textContent = mmss(simT);
+    ROWS.forEach((r, i) => {
+      const v = r[2]();
+      if (v === prev[i]) return;
+      prev[i] = v; valEls[i].textContent = v;
+      if (i >= 3) flash(valEls[i]);
+    });
+    const list = cars.filter(c => c.s >= 0 && c.s <= road.L).sort((a, b) => a.id - b.id);
+    const html = list.map(c => {
+      const r = roadAt(c.s);
+      const row = `<span class="k">#${String(c.id).padStart(3, '0')}</span>  <span class="${c.dir > 0 ? 'up' : 'dn'}">${c.dir > 0 ? '↑' : '↓'}</span>    ` +
+        `${esc(c.type.name.padEnd(4, ' '))}  s=${String(Math.round(c.s)).padStart(4, ' ')}m  <span class="v">${kmh(c.v)}km/h</span>  ${r.kap.toFixed(3)}   ` +
+        `<span id="st${c.id}">${esc(c.state)}</span>`;
+      return `<div style="display:flex;gap:1ch"><span class="sw" style="background:rgb(${c.color.join(',')})"></span><span>${row}</span></div>`;
+    }).join('');
+    tblEl.innerHTML = html;
+    list.forEach(c => {
+      if (prevState.has(c.id) && prevState.get(c.id) !== c.state) { const el = document.getElementById('st' + c.id); if (el) flash(el); }
+      prevState.set(c.id, c.state);
+    });
+  }
+
+  // ---------- 8비트 / 16비트 ----------
+  const bitBtn = document.getElementById('bit'), coutEl = document.getElementById('cout');
+  function applyMode() {
+    bitBtn.textContent = MODE.bits + '비트';
+    coutEl.textContent = MODE.label;
+    prev.length = 0; dirty = true;
+    resize();
+  }
+  bitBtn.onclick = () => { MODE = MODE.bits === 16 ? MODES[8] : MODES[16]; applyMode(); };
+  applyMode();
+  setWind(windIdx); setCars(targetCars);
+
+  // 테스트·캡처용: 시뮬레이션을 앞으로 돌린다
+  function advance(dt) {
+    simT += dt;
+    windNow = WINDS[windIdx].v * (0.65 + 0.35 * n1(simT / 4));
+    gustX += dt * 0.35 * (0.5 + windNow);
+    stepCars(dt); stepLeaves(dt, simT);
+  }
+  window.__malti = { advance(sec) { for (let t = 0; t < sec; t += 1 / 30) advance(1 / 30); }, pause() { setPlaying(false); },
+    stats() { return { L: road.L, cars: cars.map(c => ({ id: c.id, dir: c.dir, s: c.s, v: c.v, st: c.state })) }; } };
+
+  // ---------- 렌더 루프 ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing) {
+      const sub = Math.ceil(speed * 2);                    // 고배속에서도 차 간격 계산이 튀지 않게 나눠서
+      for (let k = 0; k < sub; k++) advance(dt * speed / sub);
+      frames++;
+    }
+    drawLayer(simT);
+
+    gl.useProgram(P_S.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, layerTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, layer);
+    const u = P_S.u, A = W / H;
+    const sun = [0.60 * A, 0.93];
+    gl.uniform1i(u.uLayer, 0);
+    gl.uniform2f(u.uRes, W, H);
+    gl.uniform1f(u.uTime, simT);
+    gl.uniform1f(u.uWind, windNow);
+    gl.uniform1f(u.uGustX, gustX);
+    gl.uniform2f(u.uSun, sun[0], sun[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(P_F.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+    const f = P_F.u;
+    gl.uniform1i(f.uScene, 0);
+    gl.uniform2f(f.uRes, W, H);
+    gl.uniform2f(f.uSunUV, sun[0] / A, sun[1]);
+    gl.uniform1f(f.uRay, 0.6 + 0.08 * Math.sin(simT * 0.3));
+    gl.uniform1f(f.uLevels, MODE.L);
+    gl.uniform1f(f.uDither, MODE.dither);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    clock.textContent = mmss(simT);
+    updateConsole(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
