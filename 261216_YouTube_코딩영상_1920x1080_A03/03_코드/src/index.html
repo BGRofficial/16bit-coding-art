@@ -221,6 +221,8 @@ const vec3 AMB = vec3(0.055, 0.062, 0.095);     // 밤 하늘빛
 const vec3 FIRE_C = vec3(1.00, 0.56, 0.26);     // 불빛 색
 
 float px;                                        // 도트 1개 = 화면 높이 단위
+// 4×4 바둑 무늬 문턱값 (0~1)
+float dith(vec2 a){ a = floor(mod(a, 4.0)); float b2 = fract(floor(a.x * 0.5) * 0.5 + floor(a.y * 0.5) * floor(a.y * 0.5) * 0.75); return fract(a.x * 0.5 + a.y * a.y * 0.75) + b2 * 0.25; }
 
 vec3 fireLight(vec2 p){
   vec2 d = (p - uLightPos) * vec2(1.0, 1.25);
@@ -233,57 +235,59 @@ vec3 ramp6(float b, vec3 c0, vec3 c1, vec3 c2, vec3 c3, vec3 c4, vec3 c5){
   c = mix(c, c4, step(3.5, b)); c = mix(c, c5, step(4.5, b));
   return c;
 }
-// 불꽃 세기 (0 이하 = 불 없음). q = 불 좌표 (x: 밑동 너비 반이 1, y: 불 높이가 1)
-// tc = 그 자리를 차지한 갈래의 색불 값, rel = 그 갈래 높이에 대한 상대 높이
-float flameI(vec2 q, out vec4 tc, out float rel){
-  tc = vec4(0.0); rel = 1.0;
-  if (q.y < -0.3 || q.y > 1.75 || abs(q.x) > 2.0) return -1.0;
+// 불꽃 열 (0 이하 = 불 없음). q = 불 좌표 (x: 밑동 너비 반이 1, y: 불 높이가 1)
+// m = 색불이 섞인 정도 (0 주황 ~ 1 파랑·청록), hue = 청록 쪽 (0~1)
+float flameT(vec2 q, out float m, out float hue){
+  m = 0.0; hue = 0.0;
+  if (q.y < -0.3 || q.y > 1.6 || abs(q.x) > 2.0) return -1.0;
   float y = max(q.y, 0.0);
   // 1) 큰 휘어짐: 위로 갈수록 옆으로 크게 흔들린다
   float w1 = flowN(q, O_W, Z_W, 0.0) - 0.5;
   float w2 = flowN(q, O_D1, Z_D1, 13.0) - 0.5;
-  float x = q.x + w1 * (0.08 + 0.62 * y) + w2 * 0.16 * y;
+  float w3 = flowN(q, O_D2, Z_D2, 41.0) - 0.5;
+  float x = q.x + w1 * (0.08 + 0.75 * y) + w2 * 0.26 * y + w3 * 0.20 * y;   // 잔 휘어짐: 가장자리가 너울거린다
   // 2) 갈래 모양: 밑동이 넓고 끝이 뾰족한 혀 7개 + 장작을 따라 낮게 깔린 불을 부드럽게 합친다
-  float bed = 0.95 - 4.2 * y - pow(abs(x) / 0.92, 4.0);
+  //    색불도 갈래 무게로 섞어서 갈래 사이 경계가 세로 줄로 갈라지지 않게 한다
+  float jit = flowN(q * 2.0, O_C, Z_C, 17.0) - 0.5;
+  float bed = 0.88 - 4.2 * y - pow(abs(x) / 0.92, 4.0);
   float acc = exp(KS * bed);
-  float best = bed;
-  tc = vec4(uChem * smoothstep(0.52, 0.78, flowN(q * 1.8, O_C, Z_C, 71.0)), flowN(q, O_C, Z_C, 93.0), 0.0, 0.0);
-  rel = y / 0.2;
+  float mw = acc * uChem * smoothstep(0.50, 0.75, flowN(q * 1.8, O_C, Z_C, 71.0));
+  float hw = acc * flowN(q, O_C, Z_C, 93.0);
   for (int k = 0; k < NTONG; k++){
     vec4 t = uTong[k];
     float xc = t.x + t.w * y * y;
-    float s = 0.90 * (1.0 - y / t.y) - pow(abs(x - xc) / t.z, 1.5) - 2.0 * max(y - t.y, 0.0);   // 끝 위로는 빨리 사그라든다
-    acc += exp(KS * s);
-    if (s > best){ best = s; tc = uTongC[k]; rel = y / t.y; }
+    float s = 0.90 * (1.0 - y / t.y) - pow(abs(x - xc) / (t.z * (1.05 - 0.35 * min(y / t.y, 1.0))), 1.5) - 2.0 * max(y - t.y, 0.0);   // 위로 갈수록 가늘고, 끝 위로는 빨리 사그라든다
+    float e = exp(KS * s);
+    acc += e;
+    vec4 c = uTongC[k];
+    float cut = min(1.25 * c.x - 0.30, 0.55);                 // 이 높이(갈래 대비)까지 색불, 끝은 늘 주황
+    mw += e * smoothstep(cut + 0.10, cut - 0.10, y / t.y + 0.25 * jit) * smoothstep(0.28, 0.55, flowN(q * 2.4, O_C, Z_C, 29.0));   // 얼룩지게
+    hw += e * c.y;
   }
-  float S = log(max(acc, 1e-20)) / KS;
-  // 3) 잔결: 빠르게 위로 흐르는 노이즈가 끝을 찢어 떨어져 나가는 불덩이를 만든다
-  float d = 0.62 * flowN(q, O_D1, Z_D1, 31.0) + 0.38 * flowN(q, O_D2, Z_D2, 57.0);
-  float I = S + (d - 0.5) * (0.30 + 0.95 * y) - 0.05 - 0.6 * smoothstep(0.95, 1.45, y);   // 너무 높이 뜬 조각은 지운다
-  return I * smoothstep(-0.14, 0.04, q.y);
+  acc = max(acc, 1e-30);
+  m = mw / acc; hue = hw / acc;
+  float S = log(acc) / KS;
+  // 3) 잔결: 빠르게 솟는 노이즈 셋 (둥근 결 둘 + 세로로 긴 결 하나)이 끝을 찢어 떨어져 나가는 불조각을 만든다
+  float d3 = flowN(q, O_D3, Z_D3, 77.0);
+  float n = 0.45 * flowN(q, O_D1, Z_D1, 31.0) + 0.30 * flowN(q, O_D2, Z_D2, 57.0) + 0.25 * d3;
+  float H = S + (n - 0.5) * (0.45 + 2.10 * y) - 0.05 - 0.6 * smoothstep(0.90, 1.40, y);   // 너무 높이 뜬 조각은 지운다
+  H *= smoothstep(-0.14, 0.04, q.y);
+  return H * (1.15 - 0.45 * min(y, 1.0)) * (0.80 + 0.40 * d3);   // 위로 갈수록 식고, 속에는 밝은 결이 세로로 지나간다
 }
-// 색불은 갈래마다 정해진다: 밑동은 파랑·초록, 끝으로 갈수록 주황 (사진처럼)
-vec3 flameColor(float I, vec2 q, vec4 tc, float rel, out float band){
-  float b = step(0.10, I) + step(0.24, I) + step(0.40, I) + step(0.58, I) + step(0.80, I);
-  band = b;
-  float jit = flowN(q * 2.5, O_D1, Z_D1, 17.0) - 0.5;
-  float cut = min(1.25 * tc.x - 0.30, 0.62);                 // 이 높이(갈래 대비)까지 색불, 끝은 늘 주황
-  float rr = rel + 0.22 * jit;
-  float hue = tc.y;
-  vec3 orange = ramp6(b, vec3(0.50, 0.07, 0.04), vec3(0.80, 0.18, 0.04), vec3(0.97, 0.40, 0.06),
-                         vec3(1.00, 0.62, 0.14), vec3(1.00, 0.82, 0.38), vec3(1.00, 0.96, 0.76));
-  if (rr < cut){                                              // 색불: 한 단계 어둡게 (덜 밝게 탄다)
-    float bb = max(b - 1.0, 0.0);
-    if (hue > 0.70) return ramp6(bb, vec3(0.03, 0.20, 0.26), vec3(0.04, 0.40, 0.44), vec3(0.08, 0.62, 0.60),
-                                     vec3(0.30, 0.84, 0.76), vec3(0.66, 0.96, 0.90), vec3(0.92, 1.00, 0.96));
-    return ramp6(bb, vec3(0.10, 0.10, 0.46), vec3(0.12, 0.26, 0.82), vec3(0.18, 0.52, 1.00),
-                     vec3(0.42, 0.76, 1.00), vec3(0.72, 0.92, 1.00), vec3(0.93, 0.98, 1.00));
-  }
-  if (rr < cut + 0.06){                                       // 색불과 주황 사이: 얇은 보라 띠
-    return ramp6(b, vec3(0.30, 0.07, 0.36), vec3(0.50, 0.14, 0.60), vec3(0.68, 0.28, 0.82),
-                    vec3(0.84, 0.52, 0.96), vec3(0.94, 0.78, 1.00), vec3(0.98, 0.94, 1.00));
-  }
-  return orange;
+// 나무 불꽃 색: 검붉음 → 주황 → 노랑 → 흰빛 (뜨거울수록 밝고 하얗게)
+vec3 fireRamp(float T){
+  vec3 c = mix(vec3(0.40, 0.05, 0.02), vec3(0.82, 0.19, 0.03), smoothstep(0.00, 0.14, T));
+  c = mix(c, vec3(1.00, 0.42, 0.06), smoothstep(0.10, 0.28, T));
+  c = mix(c, vec3(1.00, 0.64, 0.16), smoothstep(0.26, 0.44, T));
+  c = mix(c, vec3(1.00, 0.84, 0.42), smoothstep(0.42, 0.62, T));
+  return mix(c, vec3(1.00, 0.96, 0.80), smoothstep(0.60, 0.85, T));
+}
+// 색불 (파랑 ~ 청록): 나무 불보다 어둡고, 뜨거운 속은 하얗게 바랜다
+vec3 chemRamp(float T, float g){
+  vec3 lo = mix(vec3(0.12, 0.16, 0.58), vec3(0.05, 0.34, 0.42), g);
+  vec3 mi = mix(vec3(0.36, 0.52, 0.98), vec3(0.22, 0.74, 0.72), g);
+  vec3 hi = mix(vec3(0.80, 0.86, 1.00), vec3(0.78, 0.98, 0.94), g);
+  return mix(mix(lo, mi, smoothstep(0.04, 0.30, T)), hi, smoothstep(0.34, 0.75, T));
 }
 // 화로 앞 테두리 선의 높이 (x 에서)
 float frontRimY(float x, vec2 L, vec2 F, vec2 R){
@@ -399,24 +403,32 @@ void main(){
     if (lg.a > 0.0) col = lg.rgb;
   }
 
-  // ---- 불꽃
+  // ---- 불꽃: 스스로 빛나는 반투명한 막. 가장자리는 비치고 속은 뒤를 덮는다
   vec2 q = (p - uFire.xy) / uFire.zw;
-  vec4 tc; float rel;
-  float I = flameI(q, tc, rel);
-  float band = -1.0;
+  float fm, fh;
+  float T = flameT(q, fm, fh);
+  float fa = 0.0;
   vec3 fcol = vec3(0.0);
-  bool flame = false;
-  if (I > 0.0 && p.y > fRim){                                   // 앞 테두리 아래는 화로 벽에 가린다
-    fcol = flameColor(I, q, tc, rel, band);
-    flame = !(band < 0.5 && mod(floor(fc.x) + floor(fc.y), 2.0) > 0.5);   // 가장 바깥 띠는 반만 칠해서 비치게
-    if (flame) col = fcol;
+  float fg = smoothstep(0.62, 0.80, fh);
+  if (T > 0.0 && p.y > fRim){                                   // 앞 테두리 아래는 화로 벽에 가린다
+    T = floor(T * 12.0 + dith(fc)) / 12.0;                      // 열을 12단으로 끊고 경계는 바둑 무늬로 섞는다 (도트 느낌)
+    fa = smoothstep(0.0, 0.12, T) * (1.0 - 0.15 * fm);          // 가장 식은 가장자리만 비친다
+    fcol = mix(fireRamp(T), chemRamp(T, fg), 0.9 * fm);
+    col = col * (1.0 - 0.75 * fa) + fcol * fa;
   }
 
-  // ---- 앞쪽 장작: 노란 불꽃만 장작 윗면을 넘어 핥는다
+  // ---- 앞쪽 장작: 뜨거운 불꽃만 장작 윗면을 넘어 핥는다
   for (int i = 0; i < NLOG; i++){
     if (uLogB[i].z < 0.5) continue;
     vec4 lg = logAt(p, uLogA[i], uLogB[i], fc);
-    if (lg.a > 0.0 && !(flame && band > 3.5 && lg.a > 0.8)) col = lg.rgb;
+    if (lg.a > 0.0){
+      col = lg.rgb;
+      if (lg.a > 0.8 && T > 0.45){                               // 윗면만, 뜨겁고 결이 솟는 자리만
+        float fb = fa * smoothstep(0.45, 0.80, T) * step(0.56, flowN(q * 1.3, O_D3, Z_D3, 5.0));
+        vec3 lc = mix(fireRamp(0.8 * T), chemRamp(0.8 * T, fg), 0.9 * fm);
+        col = col * (1.0 - 0.75 * fb) + lc * fb;
+      }
+    }
   }
 
   // ---- 화로 앞 바깥 벽 (앞 테두리 아래): 어두운 스테인리스, 바닥 매트 불빛이 아래쪽에 비친다
@@ -540,12 +552,13 @@ void main(){
   const LOOP_SECONDS = 180;                       // 1배속 한 바퀴 (불멍용으로 길고 느긋하게)
   const PER = hz => Math.max(1, Math.round(hz * LOOP_SECONDS));   // 초당 횟수 → 한 바퀴에 들어가는 정수 칸 수
 
-  // 셰이더 노이즈 흐름표: [가로 주파수, 세로 주파수, 위로 흐르는 속도(단위/초), 세로 주기 칸 수, 모양이 바뀌는 속도(칸/초)]
+  // 셰이더 노이즈 흐름표: [가로 주파수, 세로 주파수, 위로 흐르는 속도(불 높이/초), 세로 주기 칸 수, 모양이 바뀌는 속도(칸/초)]
   //   한 바퀴에 흐르는 주기 수 K 와 모양 칸 수 Z 를 정수로 반올림 → 루프 끝과 처음이 같은 그림
   const FLOW = {
-    W:  [1.8, 1.5, 1.20, 12, 0.80],   // 불꽃 큰 휘어짐
-    D1: [3.0, 2.4, 1.70, 16, 1.50],   // 불꽃 잔결 1
-    D2: [6.0, 4.8, 2.20, 16, 3.00],   // 불꽃 잔결 2
+    W:  [1.8, 1.5, 1.20, 12, 1.00],   // 불꽃 큰 휘어짐
+    D1: [3.0, 2.4, 2.40, 16, 2.00],   // 불꽃 잔결 1 (둥근 결)
+    D2: [6.0, 4.8, 3.60, 16, 3.50],   // 불꽃 잔결 2 (잔 결)
+    D3: [8.0, 2.5, 3.00, 16, 3.00],   // 불꽃 잔결 3 (세로로 긴 결)
     C:  [1.4, 1.1, 0.60,  8, 0.25],   // 색불 분포
     S1: [3.0, 2.5, 0.12,  8, 0.15],   // 연기 휘감기
     S2: [12.0, 10.0, 0.15, 12, 0.30], // 연기 줄
@@ -705,8 +718,8 @@ void main(){
   // ---------- 불꽃 갈래 7개 ----------
   // [밑동 x, 기본 높이, 기본 너비] (불 좌표: x 는 밑동 너비 반이 1, 높이는 불 높이가 1)
   const TONGUES = [
-    [-0.72, 0.40, 0.20], [-0.44, 0.74, 0.23], [-0.18, 0.62, 0.22], [0.06, 1.00, 0.25],
-    [0.30, 0.82, 0.23], [0.54, 0.52, 0.21], [0.78, 0.34, 0.19],
+    [-0.72, 0.40, 0.19], [-0.44, 0.74, 0.22], [-0.18, 0.62, 0.21], [0.06, 1.00, 0.24],
+    [0.30, 0.82, 0.22], [0.54, 0.52, 0.20], [0.78, 0.34, 0.18],
   ];
   const tongU = new Float32Array(NTONG * 4), tongC = new Float32Array(NTONG * 4);
 
@@ -731,10 +744,10 @@ void main(){
     const gLean = 0.05 + 0.16 * (nT(tau, 0.04, 6) - 0.5);    // 전체 기울기 (살짝 오른쪽)
     let hMax = 0, iMax = 0, xSum = 0, wSum = 0, tall = 0, colored = 0;
     TONGUES.forEach(([x0, h0, w0], k) => {
-      const h = Math.min(1.08, Math.max(0.05, h0 * (0.80 + 0.25 * breath) * (0.40 + 0.80 * nT(tau, 0.9, 10 + k) + 0.16 * (nT(tau, 3.1, 20 + k) - 0.5))));   // 화면 위로 넘치지 않게
-      const x = x0 + 0.08 * (nT(tau, 0.35, 30 + k) - 0.5);
+      const h = Math.min(1.08, Math.max(0.05, h0 * (0.80 + 0.25 * breath) * (0.25 + 1.00 * nT(tau, 1.3, 10 + k) + 0.22 * (nT(tau, 4.0, 20 + k) - 0.5))));   // 화면 위로 넘치지 않게
+      const x = x0 + 0.20 * (nT(tau, 0.35, 30 + k) - 0.5);           // 옆 갈래와 붙었다 떨어졌다
       const w = w0 * (0.85 + 0.30 * nT(tau, 0.7, 60 + k));
-      const lean = gLean + 0.30 * (nT(tau, 0.6, 40 + k) - 0.5);
+      const lean = gLean + 0.45 * (nT(tau, 0.6, 40 + k) - 0.5);
       tongU.set([x, h, w, lean], k * 4);
       const ck = chem * ss(0.48, 0.82, nT(tau, 0.07, 70 + k));          // 이 갈래의 색불 양 (약 14초마다 바뀜)
       tongC.set([ck, nT(tau, 0.03, 80 + k), 0, 0], k * 4);
@@ -843,8 +856,8 @@ void main(){
     ['color',  'cut = 1.25·chem·S(n(τ·13)) − .3',    s => `${s.colored}/7`,                         '밑동이 색불인 갈래 (cut > .2)'],
     ['rise',   `K·주기 / (주파수·${LOOP_SECONDS}s)`,  () => `${f2(FLOWI.D1.rise)}H/s`,               '불꽃 결이 솟는 속도 (H = 불 높이, K 는 정수)'],
     ['spark',  'u = kτ + φ, 차례 = ⌊u⌋ mod k',       s => `${s.sparkOn}/${NSPARK}`,                 '떠오르는 불씨 (화면 안)'],
-    ['core',   '불꽃 6단 중 가장 안쪽',               () => 'SW' + q8([1.00, 0.96, 0.76]),           '불꽃 심지 색'],
-    ['blue',   '색불 3단',                            () => 'SW' + q8([0.18, 0.52, 1.00]),           '파란 색불 색'],
+    ['core',   'fireRamp(T ≥ .85)',                  () => 'SW' + q8([1.00, 0.96, 0.80]),           '불꽃 심지 색 (가장 뜨거운 곳)'],
+    ['blue',   'chemRamp(T ≈ .3)',                   () => 'SW' + q8([0.36, 0.52, 0.98]),           '파란 색불 색'],
   ];
   const NO_FLASH = new Set(['τ', 'flick', 'breath', 'L', 'flame', 'lean', 'chem', 'spark']);   // 매 프레임 바뀌는 값은 깜빡이지 않음
   const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
