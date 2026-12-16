@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모닥불</title>
-<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 가늘게 말려 오른쪽으로 흘러가고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 뒤로는 흐릿한 나무와 건물 창, 가로등 빛망울이 보입니다. 3분마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 도트 점으로 가늘게 피어오르고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 화로는 절벽 위 바위 바닥에 놓여 있고, 오른쪽은 기둥처럼 갈라진 절벽 면 너머로 개울이 흐르는 골짜기가 내려다보입니다. 뒤로는 먼 산 세 겹과 소나무 한 그루, 은하수가 걸린 밤하늘이 있고, 별이 반짝이며 가끔 별똥별이 떨어집니다. 3분마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -38,7 +38,7 @@
   @keyframes flash { 0% { background: #ffb13f; color: #0d0b09; } 100% { background: transparent; } }
   body.bare #bar, body.bare #con { display: none; }
   @media (min-width: 1100px) and (min-height: 850px) {
-    body { font-size: 22px; } #con { line-height: 30px; height: clamp(240px, 38vh, 440px); } #bar button { padding: 8px 6px; }
+    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
   }
   @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
 </style>
@@ -93,6 +93,8 @@ float flowN(vec2 q, vec4 o, float zp, float seed){
 }
 float segDist(vec2 p, vec2 a, vec2 b){ vec2 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0); return length(p - a - ab * t); }
 float sq(float x){ return x * x; }
+// 4×4 바둑 무늬 문턱값 (0~1)
+float dith(vec2 a){ a = floor(mod(a, 4.0)); float b2 = fract(floor(a.x * 0.5) * 0.5 + floor(a.y * 0.5) * floor(a.y * 0.5) * 0.75); return fract(a.x * 0.5 + a.y * a.y * 0.75) + b2 * 0.25; }
 float edgeF(vec2 a, vec2 b, vec2 p){ vec2 e = b - a, d = p - a; return e.x * d.y - e.y * d.x; }
 // 볼록 사각형 안인가 (감는 방향 상관없음)
 bool inQuad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d){
@@ -101,105 +103,129 @@ bool inQuad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d){
 }
 </script>
 
-<!-- 1단계: 움직이지 않는 배경 굽기 (화면 크기가 바뀔 때만). rgb = 색, a = 1 이면 불빛을 받는 바닥, 0 이면 스스로 빛나는 먼 배경 -->
+<!-- 1단계: 움직이지 않는 배경 굽기 (화면 크기가 바뀔 때만). rgb = 색, a = 0 밤하늘 · 0.25 먼 배경 · 0.5~1 불빛을 받는 바닥과 절벽 면 -->
 <script id="fsBake" type="x-shader">
 uniform vec2 uRes;
-// 흐린 사각형 (초점 밖): 안 1, 밖 0, 가장자리 bl 너비로 부드럽게
-float softBox(vec2 p, vec2 c, vec2 hs, float bl){ vec2 d = abs(p - c) - hs; return 1.0 - smoothstep(-bl, bl, max(d.x, d.y)); }
-// 빛망울: 둥근 원판 + 퍼진 빛
-vec3 bokeh(vec2 p, vec2 c, float r, vec3 col, float halo){
-  float d = length(p - c);
-  float disc = 1.0 - smoothstep(r * 0.55, r, d);
-  float h = halo * exp(-d * d / (r * r * 9.0));
-  return col * (disc + h);
+// 1차원 능선 노이즈 (산 실루엣, 절벽 가장자리)
+float ridge(float x, float f, float seed){
+  return vnoise(vec2(x * f, seed)) * 0.60 + vnoise(vec2(x * f * 2.3, seed + 7.0)) * 0.28 + vnoise(vec2(x * f * 5.7, seed + 3.0)) * 0.12;
 }
-// 가로등 별빛 (렌즈 갈래): 가로·세로 1도트 선
-vec3 star(vec2 fc, vec2 c, float len, vec3 col){
-  vec2 d = fc - floor(c * uRes.y) - 0.5;
-  float sx = step(abs(d.y), 0.5) * pow(max(0.0, 1.0 - abs(d.x) / len), 2.2);
-  float sy = step(abs(d.x), 0.5) * pow(max(0.0, 1.0 - abs(d.y) / (len * 0.8)), 2.2);
-  float sd = step(abs(abs(d.x) - abs(d.y)), 0.5) * pow(max(0.0, 1.0 - abs(d.x) / (len * 0.3)), 2.0);
-  return col * max(max(sx, sy), sd * 0.6);
+// 절벽 위 바닥의 윗선: 먼 가장자리는 가로로, 오른쪽은 앞으로 꺾여 내려온다 (그 너머는 낭떠러지)
+float groundTop(float X, float y){
+  float rim = 0.50 + 0.040 * (ridge(X, 5.0, 3.0) - 0.5) + 0.014 * (ridge(X, 23.0, 8.0) - 0.5);
+  float edgeR = 0.48 - (X - 0.50) * 1.9 + 0.060 * (ridge(y, 7.0, 5.0) - 0.5) + 0.020 * (ridge(y, 26.0, 6.0) - 0.5);
+  return min(rim, edgeR);
 }
+// rgb = 색, a = 0 밤하늘(별이 뜨는 곳) · 0.25 스스로 빛나는 먼 배경 · 0.5~1 불빛을 받는 바닥 (1 이면 전부 받음)
 void main(){
   vec2 fc = gl_FragCoord.xy;
   vec2 p = fc / uRes.y;
   float X = p.x - uCX;
-  float lit = 0.0;
-  // 밤 배경: 아주 어두운 남색
-  vec3 col = mix(vec3(0.020, 0.024, 0.044), vec3(0.008, 0.010, 0.024), smoothstep(0.62, 1.0, p.y));
-  // 오른쪽 뒤 건물 벽과 창 (초점 밖이라 흐리게)
-  float wall = softBox(vec2(X, p.y), vec2(0.86, 0.865), vec2(0.62, 0.13), 0.012) * step(0.0, X - 0.22);
-  col = mix(col, vec3(0.075, 0.085, 0.105), wall * 0.9);
-  for (int i = 0; i < 9; i++){
-    float wx = 0.33 + float(i) * 0.118;
-    float on = step(0.22, hash11(float(i) * 3.7 + 1.0));           // 몇 칸은 불이 꺼져 있다
-    float w = softBox(vec2(X, p.y), vec2(wx, 0.905), vec2(0.040, 0.050), 0.010);
-    float mull = 1.0 - 0.55 * (1.0 - smoothstep(0.002, 0.008, abs(X - wx)));   // 가운데 창살
-    vec3 wc = mix(vec3(0.34, 0.40, 0.38), vec3(0.50, 0.55, 0.46), hash11(float(i) * 9.1));
-    col = mix(col, wc * mull, w * on * 0.85);
-    col = mix(col, vec3(0.03, 0.035, 0.05), w * (1.0 - on) * 0.6);
+  float dp = 1.0 / uRes.y;                                   // 도트 1개
+  float bay = dith(fc);
+  float a = 0.0;
+  // ---- 밤하늘: 위는 짙은 남색, 지평선 쪽은 보랏빛. 8단으로 끊고 경계는 바둑 무늬
+  float t = clamp((p.y - 0.52) / 0.48, 0.0, 1.0);
+  float tq = floor(t * 7.0 + bay) / 7.0;
+  vec3 col = mix(vec3(0.115, 0.095, 0.215), vec3(0.012, 0.016, 0.052), pow(tq, 0.65));
+  // 은하수: 왼쪽 아래에서 오른쪽 위로 비스듬한 띠, 구름 같은 덩어리와 어두운 먼지 줄
+  float dl = (p.y - 0.84 - 0.36 * X + 0.05 * (ridge(X, 2.6, 41.0) - 0.5)) * 0.94;
+  float mw = exp(-sq(dl / 0.095)) * (0.40 + 0.80 * ridge(X + p.y, 7.0, 21.0));
+  float dust = vnoise(vec2(X * 13.0, p.y * 17.0)) * 0.6 + vnoise(vec2(X * 31.0, p.y * 41.0) + 3.0) * 0.4;
+  mw *= 1.0 - 0.75 * smoothstep(0.55, 0.72, dust) * exp(-sq(dl / 0.045));   // 띠 한가운데 얼룩진 먼지 구름
+  float mq = floor(mw * 3.0 + bay * 0.9) / 3.0;
+  col += vec3(0.085, 0.078, 0.135) * mq;
+  // 움직이지 않는 아주 흐린 잔별 (은하수 안에 많다)
+  float hs = hash12(fc + 3.0);
+  if (hs > 0.985 - 0.020 * mw) col += vec3(0.10, 0.10, 0.14) * (0.5 + 0.5 * hash12(fc + 9.0));
+
+  // ---- 먼 산 세 겹: 멀수록 하늘빛에 가깝게. 능선 맨 위 1도트는 별빛을 받아 밝게
+  float t1 = 0.555 + 0.160 * ridge(X, 2.2, 11.0);
+  float t2 = 0.525 + 0.120 * ridge(X + 3.0, 3.1, 17.0);
+  float t3 = 0.490 + 0.080 * ridge(X + 7.0, 4.4, 29.0);
+  if (p.y < t1){ col = (p.y > t1 - dp) ? vec3(0.105, 0.095, 0.205) : vec3(0.058, 0.054, 0.128); a = 0.25; }
+  if (p.y < t2){ col = (p.y > t2 - dp) ? vec3(0.072, 0.068, 0.150) : vec3(0.034, 0.035, 0.086); a = 0.25; }
+  // 골짜기 안개: 가운데 산 아래쪽에 낮게 깔린 띠 (2단 + 바둑 무늬)
+  float mist = smoothstep(0.47, 0.515, p.y) * (1.0 - smoothstep(0.515, 0.565 + 0.02 * (vnoise(vec2(X * 6.0, 2.0)) - 0.5), p.y));
+  if (p.y < t2) col = mix(col, vec3(0.105, 0.100, 0.205), floor(mist * 2.0 + bay) / 2.0 * 0.75);
+  if (p.y < t3){ col = (p.y > t3 - dp) ? vec3(0.045, 0.048, 0.100) : vec3(0.017, 0.021, 0.052); a = 0.25; }
+  // 낭떠러지 아래 골짜기: 아득히 내려다보이는 숲 지붕과 구불구불한 개울
+  if (p.y < 0.47){
+    float dd = clamp((0.47 - p.y) / 0.47, 0.0, 1.0);
+    float can = vnoise(vec2(X * 55.0, p.y * 38.0)) * 0.7 + vnoise(vec2(X * 140.0, p.y * 90.0)) * 0.3;
+    col = mix(vec3(0.020, 0.030, 0.050), vec3(0.034, 0.050, 0.070), step(0.55, can));
+    col *= 1.0 - 0.45 * floor(dd * 3.0 + bay) / 3.0;                        // 깊을수록 어둡게
+    float rv = abs(X - 0.80 - 0.07 * sin(p.y * 14.0) - 0.03 * sin(p.y * 37.0));
+    if (rv < (0.004 + 0.010 * dd)) col = vec3(0.090, 0.095, 0.190) + 0.05 * step(0.93, hash12(fc + 5.0));   // 별빛 비친 개울
+    col = mix(col, vec3(0.105, 0.100, 0.205), floor(smoothstep(0.40, 0.47, p.y) * 2.0 + bay) / 2.0 * 0.6);  // 안개
+    a = 0.25;
   }
-  // 건물 창에 비친 모닥불 (붉은 번짐)
-  col += vec3(0.30, 0.09, 0.04) * exp(-sq((X - 0.12) / 0.030) - sq((p.y - 0.735) / 0.045));
-  // 빛망울: 가로등(별빛), 왼쪽 랜턴, 파란 빛, 먼 불빛들
-  col += bokeh(vec2(X, p.y), vec2(-0.17, 0.905), 0.011, vec3(1.00, 0.80, 0.42), 0.55);
-  col += star(fc, vec2(uCX - 0.17, 0.905), 26.0, vec3(0.95, 0.72, 0.36));
-  col += bokeh(vec2(X, p.y), vec2(-0.80, 0.755), 0.020, vec3(0.85, 0.45, 0.16), 0.45);
-  col += bokeh(vec2(X, p.y), vec2(-0.03, 0.865), 0.012, vec3(0.20, 0.32, 0.95), 0.35);
-  col += bokeh(vec2(X, p.y), vec2(-0.34, 0.930), 0.009, vec3(0.55, 0.65, 0.85), 0.30);
-  col += bokeh(vec2(X, p.y), vec2(-0.56, 0.885), 0.006, vec3(0.90, 0.65, 0.35), 0.30);
-  col += bokeh(vec2(X, p.y), vec2(0.24, 0.955), 0.006, vec3(0.80, 0.82, 0.62), 0.25);
-  col += bokeh(vec2(X, p.y), vec2(-1.05, 0.930), 0.010, vec3(0.75, 0.55, 0.30), 0.30);
-  col += bokeh(vec2(X, p.y), vec2(1.10, 0.700), 0.012, vec3(0.70, 0.30, 0.55), 0.25);
-  // 나무 줄기 실루엣 (빛을 가린다)
-  for (int i = 0; i < 7; i++){
-    float tx = -1.15 + float(i) * 0.36 + 0.12 * (hash11(float(i) + 4.0) - 0.5);
-    float tw = 0.014 + 0.026 * hash11(float(i) * 7.3);
-    float lean = 0.04 * (hash11(float(i) * 2.9) - 0.5);
-    float tr = 1.0 - smoothstep(tw - 0.006, tw + 0.006, abs(X - tx - lean * (p.y - 0.6)));
-    tr *= smoothstep(0.60, 0.66, p.y);
-    col = mix(col, vec3(0.006, 0.008, 0.016), tr * 0.92);
+  // 왼쪽 절벽 끝에 선 소나무 한 그루 (실루엣)
+  float tx = -0.66, tb = 0.495, th = 0.235;
+  float ty = (p.y - tb) / th;
+  if (ty > 0.0 && ty < 1.0){
+    float tier = 1.0 - fract(ty * 5.0 + 0.3);                     // 층마다 아래가 넓고 위로 좁아진다
+    float hw = (0.085 * (1.0 - ty) + 0.006) * (0.35 + 0.65 * tier);
+    float lean = 0.010 * ty * ty;
+    if (abs(X - tx - lean) < hw || (abs(X - tx) < 1.5 * dp && ty < 0.25)){ col = vec3(0.012, 0.016, 0.028); a = 0.25; }
   }
-  // 꼭대기 나뭇잎 덩어리
-  float can = vnoise(vec2(X * 7.0, p.y * 9.0)) * 0.6 + vnoise(vec2(X * 17.0, p.y * 21.0)) * 0.4;
-  col = mix(col, vec3(0.006, 0.008, 0.016), smoothstep(0.50, 0.62, can) * smoothstep(0.955, 1.0, p.y) * 0.95);
-  // 먼 땅: 아주 어둡고, 왼쪽으로 희미한 길
-  float far = smoothstep(0.66, 0.60, p.y);
-  vec3 farc = vec3(0.016, 0.018, 0.026) + vec3(0.030, 0.032, 0.040) * smoothstep(0.08, 0.0, abs(p.y - 0.62 - 0.05 * X)) * smoothstep(0.1, -0.6, X);
-  col = mix(col, farc, far);
-  // 가까운 데크: 원근 나무 판자 (z = 깊이)
-  if (p.y < 0.585){
-    float z = 1.0 / (0.80 - p.y);
-    float Xw = X * z * 0.9;
-    float rf = z * 4.2, row = floor(rf), fr = fract(rf);
-    float pxf = 4.2 * z * z / uRes.y;                         // 도트 1개가 차지하는 판자 비율
-    float gap = step(fr, min(pxf, 0.45)) * (1.0 - smoothstep(0.30, 0.55, pxf));
-    float jt = fract(Xw / 1.7 + hash11(row * 1.37));
-    float jpx = z / 1.7 / uRes.y * 1.1;
-    float joint = step(jt, jpx) * (1.0 - smoothstep(0.30, 0.55, pxf));
-    float grain = vnoise(vec2(Xw * 9.0, row * 5.3)) * 0.5 + vnoise(vec2(Xw * 31.0, row * 11.0 + fr * 3.0)) * 0.5;
-    vec3 wood = vec3(0.21, 0.145, 0.105) * (0.70 + 0.45 * grain) * (0.85 + 0.3 * hash11(row * 2.1));
-    wood *= 1.0 - 0.85 * max(gap, joint);
-    float fade = smoothstep(0.585, 0.45, p.y);
+
+  // ---- 절벽 위 바닥 (불빛을 받는다)
+  float gt = groundTop(X, p.y);
+  // 오른쪽 가장자리 아래로 보이는 절벽 면: 세로 결과 가로 층, 아래로 갈수록 어둠에 잠긴다
+  float gtFace = groundTop(X - 0.10, p.y);
+  if (p.y >= gt && p.y < gtFace && X > 0.30){
+    // 기둥처럼 갈라진 바위 결: 세로 틈 사이 기둥마다 밝기가 다르다
+    float cx = X * 70.0 + 2.0 * vnoise(vec2(p.y * 9.0, 3.0));
+    float col_i = floor(cx), col_f = fract(cx);
+    float shade = hash11(col_i + 13.0);
+    float sy = vnoise(vec2(col_i, p.y * 55.0));
+    float lvf = floor((0.50 * shade + 0.30 * sy + 0.20) * 3.0 + bay * 0.8) / 3.0;
+    vec3 fcl = mix(vec3(0.08, 0.07, 0.07), vec3(0.22, 0.18, 0.15), lvf);
+    if (col_f < 0.14) fcl *= 0.45;                                            // 세로 틈
+    if (step(0.88, vnoise(vec2(col_i * 3.0, p.y * 24.0))) > 0.5) fcl *= 0.55;   // 가로로 깨진 자리
+    float down = clamp((gtFace - p.y) / max(gtFace - gt, 1e-3), 0.0, 1.0);    // 0 = 가장자리, 1 = 절벽 아래
+    fcl *= 1.0 - 0.75 * floor(down * 4.0 + bay) / 4.0;                         // 아래로 갈수록 어둠에 잠긴다
+    col = fcl; a = 0.5 + 0.25 * (1.0 - down);
+  }
+  // 가장자리의 바위 두 개
+  float bo = max(1.0 - length((vec2(X, p.y) - vec2(-0.45, 0.500)) / vec2(0.034, 0.024)),
+                 1.0 - length((vec2(X, p.y) - vec2(0.30, 0.497)) / vec2(0.022, 0.016)));
+  bool onRock = bo > 0.0;
+  if (p.y < gt || onRock){
+    float z = 1.0 / max(0.80 - p.y, 0.05);
+    vec2 wq = vec2(X * z * 0.9, z);
+    float rock = vnoise(wq * vec2(5.0, 9.0)) * 0.65 + vnoise(wq * vec2(16.0, 28.0) + 5.0) * 0.35;
+    float lv = floor(rock * 4.0 + bay * 0.85) / 4.0;                      // 4단 + 바둑 무늬
+    vec3 g = mix(vec3(0.17, 0.14, 0.12), vec3(0.36, 0.31, 0.26), lv);
+    float cr = abs(vnoise(wq * vec2(7.0, 12.0) + 11.0) - 0.5);
+    g *= 1.0 - 0.5 * step(cr, 0.010 * z);                                 // 바위 틈
+    float gr = step(0.80, vnoise(wq * vec2(22.0, 36.0) + 2.0)) * step(0.5, hash12(fc + 1.0));
+    g = mix(g, vec3(0.10, 0.13, 0.08), gr * 0.85);                         // 풀포기
+    if (onRock){ g = mix(vec3(0.20, 0.18, 0.16), vec3(0.38, 0.34, 0.30), floor((0.4 + 0.6 * bo) * 3.0 + bay) / 3.0); }
+    else if (p.y > gt - 2.0 * dp) g = vec3(0.40, 0.36, 0.31);               // 가장자리 입술: 밝은 바위 선
     // 화로 밑 은색 방염 매트 (지면 마름모)
-    float md = abs(Xw - 0.02) / 1.05 + abs(z - 1.62) / 0.62;
-    float mat = 1.0 - step(1.0, md);
-    float weave = mod(floor(fc.x) + floor(fc.y), 2.0);
-    vec3 matc = vec3(0.50, 0.53, 0.60) * (0.88 + 0.12 * weave) * (0.85 + 0.25 * vnoise(vec2(Xw * 4.0, z * 6.0)));
-    matc *= 1.0 - 0.35 * step(0.93, md);                          // 가장자리 박음질
-    vec3 g = mix(wood, matc, mat);
-    // 화로 밑 그늘 (불빛이 닿지 않는 곳)
-    float ao = exp(-sq(X / 0.30) - sq((p.y - 0.10) / 0.09));
-    g *= 1.0 - 0.75 * ao;
-    col = mix(col, g, fade);
-    lit = fade;
+    float md = abs(wq.x - 0.02) / 0.80 + abs(z - 1.55) / 0.42;
+    bool onMat = md < 1.0;
+    if (onMat){
+      float weave = mod(floor(fc.x) + floor(fc.y), 2.0);
+      g = vec3(0.50, 0.53, 0.60) * (0.88 + 0.12 * weave) * (0.85 + 0.25 * vnoise(wq * vec2(4.0, 6.0)));
+      if (md > 0.92) g = vec3(0.62, 0.62, 0.66) * (0.7 + 0.3 * step(0.5, mod(floor(fc.x * 0.5), 2.0)));   // 가장자리 박음질 (점선)
+    }
+    float ao = exp(-sq(X / 0.30) - sq((p.y - 0.10) / 0.09));                // 화로 밑 그늘
+    g *= 1.0 - (onMat ? 0.55 : 0.75) * ao;
+    col = g;
+    a = 1.0;
   }
-  gl_FragColor = vec4(col, lit);
+  // 가장자리 너머로 삐죽 솟은 풀잎 (하늘을 배경으로 한 실루엣)
+  else if (p.y < gt + 3.0 * dp && step(0.86, hash12(vec2(floor(fc.x), 7.0))) > 0.5 && p.y < gt + dp * (1.0 + 2.0 * hash12(vec2(floor(fc.x), 3.0)))){
+    col = vec3(0.020, 0.024, 0.030); a = 0.25;
+  }
+  gl_FragColor = vec4(col, a);
 }
 </script>
 
-<!-- 2단계: 장면 (화로, 장작, 불꽃, 색불, 숯, 연기, 불씨, 쌓은 장작) -->
+<!-- 2단계: 장면 (별·별똥별, 화로, 장작, 불꽃, 색불, 숯, 연기, 불씨, 쌓은 장작) -->
 <script id="fsScene" type="x-shader">
 uniform vec2 uRes;
 uniform sampler2D uBake;
@@ -210,6 +236,8 @@ uniform vec2 uLightPos;        // 불빛 중심 (화면)
 uniform vec4 uTong[NTONG];     // 불꽃 띠: 밑동 x, 높이, 너비 반, 기울기 (불 좌표)
 uniform vec4 uTongB[NTONG];    // 불꽃 띠 휘어짐: 끝 굽음, 물결 위상 1·2 (바퀴), 물결 폭
 uniform vec4 uTongC[NTONG];    // 불꽃 띠 색불·끊김: 색불 양(0~1), 청록 쪽(0~1), 끊김 위상(바퀴), 끊김 마디 수
+uniform vec4 uMetA[NMET];      // 별똥별: 머리 (도트 x, y), 머리 → 꼬리 벡터 (도트)
+uniform vec4 uMetB[NMET];      // 별똥별: 밝기(0이면 없음), 큰 불덩이(1)
 uniform vec4 uSpark[NSPARK];   // 불씨: 도트 x, 도트 y, 온도(0이면 꺼짐), 꼬리 길이
 uniform vec4 uRimA, uRimB;     // 화로 테두리 꼭짓점: 왼쪽 L, 뒤 B / 오른쪽 R, 앞 F
 uniform vec4 uBotA, uBotB;     // 화로 바닥 꼭짓점: 왼쪽, 뒤 / 오른쪽, 앞
@@ -222,8 +250,6 @@ const vec3 AMB = vec3(0.055, 0.062, 0.095);     // 밤 하늘빛
 const vec3 FIRE_C = vec3(1.00, 0.56, 0.26);     // 불빛 색
 
 float px;                                        // 도트 1개 = 화면 높이 단위
-// 4×4 바둑 무늬 문턱값 (0~1)
-float dith(vec2 a){ a = floor(mod(a, 4.0)); float b2 = fract(floor(a.x * 0.5) * 0.5 + floor(a.y * 0.5) * floor(a.y * 0.5) * 0.75); return fract(a.x * 0.5 + a.y * a.y * 0.75) + b2 * 0.25; }
 
 vec3 fireLight(vec2 p){
   vec2 d = (p - uLightPos) * vec2(1.0, 1.25);
@@ -355,12 +381,54 @@ void main(){
 
   // ---- 배경과 바닥 (굽기 결과에 불빛을 얹는다)
   vec4 bk = texture2D(uBake, fc / uRes);
-  vec3 col;
-  if (bk.a > 0.0){
+  vec3 col = bk.rgb;
+  float lf = clamp(bk.a * 2.0 - 1.0, 0.0, 1.0);                 // 불빛을 받는 정도 (절벽 위 바닥)
+  if (lf > 0.0){
     float occ = smoothstep(0.26, 0.55, length((p - vec2(uFire.x, 0.13)) * vec2(0.75, 1.7)));   // 화로 벽이 바로 밑 바닥을 가린다
-    vec3 lit = bk.rgb * (AMB + fireLight(p) * 2.5 * occ);
-    col = mix(bk.rgb, lit, bk.a);
-  } else col = bk.rgb;
+    vec3 lit = bk.rgb * (AMB * 3.0 + fireLight(p) * 2.5 * occ);  // 별빛 + 불빛
+    col = mix(bk.rgb, lit, lf);
+  }
+  if (bk.a < 0.1){                                               // 밤하늘에만: 반짝이는 별과 별똥별
+    vec2 ip = floor(fc);
+    float fade = smoothstep(0.56, 0.70, p.y);                    // 지평선 가까이는 흐리게
+    // 작은 별: 1도트, 저마다 다른 빠르기로 반짝 (한 바퀴에 정수 번 → 이음매 없음)
+    float h = hash12(ip + 17.0);
+    if (h > 0.9925){
+      float h2 = hash12(ip + 91.0), h3 = hash12(ip + 43.0);
+      float tw = 0.65 + 0.25 * sin(PI2 * (floor(6.0 + 24.0 * h2) * uLoop + h3)) + 0.10 * sin(PI2 * (floor(180.0 + 360.0 * h3) * uLoop + h2));
+      vec3 sc = mix(vec3(0.72, 0.80, 1.00), vec3(1.00, 0.90, 0.72), step(0.65, h2));
+      col = max(col, sc * (0.35 + 0.65 * h3) * tw * fade);
+    }
+    // 밝은 별: 7×7 칸에 드물게 하나, 십자 팔
+    vec2 cc = floor(fc / 7.0);
+    float hb = hash12(cc + 5.0);
+    if (hb > 0.955){
+      vec2 ctr = cc * 7.0 + 2.0 + floor(vec2(hash12(cc + 1.0), hash12(cc + 2.0)) * 3.0);
+      vec2 d = abs(ip - ctr);
+      float tw = 0.70 + 0.30 * sin(PI2 * (floor(10.0 + 30.0 * hb) * uLoop + hash12(cc + 7.0)));
+      float k = (d.x + d.y < 0.5) ? 1.0 : ((d.x + d.y < 1.5) ? 0.45 * tw : 0.0);
+      vec3 sc = mix(vec3(0.80, 0.86, 1.00), vec3(1.00, 0.94, 0.80), step(0.5, hash12(cc + 3.0)));
+      col = max(col, sc * k * tw * fade);
+    }
+    // 별똥별: 1도트 굵기 선, 머리는 하얗고 꼬리로 갈수록 식는다. 산 뒤로는 가려진다
+    for (int i = 0; i < NMET; i++){
+      vec4 mA = uMetA[i], mB = uMetB[i];
+      if (mB.x <= 0.0) continue;
+      vec2 v = mA.zw;
+      vec2 dq = ip + 0.5 - mA.xy;
+      float tt = clamp(dot(dq, v) / max(dot(v, v), 1e-4), 0.0, 1.0);
+      float hd = 1.0 - tt;                                       // 머리 1 ~ 꼬리 0
+      if (length(dq - v * tt) < 0.62){
+        vec3 mc = mB.y > 0.5 ? mix(vec3(1.00, 0.45, 0.15), vec3(1.00, 0.97, 0.85), hd * hd)
+                             : mix(vec3(0.45, 0.60, 1.00), vec3(0.95, 0.98, 1.00), hd * hd);
+        col = max(col, mc * mB.x * pow(hd, 1.4));
+      }
+      if (mB.y > 0.5){                                           // 큰 불덩이: 머리 둘레 1도트 빛
+        vec2 hq = abs(dq);
+        if (hq.x + hq.y < 1.6) col = max(col, vec3(1.00, 0.85, 0.55) * mB.x * 0.6);
+      }
+    }
+  }
   vec2 ge = (p - vec2(uFire.x, uFire.y + 0.24)) / vec2(0.46, 0.42);
   col += vec3(0.85, 0.30, 0.08) * uL * 0.16 * exp(-dot(ge, ge));                 // 불 주변 번지는 빛
 
@@ -466,14 +534,15 @@ void main(){
     if (yy < -0.12) continue;
     float bend = mix(0.08, -0.05, fs) * yy + mix(0.30, 0.10, fs) * yy * yy;
     float xc = uFire.x + mix(0.05, -0.26, fs) + bend;
-    float wd = mix(0.06, 0.035, fs) + mix(0.30, 0.16, fs) * max(yy, 0.0);
-    float env = exp(-sq((p.x - xc) / wd)) * smoothstep(-0.12, 0.06, yy) * (1.0 - smoothstep(mix(0.30, 0.12, fs), mix(0.72, 0.40, fs), yy));
+    float wd = mix(0.05, 0.035, fs) + mix(0.18, 0.12, fs) * max(yy, 0.0);
+    float env = exp(-sq((p.x - xc) / wd)) * smoothstep(-0.12, 0.06, yy) * (1.0 - smoothstep(mix(0.12, 0.08, fs), mix(0.38, 0.28, fs), yy));
     if (env < 0.01) continue;
     vec2 smq = vec2(p.x - xc, p.y);
     smq.x += (flowN(smq, O_S1, Z_S1, 3.0 + fs * 40.0) - 0.5) * 0.14;           // 휘감기
     float n = flowN(smq, O_S2, Z_S2, 9.0 + fs * 40.0);
     float rdg = 1.0 - abs(2.0 * n - 1.0);                                       // 값이 0.5 를 지나는 곳 = 가는 연기 줄
-    float a = env * smoothstep(0.80, 0.97, rdg) * mix(0.80, 0.60, fs);
+    float a = env * smoothstep(0.80, 0.97, rdg) * mix(0.42, 0.32, fs);
+    a = floor(a * 4.0 + dith(fc) * 0.95) / 4.0;                                 // 4단 + 바둑 무늬 (도트 연기), 높이 오르기 전에 흩어진다
     vec3 sc = mix(vec3(0.34, 0.35, 0.41), vec3(0.66, 0.38, 0.22), exp(-max(yy, 0.0) * 6.0) * uL);
     col = mix(col, sc, a);
   }
@@ -577,8 +646,8 @@ void main(){
     FLOWI[k] = { K, Z, rise: K * per / (fy * LOOP_SECONDS) };
     DEFS += `const vec4 O_${k} = vec4(${fx.toFixed(3)}, ${fy.toFixed(3)}, ${per.toFixed(1)}, ${K.toFixed(1)});\nconst float Z_${k} = ${Z.toFixed(1)};\n`;
   }
-  const NTONG = 12, NSPARK = 48, NLOG = 6, NWOOD = 7;
-  DEFS += `#define NTONG ${NTONG}\n#define NSPARK ${NSPARK}\n#define NLOG ${NLOG}\n#define NWOOD ${NWOOD}\n#define KS 9.0\n`;
+  const NTONG = 12, NSPARK = 48, NLOG = 6, NWOOD = 7, NMET = 3;
+  DEFS += `#define NMET ${NMET}\n#define NTONG ${NTONG}\n#define NSPARK ${NSPARK}\n#define NLOG ${NLOG}\n#define NWOOD ${NWOOD}\n#define KS 9.0\n`;
 
   const src = id => document.getElementById(id).textContent;
   const common = src('common') + DEFS;
@@ -754,6 +823,16 @@ void main(){
   const sparkU = new Float32Array(NSPARK * 4);
   const lastBurst = [-1, -1, -1, -1];
 
+  // ---------- 별똥별 3자리: 자리마다 한 바퀴를 k 차례로 나누고, 차례마다 확률 p 로 하나 떨어진다 ----------
+  //   (k·p 합 ≈ 9. 지금 씨앗으로는 3분에 작은 별똥별 10개 + 큰 불덩이 1개. 차례 안에서 시작·끝나므로 루프 이음매에 걸치지 않는다)
+  const METEORS = [
+    { k: 9, p: 0.55, seed: 7001, big: false },
+    { k: 6, p: 0.50, seed: 7002, big: false },
+    { k: 3, p: 0.34, seed: 7040, big: true },   // 가끔 오래 타는 큰 불덩이 (이 씨앗이면 한 바퀴에 1개, 1분쯤)
+  ];
+  const metA = new Float32Array(NMET * 4), metB = new Float32Array(NMET * 4);
+  const lastMet = [-1, -1, -1];
+
   // ---------- 루프 위상 τ 하나로 모든 움직임을 계산 ----------
   function sceneState(tau) {
     const [fx, fy, FW, FH] = FIRE;
@@ -827,7 +906,32 @@ void main(){
       sparkU.set([X, Y, temp, tail], i * 4);
       if (temp > 0 && X >= 0 && X < W && Y >= 0 && Y < H) sparkOn++;
     });
-    return { tau, flick, breath, L, chem, gLean, hMax, iMax, tall, colored, meanX, light, sparkOn, events,
+    // 별똥별
+    let metOn = 0;
+    METEORS.forEach((m, i) => {
+      const u = m.k * tau, c = Math.floor(u), f = u - c;
+      const cyc = ((c % m.k) + m.k) % m.k;
+      const cycS = LOOP_SECONDS / m.k, T = f * cycS;
+      const h = j => hashI(cyc * 16 + j, m.seed);
+      metA.set([0, 0, 0, 0], i * 4); metB.set([0, 0, 0, 0], i * 4);
+      if (h(0) > m.p) return;
+      const life = m.big ? 1.6 + 0.8 * h(1) : 0.5 + 0.6 * h(1);          // 타는 시간(초)
+      const t0 = h(2) * (cycS - life - 0.2);
+      if (T < t0 || T > t0 + life) return;
+      const sN = (T - t0) / life;                                        // 0 → 1
+      const ang = 0.35 + 0.40 * h(5), dir = h(6) < 0.5 ? -1 : 1;
+      const dx = dir * Math.cos(ang), dy = -Math.sin(ang);
+      const D = m.big ? 0.45 + 0.25 * h(7) : 0.18 + 0.22 * h(7);           // 지나가는 거리 (화면 높이 단위)
+      const x0 = CX + (h(3) - 0.5) * 1.5 - dir * 0.15, y0 = 0.82 + 0.16 * h(4);
+      const hx = x0 + dx * D * sN, hy = y0 + dy * D * sN;
+      const tl = Math.min(D * sN, m.big ? 0.20 : 0.11);                   // 꼬리 길이
+      const b = Math.min(sN / 0.15, 1) * Math.min((1 - sN) / 0.30, 1) * (m.big ? 1.25 : 1.0);
+      metA.set([hx * H, hy * H, -dx * tl * H, -dy * tl * H], i * 4);
+      metB.set([b, m.big ? 1 : 0, 0, 0], i * 4);
+      metOn++;
+      if (lastMet[i] !== c) { lastMet[i] = c; events.push(m.big ? '슝 — 큰 별똥별 (불덩이)' : '슝 — 별똥별'); }
+    });
+    return { tau, flick, breath, L, chem, gLean, hMax, iMax, tall, colored, meanX, light, sparkOn, metOn, events,
              tipPx: (fy + FH * hMax) * H };
   }
 
@@ -885,6 +989,7 @@ void main(){
     ['color',  'cut = 1.25·chem·S(n(τ·13)) − .3 (띠마다 문턱 다름)', s => `${s.colored}/${NTONG}`,                  '밑동이 색불인 띠 (cut > .2)'],
     ['rise',   `K·주기 / (주파수·${LOOP_SECONDS}s)`,  () => `${f2(FLOWI.D3.rise)}H/s`,               '불꽃 결이 솟는 속도 (H = 불 높이, K 는 정수)'],
     ['spark',  'u = kτ + φ, 차례 = ⌊u⌋ mod k',       s => `${s.sparkOn}/${NSPARK}`,                 '떠오르는 불씨 (화면 안)'],
+    ['meteor', 'u = kτ, 차례 = ⌊u⌋ mod k, 확률 p',  s => `${s.metOn}/${NMET}`,                    '떨어지는 별똥별 (3분에 11개)'],
     ['core',   'fireRamp(T ≥ .85)',                  () => 'SW' + q8([1.00, 0.96, 0.80]),           '불꽃 심지 색 (가장 뜨거운 곳)'],
     ['blue',   'chemRamp(T ≈ .3)',                   () => 'SW' + q8([0.36, 0.52, 0.98]),           '파란 색불 색'],
   ];
@@ -968,6 +1073,8 @@ void main(){
     gl.uniform4fv(U(P_S, 'uTongB'), tongB);
     gl.uniform4fv(U(P_S, 'uTongC'), tongC);
     gl.uniform4fv(U(P_S, 'uSpark'), sparkU);
+    gl.uniform4fv(U(P_S, 'uMetA'), metA);
+    gl.uniform4fv(U(P_S, 'uMetB'), metB);
     gl.uniform4fv(u.uRimA, geoU.rimA); gl.uniform4fv(u.uRimB, geoU.rimB);
     gl.uniform4fv(u.uBotA, geoU.botA); gl.uniform4fv(u.uBotB, geoU.botB);
     gl.uniform4fv(U(P_S, 'uLogA'), geoU.logA); gl.uniform4fv(U(P_S, 'uLogB'), geoU.logB);
