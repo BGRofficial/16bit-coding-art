@@ -253,6 +253,7 @@ float flameT(vec2 q, out float m, out float hue){
   float acc = exp(KS * bed);
   float mw = acc * uChem * smoothstep(0.50, 0.75, flowN(q * 1.8, O_C, Z_C, 71.0));
   float hw = acc * flowN(q, O_C, Z_C, 93.0);
+  float patch = smoothstep(0.28, 0.55, flowN(q * 2.4, O_C, Z_C, 29.0));   // 색불 얼룩 (갈래마다 같으니 한 번만 계산)
   for (int k = 0; k < NTONG; k++){
     vec4 t = uTong[k];
     float xc = t.x + t.w * y * y;
@@ -261,7 +262,7 @@ float flameT(vec2 q, out float m, out float hue){
     acc += e;
     vec4 c = uTongC[k];
     float cut = min(1.25 * c.x - 0.30, 0.55);                 // 이 높이(갈래 대비)까지 색불, 끝은 늘 주황
-    mw += e * smoothstep(cut + 0.10, cut - 0.10, y / t.y + 0.25 * jit) * smoothstep(0.28, 0.55, flowN(q * 2.4, O_C, Z_C, 29.0));   // 얼룩지게
+    mw += e * smoothstep(cut + 0.10, cut - 0.10, y / t.y + 0.25 * jit) * patch;   // 얼룩지게
     hw += e * c.y;
   }
   acc = max(acc, 1e-30);
