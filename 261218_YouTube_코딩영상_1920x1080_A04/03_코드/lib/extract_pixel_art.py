@@ -86,8 +86,10 @@ for k in range(1, hn + 1):
 L = np.where(fg, 1, 0)
 dark = (lum < 82) & (chroma < 30)
 head = fg & ((helmet & (yy <= 64)) | (poly([(116, 59), (130, 59), (130, 65), (116, 65)]) & ~dark) | (poly([(119, 60), (130, 60), (130, 65), (119, 65)])))
-pon_region = poly([(94, 58), (118, 56), (121, 64), (131, 66), (133, 84), (127, 88), (96, 89), (93, 80)])
-poncho = fg & dark & pon_region & ~head
+# 판초 영역: 아랫단은 시트 위로 흘러내려 엉덩이·허벅지 옆(y 94)까지 덮는다. 여기를 88줄에서 자르면 그 아래 판초 도트가
+# 차체로 남아, 판초가 움직일 때 88줄에 가로로 잘린 선이 생긴다
+pon_region = poly([(94, 58), (118, 56), (121, 64), (131, 66), (133, 84), (127, 88), (122, 95), (100, 95), (96, 89), (93, 80)])
+poncho = fg & dark & pon_region & ~head & ~((yy >= 88) & (r_ > b_ + 4))   # 아랫단 쪽 어두운 갈색은 시트 그림자
 jeans = (b_ > r_ + 14) & (chroma > 20) & (lum < 140)
 arm_region = poly([(120, 70), (144, 72), (144, 84), (120, 84)])
 rider = fg & ~poncho & ~head & ((jeans & (yy < 101) & (xx < 140)) | (arm_region & (warm | (~green & ~neutral) | (lum < 95)) & (xx < 141)))
@@ -100,6 +102,14 @@ for _ in range(6):
     add = fg & pon_region & (((L == 1) & (nb >= 5)) | ((L == 2) & (nb >= 6)))
     if not add.any(): break
     L[add] = 3
+# 판초 본체와 떨어진 1~3도트 판초 조각은 둘레에 가장 많은 부품으로 (판초만 움직일 때 떨어진 점으로 보이지 않게)
+pl, pn = ndi.label(L == 3)
+psz = ndi.sum(L == 3, pl, range(1, pn + 1))
+for k in range(1, pn + 1):
+    if psz[k - 1] > 3: continue
+    comp = pl == k
+    ring = ndi.binary_dilation(comp) & ~comp & (L > 0) & (L != 3)
+    if ring.any(): L[comp] = np.bincount(L[ring]).argmax()
 
 # ---- 80색 팔레트 (k-평균, 가장 먼 점부터 시작해 드문 색도 남긴다) ----
 fg = L > 0
