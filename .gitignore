@@ -1,3 +1,5 @@
 .DS_Store
 Thumbs.db
 _정리로그_*.json
+__pycache__/
+*.pyc
