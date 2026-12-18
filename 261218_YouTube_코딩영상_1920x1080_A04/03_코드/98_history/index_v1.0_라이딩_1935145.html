@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>라이딩</title>
+<meta name="claude:search" content="노을 진 강변 도로를 초록 커브형 오토바이가 달리는 16비트·8비트 도트 그림 루프 애니메이션입니다. 검은 판초우의를 입은 헬멧 라이더의 판초 자락이 바람에 펄럭이고, 바퀴살이 돌며 차체는 길 이음매마다 덜컹입니다. 구름·산·강둑과 다리·억새·도로가 서로 다른 빠르기로 흐르는 패럴랙스 스크롤이며 3분마다 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되는, 레트로 게임 화면 같은 코딩 아트입니다.">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #17151c; border-top: 2px solid #2f2b38; border-bottom: 2px solid #2f2b38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+                padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #f3c39a; }
+  #bit { color: #9fd49a; border: 1px solid #2f3a33 !important; padding: 4px 5px !important; min-height: 0 !important; }
+  #bar button:focus-visible { outline: 2px solid #f3c39a; }
+  #clock { min-width: 40px; text-align: center; color: #f3c39a; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #f3c39a; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #6c6676; }          /* 주석 */
+  #con .k { color: #e6e2ea; }          /* 변수 이름 */
+  #con .v { color: #f3c39a; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #f3c39a; color: #0e0d12; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <button id="bit" aria-label="색 단계 전환 (8비트/16비트)">16비트</button>
+  <span id="clock">00:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
+
+<script id="vs" type="x-shader">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="common" type="x-shader">
+precision highp float;
+#define PI  3.141592654
+#define PI2 6.283185307
+uniform float uLoop;           // 루프 위상 τ (0 → 1, 180초)
+uniform float uCX;             // 화면 가운데 x (화면 높이 = 1)
+uniform float uCXD;            // 화면 가운데 도트 번호 (정수)
+float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// 되풀이 1차원 값 노이즈: x 는 칸 단위, N 칸마다 같은 값 (층 한 바퀴에 정수 칸 → 이음매 없음)
+float vn1P(float x, float N, float seed){
+  float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(hash12(vec2(mod(i, N), seed)), hash12(vec2(mod(i + 1.0, N), seed)), f);
+}
+// 주기 P 안에서 가장 가까운 차이 (-P/2 ~ P/2)
+float wrapD(float d, float P){ return d - P * floor(d / P + 0.5); }
+// 바이어 4×4 문턱값 (0~1)
+float bayer2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+float sq2(float x){ return x * x; }
+float segDist(vec2 p, vec2 a, vec2 b){ vec2 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0); return length(p - a - ab * t); }
+</script>
+
+<!-- 1단계: 움직이지 않는 하늘과 해 굽기 (화면 크기가 바뀔 때만) -->
+<script id="fsBake" type="x-shader">
+uniform vec2 uRes;
+uniform vec4 uSun;             // 해 중심 x (가운데 기준), y, 반지름 (화면 높이 단위)
+// 하늘 띠: 위(0)에서 지평선(10)까지 11색. 띠 사이 경계 30%만 바둑 무늬로 섞어 계단을 남긴다
+vec3 skyPal(float i){
+  if (i < 0.5) return K_sky0;  if (i < 1.5) return K_sky1;  if (i < 2.5) return K_sky2;
+  if (i < 3.5) return K_sky3;  if (i < 4.5) return K_sky4;  if (i < 5.5) return K_sky5;
+  if (i < 6.5) return K_sky6;  if (i < 7.5) return K_sky7;  if (i < 8.5) return K_sky8;
+  if (i < 9.5) return K_sky9;  return K_sky10;
+}
+void main(){
+  vec2 fc = floor(gl_FragCoord.xy);
+  float H = uRes.y, y = (fc.y + 0.5) / H, d = bayer4(fc);
+  // 높이 → 띠 번호 (지평선 쪽 띠가 좁다)
+  float f = clamp((0.985 - y) / 0.43, 0.0, 1.0);
+  f = pow(f, 0.85) * 10.0;
+  float fr = fract(f);
+  float idx = floor(f) + (clamp((fr - 0.5) / 0.3 + 0.5, 0.0, 1.0) > d ? 1.0 : 0.0);
+  vec3 col = skyPal(min(idx, 10.0));
+  // 해: 원판 + 테두리 1도트 + 바둑 무늬 빛무리 두 겹
+  vec2 p = vec2((fc.x + 0.5) / H - uCX, y) - uSun.xy;
+  float r = length(p) / uSun.z;
+  float rim = 1.0 - 1.1 / (uSun.z * H);
+  if (r < 1.0) col = r > rim ? K_sunRim : K_sun;
+  else if (r < 1.45) col = (1.45 - r) / 0.45 * 0.9 + 0.1 > d ? K_glow1 : col;
+  else if (r < 2.6) col = (2.6 - r) / 1.15 * 0.55 > d ? K_glow2 : col;
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+
+<!-- 2단계: 장면. 층마다 정수 도트씩 흘러가는 패럴랙스 + 오토바이 스프라이트 -->
+<script id="fsScene" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uBake;
+uniform sampler2D uSpr;
+uniform vec4 uSprR;            // 스프라이트 왼쪽 아래 도트 (x, y), 크기 (w, h)
+uniform vec2 uLC, uLF, uLM, uLB, uLG, uLR;   // 층마다 (이동량 도트, 한 바퀴 길이 도트): 구름 · 먼 산 · 산 · 강둑 · 억새 · 앞 억새
+uniform vec2 uRoad;            // 도로: 지나간 거리 (바퀴 닿는 줄 기준 도트, 정수), 한 바퀴 길이
+uniform vec4 uWind;            // 돌풍 세기, 바람 물결 위상, 잎 떨림 위상, 앞 억새 떨림 위상
+uniform vec4 uCld[NCLD];       // 구름: 가운데 u (도트), 밑면 y, 반 길이 (도트), 두께
+uniform vec4 uCldB[NCLD];      // 구름 덩이: 씨앗, 왼쪽 무게, 분홍 빛 양, -
+uniform vec4 uPkF[NPF];        // 먼 산 봉우리: u (도트), 꼭대기 y, 반 너비 (도트), 뾰족함
+uniform vec4 uPkM[NPM];        // 산 봉우리
+uniform vec4 uSeg[NSEG];       // 강둑 땅: 시작 u, 끝 u, 왼쪽 곶 길이, 오른쪽 곶 길이 (도트)
+uniform vec4 uBrg;             // 다리: 시작 u, 끝 u, 교각 간격, 첫 교각 u (도트)
+uniform vec4 uSeam[NSEAM4];    // 도로 이음매 X (바퀴 닿는 줄 기준 도트) 4개씩
+
+// ---------- 구름 ----------
+vec4 cloudAt(float u, float y){
+  float H = uRes.y;
+  vec4 res = vec4(0.0);
+  for (int k = 0; k < NCLD; k++){
+    vec4 c = uCld[k], b = uCldB[k];
+    float du = wrapD(u + 0.5 - c.x, uLC.y);
+    float t = du / c.z;
+    if (abs(t) >= 1.0) continue;
+    float env = pow(1.0 - t * t, 0.55) * (1.0 + b.y * t);
+    float lump = 0.55 + 0.45 * vn1P(du / 10.0 + 40.0, 9999.0, b.x) + 0.12 * vn1P(du / 4.5 + 40.0, 9999.0, b.x + 1.0);
+    float top = c.y + c.w * env * lump;
+    float bot = c.y + c.w * 0.22 * pow(abs(t), 3.0);
+    if (y < bot || y > top) continue;
+    float v = (y - bot) / max(top - bot, 1e-4);
+    float dd = bayer4(vec2(u, y * H));
+    vec3 col = K_cld;
+    if (v < 0.30 + 0.12 * (dd - 0.5)) col = mix(K_cld, K_cldLit, b.z) ;       // 노을빛 받는 밑면
+    else if (top - y < 1.0 / H && t < 0.3) col = K_cldTop;                    // 윗면 1도트
+    else if (v > 0.62 && t > 0.0) col = K_cldSh;                              // 오른쪽 위 그늘
+    res = vec4(col, 1.0);
+  }
+  return res;
+}
+
+// ---------- 산: 봉우리 여럿의 최대값 + 잔 능선 ----------
+float bump(float x, float s){ x = clamp(x, 0.0, 1.0); return pow(1.0 - x, s) * (1.0 + s * x); }
+float ridgeF(float u){
+  float r = 0.545;
+  for (int k = 0; k < NPF; k++){
+    vec4 p = uPkF[k];
+    float d = abs(wrapD(u - p.x, uLF.y)) / p.z;
+    if (d < 1.0) r = max(r, 0.545 + (p.y - 0.545) * bump(d, p.w));
+  }
+  float N = floor(uLF.y / 6.0 + 0.5);
+  return r + (r - 0.545) * 0.06 * (vn1P(u / uLF.y * N, N, 3.0) - 0.5);
+}
+float ridgeM(float u){
+  float r = 0.53;
+  for (int k = 0; k < NPM; k++){
+    vec4 p = uPkM[k];
+    float d = abs(wrapD(u - p.x, uLM.y)) / p.z;
+    if (d < 1.0) r = max(r, 0.53 + (p.y - 0.53) * bump(d, p.w));
+  }
+  float N = floor(uLM.y / 5.0 + 0.5), N2 = floor(uLM.y / 2.0 + 0.5);
+  return r + (r - 0.53) * (0.07 * (vn1P(u / uLM.y * N, N, 5.0) - 0.5) + 0.03 * (vn1P(u / uLM.y * N2, N2, 6.0) - 0.5));
+}
+
+// ---------- 강둑 (맞은편 기슭): 모래톱, 덤불, 나무 줄, 다리 ----------
+float landF(float u){                       // 땅 굵기 0~1 (곶 끝으로 갈수록 가늘어진다)
+  float f = 0.0;
+  for (int k = 0; k < NSEG; k++){
+    vec4 s = uSeg[k];
+    float uu = u < s.x ? u + uLB.y : u;
+    if (uu >= s.x && uu < s.y) f = max(f, min(smoothstep(0.0, s.z, uu - s.x), smoothstep(0.0, s.w, s.y - uu)));
+  }
+  return f;
+}
+float groundTop(float u, float f){
+  float N = floor(uLB.y / 6.0 + 0.5);
+  return 0.505 + (0.006 + 0.014 * f) * f + 0.006 * f * (vn1P(u / uLB.y * N, N, 31.0) - 0.5);
+}
+vec4 bankAt(float u, float y){
+  float H = uRes.y;
+  if (y < 0.505 || y > 0.64) return vec4(0.0);
+  vec4 res = vec4(0.0);
+  float f = landF(u);
+  float dd = bayer4(vec2(u, y * H));
+  if (f > 0.0){
+    float gt = groundTop(u, f);
+    float sandTop = 0.505 + (0.003 + 0.007 * f);
+    if (y < sandTop) res = vec4(y < 0.505 + 1.0 / H ? K_sandSh : K_sand, 1.0);
+    else if (y < gt) res = vec4(K_shrub, 1.0);
+    // 낮은 덤불 띠
+    float N = floor(uLB.y / 4.0 + 0.5);
+    float sh = gt + 0.010 * f * vn1P(u / uLB.y * N, N, 32.0);
+    if (y >= gt && y < sh) res = vec4(dd > 0.5 ? K_shrub : K_tree1, 1.0);
+  }
+  // 나무: 5도트 칸마다 하나 (둥근 나무 · 앙상한 나무)
+  float Nc = floor(uLB.y / 3.5 + 0.5), cw = uLB.y / Nc, ci = floor(u / cw);
+  for (int k = -2; k <= 2; k++){
+    float c = ci + float(k), id = mod(c, Nc);
+    float h1 = hash12(vec2(id, 41.0)), h2 = hash12(vec2(id, 42.0)), h3 = hash12(vec2(id, 43.0)), h4 = hash12(vec2(id, 44.0));
+    float cu = (c + 0.25 + 0.5 * h1) * cw;
+    float ft = landF(mod(cu, uLB.y));
+    if (ft < 0.40 || h2 > 0.93) continue;
+    float gt = groundTop(mod(cu, uLB.y), ft);
+    float th = (0.016 + 0.030 * h4 * h4 + 0.010 * h3) * smoothstep(0.40, 1.0, ft);
+    float dx = u + 0.5 - cu, dy = y - gt;
+    if (dy < 0.0 || dy > th * 1.05) continue;
+    vec3 tc = h3 < 0.3 ? K_tree1 : (h3 < 0.55 ? K_tree2 : (h3 < 0.8 ? K_tree3 : K_tree4));
+    if (h1 > 0.90){
+      // 앙상한 나무: 밑동에서 V 자로 벌어지는 가지 (빗자루 모양)
+      vec2 p = vec2(dx, dy * H);
+      float T = th * H;
+      float dl = min(segDist(p, vec2(0.0), vec2(0.05 * T, 0.75 * T)),
+                 min(segDist(p, vec2(0.0, 0.30 * T), vec2(-0.38 * T, 0.98 * T)),
+                 min(segDist(p, vec2(0.0, 0.42 * T), vec2(0.34 * T, 0.95 * T)),
+                     segDist(p, vec2(0.03 * T, 0.60 * T), vec2(-0.08 * T, T)))));
+      if (dl < 0.55) res = vec4(K_bare, 1.0);
+    } else {
+      float rx = 1.8 + 2.4 * h2, ry = th * 0.50 + 0.5 / H;
+      float cy = th * 0.55;
+      float e = sq2(dx / rx) + sq2((dy - cy) / ry);
+      float rm = 0.78 + 0.42 * vn1P(atan(dy - cy, dx / rx * ry) * 1.6 + 10.0, 9999.0, id);   // 들쭉날쭉한 수관
+      if (e < rm * rm){
+        float lit = -dx / rx * 0.7 + (dy - cy) / ry * 0.7;
+        vec3 col = lit > 0.45 ? mix(tc, K_treeLit, 0.55) : (lit < -0.45 ? tc * 0.86 : tc);
+        res = vec4(col, 1.0);
+      } else if (abs(dx) < 0.5 && dy < cy) res = vec4(K_bare, 1.0);
+    }
+  }
+  return res;
+}
+vec4 bridgeAt(float u, float y){
+  float H = uRes.y;
+  float uu = u < uBrg.x ? u + uLB.y : u;
+  if (uu < uBrg.x || uu > uBrg.y) return vec4(0.0);
+  float top = 0.548;
+  if (y < top && y >= top - 2.0 / H) return vec4(y >= top - 1.0 / H ? K_brgTop : K_brg, 1.0);
+  if (y < top - 2.0 / H && y >= top - 3.0 / H) return vec4(K_brgSh, 1.0);
+  if (y >= top && y < top + 2.0 / H){                    // 난간: 위 1도트 선 + 4도트마다 기둥
+    if (y >= top + 1.0 / H) return vec4(K_brgSh, 1.0);
+    if (mod(uu, 4.0) < 1.0) return vec4(K_brgSh, 1.0);
+  }
+  float dp = mod(uu - uBrg.w, uBrg.z);
+  if (dp < 2.0 && y < top - 3.0 / H && y >= 0.507) return vec4(dp < 1.0 ? K_brgTop : K_brgSh, 1.0);
+  return vec4(0.0);
+}
+
+// ---------- 억새 줄기 하나 (도트 좌표) ----------
+// 밑동 xb, 밑동 높이 yb, 키 hh (화면 높이), 휨 Ld (꼭대기에서 도트), 이삭 굵기 pw (도트), 이삭 시작 ps (키 비율)
+// 반환: 0 없음, 1 줄기, 2 이삭 밝은 쪽, 3 이삭, 4 이삭 그늘
+float stalk(float u, float y, float xb, float yb, float hh, float Ld, float pw, float ps, float dd){
+  float t = (y - yb) / hh;
+  if (t < 0.0 || t > 1.02) return 0.0;
+  float xc = xb + Ld * t * t;
+  float tp = max(t - ps, 0.0) / (1.0 - ps);
+  xc += (0.35 * Ld - 0.6) * tp * tp;                     // 이삭은 바람 쪽으로 더 처진다
+  float dx = u + 0.5 - xc;
+  if (t < ps) return abs(dx) < 0.5 ? 1.0 : 0.0;
+  float hw = pw * pow(sin(PI * min(tp, 1.0)), 0.6) + 0.35;
+  if (abs(dx) >= hw) return 0.0;
+  float side = dx / hw;
+  if (abs(side) > 0.55 && dd > 0.55) return 0.0;          // 깃털처럼 성긴 가장자리
+  if (tp > 0.86 || side < -0.25) return 2.0;
+  return side > 0.4 ? 4.0 : 3.0;
+}
+
+void main(){
+  vec2 fc = floor(gl_FragCoord.xy);
+  float H = uRes.y;
+  float y = (fc.y + 0.5) / H;
+  float xd = fc.x - uCXD;                                 // 가운데 기준 도트 x (정수)
+  float xl = (fc.x + 0.5) / H - uCX;                      // 가운데 기준 x (화면 높이 단위)
+  float dd = bayer4(fc);
+  vec3 col = texture2D(uBake, (fc + 0.5) / uRes).rgb;
+
+  // ---- 구름 (0.015배) ----
+  if (y > 0.68){
+    vec4 c = cloudAt(mod(xd + uLC.x, uLC.y), y);
+    if (c.a > 0.0) col = c.rgb;
+  }
+  // ---- 먼 산 (0.025배): 연보라, 해 쪽(왼쪽)을 보는 비탈이 밝다 ----
+  //   명암 경계는 깊이 내려갈수록 오른쪽으로 비스듬히, 3도트 노이즈로 들쭉날쭉
+  if (y < 0.66 && y > 0.53){
+    float u = mod(xd + uLF.x, uLF.y);
+    float r = ridgeF(u);
+    if (y < r){
+      float dpt = (r - y) * H, u2 = u - 0.5 * dpt + 4.0 * (vn1P(fc.y / 3.0, 9999.0, 7.0) - 0.5);
+      float sl = ridgeF(u2 + 1.0) - ridgeF(u2 - 1.0);
+      col = sl > 0.0012 ? K_farLit : (sl < -0.0012 ? K_farSh : K_far);
+      if (dpt < 1.0 && sl > -0.0012) col = K_farLit;
+      if (y < 0.575 && smoothstep(0.575, 0.548, y) > dd) col = K_farHaze;
+    }
+  }
+  // ---- 산 (0.045배): 청회색, 안쪽 능선 한 겹 더 ----
+  if (y < 0.70 && y > 0.53){
+    float u = mod(xd + uLM.x, uLM.y);
+    float r = ridgeM(u);
+    if (y < r){
+      float dpt = (r - y) * H, u2 = u - 0.5 * dpt + 5.0 * (vn1P(fc.y / 3.0, 9999.0, 8.0) - 0.5);
+      float sl = ridgeM(u2 + 1.0) - ridgeM(u2 - 1.0);
+      col = sl > 0.0012 ? K_midLit : (sl < -0.0012 ? K_midSh : K_mid);
+      if (dpt < 1.0) col = sl > -0.0012 ? K_midRim : K_mid;
+      float r2 = ridgeM(u + 41.0) - 0.024;              // 안쪽 능선 (옮긴 같은 능선): 앞에 겹친 낮은 산줄기
+      if (y < r2 && dpt > 2.0){
+        float sl2 = ridgeM(u + 42.0 - 0.5 * (r2 - y) * H) - ridgeM(u + 40.0 - 0.5 * (r2 - y) * H);
+        col = r2 - y < 1.0 / H ? (sl2 > 0.0 ? K_midRim : K_mid) : (sl2 < -0.0012 ? K_midDeep : K_midSh);
+      }
+      if (y < 0.585 && smoothstep(0.585, 0.550, y) > dd) col = K_midHaze;
+    }
+  }
+  // ---- 먼 물 (강이 멀리 휘어 들어가는 곳) ----
+  if (y < 0.548 && y >= 0.505){
+    col = y > 0.548 - 1.0 / H ? K_wline : (y > 0.53 ? K_fw0 : K_fw1);
+    float Pr = floor(max((HEYE - y) / (HEYE - YC), 0.02) * uRoad.y + 0.5);
+    float uw = mod(xd + mod(floor(fract(uLoop) * Pr + 0.5), Pr), Pr);
+    float Nw = floor(Pr / 5.0 + 0.5);
+    if (hash12(vec2(mod(floor(uw / Pr * Nw), Nw), fc.y)) > 0.86) col = K_wLight;
+  }
+  // ---- 다리 · 강둑 (0.09배) ----
+  if (y >= 0.505 && y < 0.64){
+    float u = mod(xd + uLB.x, uLB.y);
+    vec4 b = bridgeAt(u, y);
+    if (b.a > 0.0) col = b.rgb;
+    vec4 k = bankAt(u, y);
+    if (k.a > 0.0) col = k.rgb;
+  }
+  // ---- 강: 줄마다 원근 빠르기로 흐르는 물결 + 강둑 반영 + 해 윤슬 ----
+  if (y < 0.505 && y > 0.26){
+    float s = max((HEYE - y) / (HEYE - YC), 0.02);
+    float Pr = floor(s * uRoad.y + 0.5);
+    float u = mod(xd + mod(floor(fract(uLoop) * Pr + 0.5), Pr), Pr);
+    float t = (0.505 - y) / 0.2;
+    float f = t * 5.0;
+    float idx = floor(f) + (clamp((fract(f) - 0.5) / 0.3 + 0.5, 0.0, 1.0) > dd ? 1.0 : 0.0);
+    col = idx < 0.5 ? K_w0 : (idx < 1.5 ? K_w1 : (idx < 2.5 ? K_w2 : (idx < 3.5 ? K_w3 : (idx < 4.5 ? K_w4 : K_w5))));
+    // 물결 줄무늬: 칸마다 밝은 줄 · 어두운 줄 · 없음
+    float cl = 3.0 + 9.0 * s;
+    float Nc = floor(Pr / cl + 0.5), cw = Pr / Nc;
+    float ci = floor(u / cw), fx = u / cw - ci;
+    float h1 = hash12(vec2(mod(ci, Nc), fc.y)), h2 = hash12(vec2(mod(ci, Nc), fc.y + 300.0));
+    float on = step(h2 * 0.5, fx) * step(fx, h2 * 0.5 + 0.25 + 0.5 * h1);
+    if (on > 0.0) col = h1 < 0.33 ? K_wLight : (h1 < 0.55 ? K_wDark : col);
+    // 강둑 반영 (거꾸로, 물결에 끊긴다)
+    if (y > 0.505 - 0.10){
+      float ym = 1.01 - y;
+      float jit = floor((hash12(vec2(fc.y, 7.0)) - 0.5) * 2.4 + 0.5);
+      float ub = mod(xd + uLB.x + jit, uLB.y);
+      vec4 rb = bankAt(ub, ym);
+      vec4 rbr = bridgeAt(ub, 1.014 - y);                 // 교각은 먼 물(0.507)에 서 있다
+      if ((rb.a > 0.0 || (rbr.a > 0.0 && ym > 0.507)) && h1 > 0.18) col = mix(col, K_wRefl, y > 0.48 ? 0.75 : 0.55);
+    }
+    // 해 윤슬: 해 바로 아래 세로 띠, 가까울수록 넓다
+    float gx = abs(xl - SUNP.x);
+    float gw = 0.012 + 0.16 * (0.505 - y);
+    if (gx < gw && on > 0.0 && h1 > 0.25){
+      float a = 1.0 - gx / gw;
+      if (a > 0.55) col = K_glint1; else if (a > 0.25 || dd < 0.5) col = K_glint2;
+    }
+  }
+  // ---- 뒤 억새 (0.66배): 빽빽한 덤불 + 이삭 달린 줄기 ----
+  if (y < 0.47 && y > 0.23){
+    float P = uLG.y, u = mod(xd + uLG.x, P);
+    float mW = floor(P / (0.9 * H) + 0.5);
+    float N9 = floor(P / 9.0 + 0.5), N3 = floor(P / 3.0 + 0.5);
+    float mt = 0.298 + 0.034 * (vn1P(u / P * N9, N9, 11.0) - 0.5) + 0.012 * (vn1P(u / P * N3, N3, 12.0) - 0.5);
+    float wv0 = sin(PI2 * (mW * u / P + uWind.y));
+    float bi = floor(u + (y - 0.235) * H * 0.45 + 0.6 * uWind.x * wv0 * (y - 0.235) * H * 0.1);   // 왼쪽으로 기운 잎 줄 번호
+    float hc = hash12(vec2(mod(bi, P), 13.0));
+    float tip = mt + hc * hc * 0.024;
+    if (y < tip){
+      float N12 = floor(P / 12.0 + 0.5);
+      float tone = hash12(vec2(mod(bi, P), 14.0)) * 0.7 + 0.3 * vn1P(u / P * N12, N12, 15.0);
+      col = tone < 0.28 ? K_gDark : (tone < 0.55 ? K_gMid : (tone < 0.78 ? K_gLight : K_gHi));
+      if (tip - y < 1.5 / H && tone > 0.25) col = K_gHi;
+      if (y < 0.262 && (y < 0.245 || dd > 0.5)) col = K_gShadow;
+    }
+    float Nc = floor(P / 6.0 + 0.5), cw = P / Nc, ci = floor(u / cw);
+    for (int k = -1; k <= 1; k++){
+      float c = ci + float(k), id = mod(c, Nc);
+      float h1 = hash12(vec2(id, 21.0)), h2 = hash12(vec2(id, 22.0)), h3 = hash12(vec2(id, 23.0)), h4 = hash12(vec2(id, 24.0));
+      if (h1 > 0.85) continue;
+      float xb = (c + 0.2 + 0.6 * h2) * cw;
+      float hh = 0.09 + 0.11 * h4;
+      float wv = sin(PI2 * (mW * xb / P + uWind.y));
+      float fl = sin(PI2 * (uWind.z + h2));
+      float Ld = (-1.4 - 2.0 * uWind.x * (0.5 + 0.5 * wv) + 0.6 * fl) * hh / 0.14;
+      float sk = stalk(u, y, xb, 0.255 + 0.02 * h3, hh, Ld, 1.1 + 1.4 * h3, 0.60, dd);
+      if (sk > 0.5) col = sk < 1.5 ? (h1 < 0.4 ? K_gDark : K_gMid) : (sk < 2.5 ? K_plumeLit : (sk < 3.5 ? K_plume : K_plumeSh));
+    }
+  }
+  // ---- 도로 (1배, 줄마다 원근 빠르기): 아스팔트 · 흰 선 · 땜질 · 이음매 ----
+  if (y < 0.235){
+    float s = (HEYE - y) / (HEYE - YC);
+    float X = mod(xl / s * H + uRoad.x, uRoad.y);
+    col = y > 0.20 ? K_roadHi : (y < 0.06 ? K_roadLo : K_road);
+    float hs = hash12(vec2(floor(X), fc.y));
+    if (hs > 0.94) col = K_speckL; else if (hs < 0.05) col = K_speckD;
+    // 땜질 자국: 300도트 칸마다 30% 확률 (마지막 덜 찬 칸은 비워 이음매가 없다)
+    float pc = floor(X / 300.0), Np = floor(uRoad.y / 300.0);
+    if (pc < Np){
+      float p1 = hash12(vec2(pc, 51.0)), p2 = hash12(vec2(pc, 52.0)), p3 = hash12(vec2(pc, 53.0));
+      float px = X - pc * 300.0;
+      if (p1 < 0.30 && px > 40.0 + 120.0 * p2 && px < 90.0 + 120.0 * p2 + 60.0 * p3 && y > 0.05 + 0.08 * p3 && y < 0.13 + 0.09 * p2)
+        col = hs > 0.9 ? K_road : K_patch;
+    }
+    for (int k = 0; k < NSEAM4; k++){
+      vec4 sm = uSeam[k];
+      if (abs(wrapD(X - sm.x, uRoad.y)) * s < 0.5 || abs(wrapD(X - sm.y, uRoad.y)) * s < 0.5 ||
+          abs(wrapD(X - sm.z, uRoad.y)) * s < 0.5 || abs(wrapD(X - sm.w, uRoad.y)) * s < 0.5) col = K_seam;
+    }
+    if ((y > 0.2245 && y < 0.2335) || (y > 0.0335 && y < 0.0425)) col = hs > 0.08 ? K_line : K_lineWorn;
+    if (y > 0.2335) col = K_curb;
+    // 오토바이 그림자
+    vec2 q = vec2((xl - 0.012) / 0.30, (y - 0.101) / 0.014);
+    float e = dot(q, q);
+    if (e < 1.0 && (e < 0.55 || dd > 0.5)) col = K_shadow;
+  }
+  // ---- 오토바이 + 라이더 (자바스크립트가 매 프레임 그린 스프라이트) ----
+  vec2 sp = fc - uSprR.xy;
+  if (sp.x >= 0.0 && sp.y >= 0.0 && sp.x < uSprR.z && sp.y < uSprR.w){
+    vec4 s = texture2D(uSpr, (sp + 0.5) / uSprR.zw);
+    if (s.a > 0.5) col = s.rgb;
+  }
+  // ---- 앞 억새 (1.5배): 덤불째 지나간다 ----
+  if (y < 0.36){
+    float P = uLR.y, u = mod(xd + uLR.x, P);
+    float Nk = floor(P / (0.55 * H) + 0.5), C = P / Nk, ci = floor(u / C);
+    float mW = floor(P / (1.2 * H) + 0.5);
+    for (int k = -1; k <= 1; k++){
+      float c = ci + float(k), id = mod(c, Nk);
+      float g1 = hash12(vec2(id, 61.0)), g2 = hash12(vec2(id, 62.0));
+      bool on = g1 < 0.55;
+      float cf = 0.3 + 0.4 * g2;
+      if (id == Nk - 1.0 || id == 0.0) on = false;              // 처음 화면: 가운데(오토바이 앞)는 비운다
+      if (id == Nk - 2.0) { on = true; cf = 0.80; }             // 처음 화면 왼쪽 덤불
+      if (id == 1.0) { on = true; cf = 0.20; }                  // 처음 화면 오른쪽 덤불
+      if (!on) continue;
+      float cc = (c + cf) * C, hwc = 0.30 * C;
+      float wv = sin(PI2 * (mW * cc / P + uWind.y));
+      for (int j = 0; j < 7; j++){
+        float fj = float(j);
+        float s1 = hash12(vec2(id * 7.0 + fj, 63.0)), s2 = hash12(vec2(id * 7.0 + fj, 64.0)), s3 = hash12(vec2(id * 7.0 + fj, 65.0));
+        float xb = cc - hwc + (fj + 0.2 + 0.6 * s1) * (2.0 * hwc / 7.0);
+        float hh = 0.15 + 0.14 * s2 * (1.0 - abs(fj - 3.0) / 4.5);
+        float fl = sin(PI2 * (uWind.w + s1));
+        float Ld = (-2.0 - 2.4 * uWind.x * (0.5 + 0.5 * wv) + 0.9 * fl) * hh / 0.2;
+        float sk = stalk(u, y, xb, -0.02, hh, Ld, 2.0 + 2.2 * s3, 0.56, dd);
+        if (sk > 0.5) col = sk < 1.5 ? K_fStem : (sk < 2.5 ? K_fPlumeLit : (sk < 3.5 ? K_fPlume : K_fPlumeSh));
+        // 밑동 잎 두 장 (휘어 오르는 1도트 선)
+        for (int q = 0; q < 2; q++){
+          float sg = q == 0 ? -1.0 : 1.0;
+          float lh = (0.05 + 0.07 * s3) * (q == 0 ? 1.0 : 0.8);
+          float tl = (y + 0.02) / lh;
+          if (tl > 0.0 && tl < 1.0){
+            float lx = xb + sg * (2.0 + 5.0 * s1) * pow(tl, 1.7) + 0.5 * Ld * tl;
+            if (abs(u + 0.5 - lx) < 0.5 + 0.4 * (1.0 - tl)) col = tl > 0.6 ? K_fLeafLit : K_fLeaf;
+          }
+        }
+      }
+    }
+  }
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+
+<!-- 3단계: 비네트 + 도트 색 단계 + 바이어 4×4 디더링 (운해·말티재·모닥불과 같다) -->
+<script id="fsFinal" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uScene;
+uniform float uLevels, uDither;   // 채널당 단계 수 - 1, 디더링 세기
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 col = texture2D(uScene, uv).rgb;
+  col *= 1.0 - 0.30 * pow(length(uv - 0.5) * 1.25, 2.4);
+  // 8비트: 채널당 6단계 = 216색 (1바이트 팔레트)
+  // 16비트: 채널당 32단계 = 15비트 32,768색 (16비트 게임기 시절 색 체계)
+  float b = (bayer4(gl_FragCoord.xy) - 0.5) * uDither + 0.5;
+  col = floor(clamp(col, 0.0, 1.0) * uLevels + b) / uLevels;
+  gl_FragColor = vec4(min(col, 1.0), 1.0);
+}
+</script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false });
+  if (!gl) { document.body.innerHTML = '<p style="color:#ccc;font:14px sans-serif;padding:20px">WebGL을 지원하지 않는 브라우저입니다.</p>'; return; }
+
+  const fract = x => x - Math.floor(x);
+  const clamp01 = x => Math.min(1, Math.max(0, x));
+  const TAU = Math.PI * 2;
+
+  // ---------- 루프와 속도 ----------
+  const LOOP_SECONDS = 180;                       // 1배속 한 바퀴
+  const PER = hz => Math.max(1, Math.round(hz * LOOP_SECONDS));   // 초당 횟수 → 한 바퀴에 들어가는 정수 횟수
+  const V = 1.0;                                  // 바퀴 닿는 줄의 도로 속도 (화면 높이/초)
+  const HEYE = 0.55, YC = 0.103;                  // 눈높이(물 지평선), 바퀴가 닿는 줄 → 원근 배율 s(y) = (HEYE − y)/(HEYE − YC)
+  // 패럴랙스 층: [도로 대비 빠르기 s, 한 바퀴에 몇 번 되풀이 n] → 층 길이 = s·V·180초 / n
+  const LAYERS = {
+    cloud: [0.015, 1],   // 구름 (스스로 흐르는 몫 포함)
+    far:   [0.025, 1],   // 먼 산 (연보라)
+    mid:   [0.045, 1],   // 산 (청회색)
+    bank:  [0.090, 2],   // 맞은편 강둑·다리 (90초마다 다리가 다시 온다)
+    grass: [0.660, 1],   // 길 뒤 억새
+    front: [1.500, 1],   // 길 앞 억새
+  };
+  const WHEEL_R = 103 / 1125;                     // 바퀴 반지름 (화면 높이 단위, 기준 그림에서 잼)
+  const REV = Math.round(V * LOOP_SECONDS / (TAU * WHEEL_R));     // 한 바퀴(루프)에 바퀴가 도는 정수 횟수 → 313
+  const NSEAM = 36;                               // 도로 이음매 (평균 5초마다)
+
+  // ---------- 팔레트 (기준 그림에서 뽑은 색. 셰이더 상수와 스프라이트가 같이 쓴다) ----------
+  const PAL = {
+    sky0: '#B2B6CF', sky1: '#B8BBD1', sky2: '#C1BBCE', sky3: '#CBBDCA', sky4: '#D5BFC5', sky5: '#DFC2C1',
+    sky6: '#E8C5BD', sky7: '#EFC9BB', sky8: '#F3CDB9', sky9: '#F6D3BA', sky10: '#F7D9BE',
+    sun: '#FFF6DE', sunRim: '#FBE6C6', glow1: '#FBDFC1', glow2: '#F8D6BC',
+    cld: '#B3ABC7', cldTop: '#C4BDD3', cldSh: '#9D98B8', cldLit: '#DDBFC4',
+    far: '#ADA6C0', farLit: '#BCAABE', farSh: '#9E9DBA', farHaze: '#B8AFC3',
+    mid: '#7685A0', midLit: '#8590A8', midSh: '#6A7893', midRim: '#9C9DB4', midDeep: '#63708C', midHaze: '#8F97AF',
+    wline: '#7D8496', fw0: '#C5B6C0', fw1: '#BBB1BF',
+    sand: '#B3917A', sandSh: '#8D7F78', shrub: '#7A6E6E', tree1: '#5A5F6B', tree2: '#6C6A70', tree3: '#7D7073', tree4: '#86705F', treeLit: '#A28E84', bare: '#5E5558',
+    brgTop: '#BAB6BE', brg: '#9C9CA4', brgSh: '#7D8191',
+    w0: '#ABA8B8', w1: '#B4AFBC', w2: '#AEADBE', w3: '#A5AABC', w4: '#9CA7B9', w5: '#93A2B6',
+    wLight: '#C6BDC8', wDark: '#8693A8', wRefl: '#7C8193', glint1: '#FBE6CC', glint2: '#EDD2C3',
+    gDark: '#7C604B', gMid: '#947257', gLight: '#A4805D', gHi: '#BE9B74', gShadow: '#6A5444',
+    plume: '#BB9D7F', plumeLit: '#D8BFA2', plumeSh: '#9A8270',
+    road: '#5A6370', roadHi: '#5F6773', roadLo: '#555D69', speckL: '#69717D', speckD: '#4C535E', patch: '#525965',
+    seam: '#454B55', line: '#ACAFB7', lineWorn: '#8D9099', curb: '#4D5560', shadow: '#474E59',
+    fStem: '#7A5E45', fLeaf: '#8A6B4C', fLeafLit: '#A88660', fPlume: '#B39470', fPlumeLit: '#D6BC96', fPlumeSh: '#8E7458',
+    // 오토바이
+    gn0: '#3F4E3C', gn1: '#5C6E4E', gn2: '#7A9268', gn3: '#91A87E', gn4: '#B1C09F',
+    seat0: '#C98A55', seat1: '#AD6C41', seat2: '#7E4A2B', seat3: '#52392C',
+    chr0: '#ECEDEE', chr1: '#C4C7CB', chr2: '#8E939B', chr3: '#5D626B',
+    blk0: '#1E2026', blk1: '#2D3038', tire0: '#4A4F59', tire1: '#2A2C32', tire2: '#383B42',
+    red0: '#B8303A', red1: '#E0626A', amber: '#EA943C', amberHi: '#F7C27A', lens: '#F4EAC0', lensHi: '#FFFBEA',
+    wire0: '#D3D6DC', wire1: '#A3A8B0', wire2: '#7E838C', thm0: '#7E8A64', thm1: '#66714F', thm2: '#4E5740', cap0: '#A9AFA8', cap1: '#89908B',
+    eng0: '#D0D3D7', eng1: '#A9ADB3', eng2: '#6F737B',
+    // 라이더
+    hel0: '#646870', hel1: '#4A4E55', hel2: '#373A40', helRim: '#8A7A7C', vis0: '#9AA1AE', vis1: '#6E7583', vis2: '#575D6A', visEdge: '#25282E',
+    hood0: '#4E535A', hood1: '#3B4044', hood2: '#2C3034', skin: '#C98F6A',
+    pon0: '#1C1F25', pon1: '#2A2D33', pon2: '#363A40', pon3: '#464A51', ponRim: '#6A5D5E', pack: '#2B2E34',
+    slv0: '#7A705F', slv1: '#655C50', slv2: '#4E473E', glv0: '#96683F', glv1: '#7A5235', glv2: '#5A3B26',
+    jean0: '#6A7E8E', jean1: '#516372', jean2: '#3E4D5A', jean3: '#61768A', boot0: '#87603F', boot1: '#6B4830', boot2: '#4A3020', sole: '#2A211C',
+  };
+  const RGB = {};
+  let KDEFS = '';
+  for (const [k, hex] of Object.entries(PAL)) {
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    RGB[k] = c;
+    KDEFS += `const vec3 K_${k} = vec3(${c.map(v => (v / 255).toFixed(4)).join(', ')});\n`;
+  }
+
+  // ---------- 장면 배치 (x 는 화면 가운데 기준, 화면 높이 = 1. 기준 그림 2000×1125 에서 잼) ----------
+  const SUN = [-0.347, 0.636, 0.040];
+  // 구름: [가운데 x, 밑면 y, 반 길이, 두께, 덩이 씨앗, 왼쪽 무게(−면 왼쪽이 두껍다), 분홍 빛]
+  const CLOUDS = [
+    [-0.51, 0.768, 0.27, 0.062, 1, -0.45, 0.8],
+    [-0.12, 0.700, 0.12, 0.020, 2, 0.0, 1.0],
+    [ 0.27, 0.735, 0.19, 0.066, 3, 0.25, 0.85],
+    [ 0.62, 0.812, 0.26, 0.050, 4, 0.0, 0.5],
+    [-0.82, 0.842, 0.08, 0.024, 5, 0.0, 0.4],
+    [ 0.73, 0.738, 0.15, 0.016, 6, 0.0, 0.9],
+    [ 1.15, 0.785, 0.17, 0.045, 7, 0.2, 0.7],
+    [-1.13, 0.730, 0.13, 0.030, 8, 0.0, 0.9],
+  ];
+  // 봉우리 [x, 꼭대기 y, 반 너비, 뾰족함]: 처음 화면은 기준 그림대로, 나머지는 씨앗 난수로 채운다
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function peaks(fixed, from, to, n, seed, hLo, hHi, wLo, wHi, gap) {
+    const R = rng(seed), out = fixed.slice();
+    let x = from;
+    while (out.length < n && x < to) {
+      if (R() < gap) { x += 0.45; continue; }
+      out.push([x, hLo + (hHi - hLo) * R(), wLo + (wHi - wLo) * R(), 1.5]);
+      x += 0.20 + 0.25 * R();
+    }
+    while (out.length < n) out.push([0, 0, 0.01, 2]);   // 남는 자리 (높이 0 → 안 보임)
+    return out;
+  }
+  const PF = 16, PM = 24;
+  // 기준 그림의 산은 꼭대기가 둥글고 자락이 넓다 → 반 너비를 넓히고 뾰족함 1.5 (2보다 둥근 꼭대기)
+  const FAR_PK = peaks([[-0.25, 0.617, 0.25, 1.5], [-0.10, 0.600, 0.16, 1.5], [0.07, 0.604, 0.20, 1.5], [0.25, 0.623, 0.25, 1.5], [-0.45, 0.612, 0.20, 1.5]],
+                       0.50, 4.5 - 0.62, PF, 11, 0.585, 0.630, 0.15, 0.30, 0.1);
+  const MID_PK = peaks([[-0.76, 0.680, 0.42, 1.5], [-0.58, 0.652, 0.29, 1.5], [-0.36, 0.628, 0.24, 1.5], [0.50, 0.650, 0.31, 1.5], [0.74, 0.664, 0.36, 1.5], [0.97, 0.646, 0.29, 1.5]],
+                       1.20, 8.1 - 1.02, PM, 23, 0.600, 0.672, 0.27, 0.45, 0.22);
+  // 강둑 땅 [시작 x, 끝 x, 왼쪽 곶, 오른쪽 곶] (층 길이 8.1 안에서), 다리 [시작, 끝, 교각 간격, 첫 교각]
+  const SEGS = [[-1.30, -0.15, 0.05, 0.13], [0.40, 2.30, 0.10, 0.06], [2.75, 4.50, 0.08, 0.10], [4.95, 6.70, 0.07, 0.09]];
+  const BRIDGE = [-0.24, 0.45, 0.128, 0.022];
+  const NCLD = CLOUDS.length, NSEG = SEGS.length, NSEAM4 = NSEAM / 4;
+  const DEFS = KDEFS + `#define NCLD ${NCLD}\n#define NPF ${PF}\n#define NPM ${PM}\n#define NSEG ${NSEG}\n#define NSEAM4 ${NSEAM4}\n` +
+    `#define HEYE ${HEYE.toFixed(4)}\n#define YC ${YC.toFixed(4)}\nconst vec2 SUNP = vec2(${SUN[0].toFixed(4)}, ${SUN[1].toFixed(4)});\n`;
+
+  const src = id => document.getElementById(id).textContent;
+  const common = src('common') + DEFS;
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, src('vs')));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, common + src(fsId)));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  const P_B = program('fsBake'), P_S = program('fsScene'), P_F = program('fsFinal');
+  const U = (P, name) => P.u[name] || P.u[name + '[0]'] || null;
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTex(w, h, data) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data || null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+  function makeTarget(w, h) {
+    const tex = makeTex(w, h);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, w, h };
+  }
+  function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } }
+
+  // ---------- 항상 같은 값이 나오는 난수 ----------
+  function hashI(i, seed) {                       // 정수 → 0~1
+    let h = Math.imul((i | 0) ^ Math.imul(seed | 0, 0x9E3779B1), 0x85EBCA6B);
+    h ^= h >>> 13; h = Math.imul(h, 0xC2B2AE35); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  // 되풀이 노이즈: per 칸마다 같은 값 (캣멀-롬 보간). x = τ·per 로 쓰면 한 바퀴에 정확히 한 주기
+  function nP(x, per, seed) {
+    const i = Math.floor(x), f = x - i;
+    const v = k => hashI(((i + k) % per + per) % per, seed);
+    const p0 = v(-1), p1 = v(0), p2 = v(1), p3 = v(2);
+    return clamp01(p1 + 0.5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0))));
+  }
+  const nT = (tau, hz, seed) => { const per = PER(hz); return nP(tau * per, per, seed); };
+
+  // ---------- 화면 크기와 1단계 굽기 ----------
+  let W = 0, H = 0, CX = 8 / 9, CXD = 0, bakeT = null, sceneT = null;
+  const MODES = {
+    8:  { bits: 8,  h: 160, L: 5,  dither: 0.85, label: '160px 도트 · 216색 팔레트' },
+    16: { bits: 16, h: 224, L: 31, dither: 0.6,  label: '224px 도트 · 32,768색 (RGB555)' },
+  };
+  const qs = new URLSearchParams(location.search);
+  let MODE = MODES[qs.get('bit') === '8' ? 8 : 16];
+  const stage = document.getElementById('stage');
+  let dot = 2;
+  // 층 길이 (도트). 화면 높이 도트 수 H 에 맞춰 정수로 반올림 → 한 바퀴에 정확히 n 번 되풀이
+  const LP = {};
+  let PTOT = 1;                                   // 도로 한 바퀴 길이 (바퀴 닿는 줄 기준 도트)
+  const geoU = { cld: new Float32Array(NCLD * 4), cldB: new Float32Array(NCLD * 4), pkF: new Float32Array(PF * 4), pkM: new Float32Array(PM * 4),
+                 seg: new Float32Array(NSEG * 4), brg: new Float32Array(4), seam: new Float32Array(NSEAM) };
+  const SEAMX = new Float64Array(NSEAM);
+  function layout() {
+    PTOT = Math.round(V * LOOP_SECONDS * H);
+    for (const [k, [s, n]] of Object.entries(LAYERS)) LP[k] = Math.max(8, Math.round(s * V * LOOP_SECONDS * H / n));
+    const wrapU = (x, P) => ((Math.round(x * H) % P) + P) % P;
+    CLOUDS.forEach((c, i) => {
+      geoU.cld.set([wrapU(c[0], LP.cloud), c[1], c[2] * H, c[3]], i * 4);
+      geoU.cldB.set([c[4] * 17.3, c[5], c[6], 0], i * 4);
+    });
+    FAR_PK.forEach((p, i) => geoU.pkF.set([wrapU(p[0], LP.far), p[1], p[2] * H, p[3]], i * 4));
+    MID_PK.forEach((p, i) => geoU.pkM.set([wrapU(p[0], LP.mid), p[1], p[2] * H, p[3]], i * 4));
+    SEGS.forEach((s, i) => {
+      const a = wrapU(s[0], LP.bank);
+      geoU.seg.set([a, a + Math.round((s[1] - s[0]) * H), s[2] * H, s[3] * H], i * 4);
+    });
+    const ba = wrapU(BRIDGE[0], LP.bank);
+    geoU.brg.set([ba, ba + Math.round((BRIDGE[1] - BRIDGE[0]) * H), Math.round(BRIDGE[2] * H), ba + Math.round((BRIDGE[3] - BRIDGE[0]) * H)]);
+    for (let k = 0; k < NSEAM; k++) {
+      SEAMX[k] = Math.floor((k + 0.15 + 0.7 * hashI(k, 77)) * PTOT / NSEAM);
+      geoU.seam[k] = SEAMX[k];
+    }
+  }
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const sw = Math.max(1, stage.clientWidth), sh = Math.max(1, stage.clientHeight);
+    dot = Math.max(2, Math.round(sh * dpr / MODE.h));
+    W = Math.ceil(sw * dpr / dot);
+    H = Math.ceil(sh * dpr / dot);
+    CX = W / H / 2;
+    CXD = Math.round(CX * H);
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = (W * dot / dpr) + 'px';
+    canvas.style.height = (H * dot / dpr) + 'px';
+    [bakeT, sceneT].forEach(freeTarget);
+    bakeT = makeTarget(W, H);
+    sceneT = makeTarget(W, H);
+    layout();
+    sprAlloc();
+    gl.useProgram(P_B.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bakeT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.uniform2f(P_B.u.uRes, W, H);
+    gl.uniform1f(P_B.u.uCX, CX);
+    gl.uniform4f(P_B.u.uSun, SUN[0], SUN[1], SUN[2], 0);
+    if (P_B.u.uLoop) gl.uniform1f(P_B.u.uLoop, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // ======================================================================
+  // 오토바이·라이더 스프라이트: 자바스크립트가 도트마다 칠한다 (안티에일리어싱 없음)
+  //   좌표는 기준 그림(2000×1125)에서 따온 값 → R() 로 바꾼다. 바이크 좌표 = 화면 가운데 기준 도트, y 는 화면 아래에서 위로
+  // ======================================================================
+  const SP = { w: 0, h: 0, bx: 0, oy: 0, data: null, mask: null, flag: null, tex: null };
+  const R = (x, y) => [(x - 1000) / 1125 * H, (1125 - y) / 1125 * H];
+  function sprAlloc() {
+    const x0 = Math.floor(R(632, 0)[0]) - 2, x1 = Math.ceil(R(1362, 0)[0]) + 2;
+    const y0 = Math.floor(R(0, 1020)[1]) - 1, y1 = Math.ceil(R(0, 392)[1]) + 3;
+    SP.bx = x0; SP.oy = y0; SP.w = x1 - x0; SP.h = y1 - y0;
+    SP.data = new Uint8Array(SP.w * SP.h * 4);
+    SP.mask = new Uint8Array(SP.w * SP.h);
+    SP.flag = new Uint8Array(SP.w * SP.h);
+    if (SP.tex) gl.deleteTexture(SP.tex);
+    SP.tex = makeTex(SP.w, SP.h, SP.data);
+  }
+  const inM = (i, j) => i >= 0 && j >= 0 && i < SP.w && j < SP.h && SP.mask[j * SP.w + i] === 1;
+  const opaque = (i, j) => i >= 0 && j >= 0 && i < SP.w && j < SP.h && SP.data[(j * SP.w + i) * 4 + 3] === 255;
+  const lx = i => SP.bx + i + 0.5, ly = j => SP.oy + j + 0.5;
+  function put(i, j, c, flag) {
+    if (i < 0 || j < 0 || i >= SP.w || j >= SP.h || !c) return;
+    const k = (j * SP.w + i) * 4;
+    SP.data[k] = c[0]; SP.data[k + 1] = c[1]; SP.data[k + 2] = c[2]; SP.data[k + 3] = 255;
+    SP.flag[j * SP.w + i] = flag || 0;
+  }
+  // 다각형 채우기 (짝홀 규칙, 도트 가운데가 안에 있으면 칠함). pts = [x0, y0, x1, y1, …] 바이크 좌표
+  function raster(pts) {
+    const n = pts.length / 2;
+    let ymin = Infinity, ymax = -Infinity, xmin = Infinity, xmax = -Infinity;
+    for (let k = 0; k < n; k++) { const x = pts[2 * k], y = pts[2 * k + 1]; if (y < ymin) ymin = y; if (y > ymax) ymax = y; if (x < xmin) xmin = x; if (x > xmax) xmax = x; }
+    const j0 = Math.max(0, Math.ceil(ymin - SP.oy - 0.5)), j1 = Math.min(SP.h - 1, Math.floor(ymax - SP.oy - 0.5));
+    const i0 = Math.max(0, Math.floor(xmin - SP.bx) - 1), i1 = Math.min(SP.w - 1, Math.ceil(xmax - SP.bx) + 1);
+    if (j1 < j0 || i1 < i0) return null;
+    const xs = [];
+    for (let j = j0; j <= j1; j++) {
+      const yc = SP.oy + j + 0.5;
+      xs.length = 0;
+      for (let k = 0; k < n; k++) {
+        const ax = pts[2 * k], ay = pts[2 * k + 1], q = (k + 1) % n, bx = pts[2 * q], by = pts[2 * q + 1];
+        if ((ay <= yc) !== (by <= yc)) xs.push(ax + (yc - ay) / (by - ay) * (bx - ax));
+      }
+      xs.sort((a, b) => a - b);
+      for (let q = 0; q + 1 < xs.length; q += 2) {
+        const a = Math.max(0, Math.ceil(xs[q] - SP.bx - 0.5)), b = Math.min(SP.w - 1, Math.ceil(xs[q + 1] - SP.bx - 0.5) - 1);
+        for (let i = a; i <= b; i++) SP.mask[j * SP.w + i] = 1;
+      }
+    }
+    return [i0, i1, j0, j1];
+  }
+  function fill(pts, paint, flag) {
+    const bb = raster(pts);
+    if (!bb) return;
+    const [i0, i1, j0, j1] = bb;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (SP.mask[j * SP.w + i]) put(i, j, paint(i, j), flag);
+    for (let j = j0; j <= j1; j++) SP.mask.fill(0, j * SP.w + i0, j * SP.w + i1 + 1);
+  }
+  // 기본 칠: 윗면 밝게(th 도트), 아랫면 어둡게(ts 도트), 해 쪽(왼쪽) 가장자리 rim
+  function shade(base, hi, sh, o = {}) {
+    const B = RGB[base], Hh = RGB[hi], S = RGB[sh], Rm = o.rim ? RGB[o.rim] : null, th = o.th || 1, ts = o.ts || 1;
+    return (i, j) => {
+      for (let k = 1; k <= ts; k++) if (!inM(i, j - k)) return S;
+      for (let k = 1; k <= th; k++) if (!inM(i, j + k)) return Hh;
+      if (Rm && !inM(i - 1, j)) return Rm;
+      if (o.sheen && !inM(i + 2, j) && inM(i + 1, j)) return RGB[o.sheen];
+      return B;
+    };
+  }
+  // 모양 도우미 (모두 기준 그림 좌표로 받아 바이크 좌표 배열을 돌려준다)
+  const P = (arr, dy = 0) => { const o = []; for (const [x, y] of arr) { const r = R(x, y); o.push(r[0], r[1] + dy); } return o; };
+  function chaikin(arr, it = 1) {        // 닫힌 꺾은선을 둥글게
+    let a = arr;
+    for (let s = 0; s < it; s++) {
+      const b = [];
+      for (let k = 0; k < a.length; k++) {
+        const p = a[k], q = a[(k + 1) % a.length];
+        b.push(p.map((v, m) => 0.75 * v + 0.25 * q[m]), p.map((v, m) => 0.25 * v + 0.75 * q[m]));
+      }
+      a = b;
+    }
+    return a;
+  }
+  function ellipse(cx, cy, rx, ry, rot = 0, dy = 0, n = 36) {   // 기준 그림 좌표
+    const o = [], c = Math.cos(rot), s = Math.sin(rot);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU, x = rx * Math.cos(a), y = ry * Math.sin(a);
+      const r = R(cx + x * c - y * s, cy + x * s + y * c);
+      o.push(r[0], r[1] + dy);
+    }
+    return o;
+  }
+  function tube(a, b, hw) {              // 바이크 좌표 두 점 사이 굵은 선 (반 굵기 hw 도트)
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * hw, ny = dx / L * hw;
+    return [a[0] + nx, a[1] + ny, b[0] + nx, b[1] + ny, b[0] - nx, b[1] - ny, a[0] - nx, a[1] - ny];
+  }
+  const RP = (x, y, dy = 0) => { const r = R(x, y); return [r[0], r[1] + dy]; };
+
+  // 바퀴: 타이어 · 림 · 엇갈린 바퀴살 10개 · 허브 (앞은 디스크 브레이크). th = 회전각 (시계 방향이 −)
+  function wheel(cxr, cyr, th, front) {
+    const [cx, cy] = R(cxr, cyr), Ro = WHEEL_R * H;
+    const Rt = Ro * 0.75, Rr = Ro * 0.67, Rh = Ro * (front ? 0.14 : 0.22), Rd = Ro * 0.42;
+    const sp = [];
+    for (let k = 0; k < 10; k++) {
+      const a = th + k * TAU / 10, b = a + (k % 2 ? 0.55 : -0.55);
+      sp.push([Rh * 0.8 * Math.cos(a), Rh * 0.8 * Math.sin(a), Rr * Math.cos(b), Rr * Math.sin(b)]);
+    }
+    const i0 = Math.max(0, Math.floor(cx - Ro - SP.bx) - 1), i1 = Math.min(SP.w - 1, Math.ceil(cx + Ro - SP.bx) + 1);
+    const j0 = Math.max(0, Math.floor(cy - Ro - SP.oy) - 1), j1 = Math.min(SP.h - 1, Math.ceil(cy + Ro - SP.oy) + 1);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = lx(i) - cx, y = ly(j) - cy, r = Math.hypot(x, y);
+      if (r >= Ro) continue;
+      const up = (-0.55 * x + 0.83 * y) / (r || 1);          // 왼쪽 위(하늘빛) 쪽 1, 반대쪽 −1
+      let c = null, fl = 1;
+      if (r >= Rt) { c = r > Ro - 1.1 && up > 0.45 ? RGB.tire0 : (r < Rt + 0.9 ? RGB.tire2 : RGB.tire1); fl = 0; }
+      else if (r >= Rr) c = up > 0.3 ? RGB.chr0 : (up < -0.5 ? RGB.chr2 : RGB.chr1);
+      else if (front && r < Rd) {
+        // 디스크: 바퀴와 같이 돈다. 구멍 8개
+        const a = Math.atan2(y, x) - th, ring = Math.abs(r - Rd * 0.66) < 0.75;
+        const hole = ring && Math.cos(a * 8) > 0.55;
+        c = r < Rh ? RGB.chr2 : (hole ? RGB.chr3 : (r > Rd - 0.9 ? RGB.chr2 : RGB.chr1));
+      }
+      else if (!front && r < Rh) c = r < 1.3 ? RGB.chr3 : (up > 0.2 ? RGB.eng0 : RGB.eng1);
+      else {
+        for (const s of sp) {
+          const ex = s[2] - s[0], ey = s[3] - s[1], t = clamp01(((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey));
+          if (Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < 0.5) { c = up > 0 ? RGB.chr1 : RGB.chr2; break; }
+        }
+        if (!c && front && r < Rh) c = RGB.chr2;
+      }
+      if (c) put(i, j, c, fl);
+    }
+  }
+
+  // 판초우의 윤곽 [x, y, 자유도 w]: 목·어깨는 고정(0), 뒤로 날리는 자락 끝은 1. 기준 그림 좌표
+  const PONCHO = [
+    [976, 512, 0.00], [948, 506, 0.00], [905, 506, 0.00], [872, 516, 0.04], [840, 530, 0.08],
+    [818, 552, 0.12], [808, 585, 0.18], [808, 622, 0.28], [786, 640, 0.55], [764, 656, 0.85],
+    [748, 671, 1.00], [757, 685, 0.95], [776, 701, 0.85], [798, 718, 0.78], [822, 734, 0.72],
+    [850, 742, 0.66], [882, 737, 0.60], [915, 729, 0.55], [950, 719, 0.50], [982, 706, 0.45],
+    [1007, 694, 0.40], [1000, 668, 0.30], [1008, 642, 0.24], [1021, 614, 0.20], [1017, 590, 0.14],
+    [997, 562, 0.08], [985, 534, 0.03],
+  ];
+  const PONCHO_S = chaikin(PONCHO, 2);
+  const KP1 = PER(2.1), KP2 = PER(3.6), KP3 = PER(7.3);   // 판초 물결: 한 바퀴에 정수 번 (이음매 없음)
+
+  function drawSprite(s) {
+    SP.data.fill(0); SP.flag.fill(0);
+    const bd = s.bodyDy, rd = s.riderDy, md = s.mirrorDy;
+    // ---- 바퀴 (땅에 붙어 있다) ----
+    wheel(771, 906, s.wheel, false);
+    wheel(1245, 906, s.wheel, true);
+    // ---- 뒤 차체 ----
+    fill(tube(RP(771, 906), RP(905, 884, bd), 1.0), () => RGB.blk1, 1);                        // 스윙암
+    fill(tube(RP(785, 893), RP(838, 878, bd), 0.6), () => RGB.chr2, 1);                        // 브레이크 팔
+    fill(P(chaikin([[668, 792], [680, 840], [672, 872], [656, 905], [644, 930], [646, 895], [652, 850], [660, 810]], 1), bd),
+         shade('gn2', 'gn3', 'gn1'));                                                         // 뒤 흙받이 꼬리
+    fill(P(chaikin([[670, 752], [700, 749], [780, 751], [860, 755], [930, 761], [985, 769], [1000, 792], [1006, 835], [998, 866],
+                    [960, 872], [905, 869], [872, 862], [858, 838], [835, 815], [805, 801], [771, 797], [738, 801], [710, 815],
+                    [690, 832], [676, 850], [667, 838], [664, 800]], 1), bd), shade('gn2', 'gn3', 'gn1', { th: 2, ts: 2 }));
+    fill(P([[860, 806], [975, 806], [988, 818], [988, 858], [976, 868], [872, 868], [860, 856]], bd), (i, j) =>
+      !inM(i, j + 1) || !inM(i - 1, j) ? RGB.gn4 : (!inM(i, j - 1) || !inM(i + 1, j) ? RGB.gn1 : RGB.gn2));   // 옆 덮개 테두리
+    put(Math.floor(RP(868, 832)[0] - SP.bx), Math.floor(RP(868, 832, bd)[1] - SP.oy), RGB.chr1, 1);
+    fill(P([[668, 750], [698, 748], [702, 798], [680, 806], [668, 800]], bd), shade('blk1', 'chr3', 'blk0'));    // 꼬리등 받침
+    fill(P([[650, 758], [670, 755], [672, 792], [652, 794]], bd), shade('red0', 'red1', 'red0'));               // 꼬리등
+    fill(P([[668, 782], [678, 781], [679, 796], [669, 797]], bd), () => RGB.amber, 1);                          // 뒤 깜빡이
+    // 뒤 완충기: 차체(위) ~ 스윙암(아래), 스프링 줄무늬
+    {
+      const a = RP(822, 762, bd), b = RP(786, 884), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      fill(tube(a, b, 1.6), (i, j) => {
+        const t = ((lx(i) - a[0]) * (b[0] - a[0]) + (ly(j) - a[1]) * (b[1] - a[1])) / L;
+        if (t < L * 0.16 || t > L * 0.92) return RGB.blk1;
+        return Math.floor(t * 0.95) % 2 ? RGB.chr0 : RGB.chr3;
+      }, 1);
+    }
+    // 시트
+    fill(P(chaikin([[702, 733], [708, 714], [735, 707], [800, 707], [850, 718], [900, 732], [950, 741], [990, 751], [994, 766],
+                    [960, 769], [900, 764], [840, 758], [760, 754], [710, 750]], 1), bd), shade('seat1', 'seat0', 'seat2', { ts: 2 }));
+    // 짐받이 (크롬 관)
+    for (const [a, b] of [[[686, 708], [728, 705]], [[689, 708], [693, 752]], [[693, 752], [828, 760]]])
+      fill(tube(RP(a[0], a[1], bd), RP(b[0], b[1], bd), 0.7), shade('chr1', 'chr0', 'chr2'), 1);
+    // 엔진
+    fill(P(chaikin([[895, 870], [1000, 866], [1022, 880], [1024, 925], [1003, 946], [950, 950], [905, 936], [895, 905]], 1), bd),
+         shade('eng1', 'eng0', 'eng2', { ts: 2 }));
+    fill(P([[1000, 872], [1060, 876], [1062, 906], [1004, 912]], bd), (i, j) => (i % 2 ? RGB.eng2 : RGB.eng1));     // 실린더 냉각 핀
+    fill(tube(RP(822, 866, bd), RP(858, 902, bd), 1.0), () => RGB.blk0, 1);                                         // 변속 페달
+    // 머플러 + 배기관
+    fill(P(chaikin([[712, 900], [722, 893], [820, 898], [900, 905], [936, 915], [938, 940], [906, 949], [820, 942], [730, 935], [714, 926]], 1), bd),
+         shade('chr1', 'chr0', 'chr2', { th: 2, ts: 2 }));
+    for (const [x, y] of [[752, 914], [895, 928]]) { const p = RP(x, y, bd); put(Math.floor(p[0] - SP.bx), Math.floor(p[1] - SP.oy), RGB.chr3, 0); }
+    fill(tube(RP(930, 932, bd), RP(985, 928, bd), 1.0), shade('chr1', 'chr0', 'chr2'), 1);
+    fill(tube(RP(985, 928, bd), RP(1000, 908, bd), 1.0), shade('chr1', 'chr0', 'chr2'), 1);
+    fill(tube(RP(945, 936, bd), RP(1045, 934, bd), 1.2), () => RGB.blk0, 1);                                        // 발판
+    fill(tube(RP(950, 941, bd), RP(1010, 958, bd), 0.6), () => RGB.chr2, 1);                                        // 접은 스탠드
+    // ---- 앞 차체: 레그실드 안쪽 그늘, 레그실드, 바람구멍 ----
+    fill(P([[1036, 742], [1080, 700], [1086, 770], [1062, 830], [1046, 866], [1030, 860]], bd), () => RGB.blk0, 1);
+    fill(P(chaikin([[1082, 694], [1120, 688], [1150, 700], [1167, 738], [1176, 800], [1180, 860], [1172, 905], [1148, 932], [1105, 946],
+                    [1070, 944], [1048, 926], [1044, 890], [1056, 862], [1062, 836], [1078, 770]], 2), bd),
+         (i, j) => {
+           if (!inM(i, j - 1) || !inM(i, j - 2)) return RGB.gn1;
+           if (!inM(i, j + 1)) return RGB.gn3;
+           let rd = 0; while (rd < 7 && inM(i + rd + 1, j)) rd++;
+           if (rd === 0) return RGB.gn1;
+           if (rd === 2) return RGB.gn4;                                     // 앞면 윤기 줄
+           if (rd < 6 || (rd === 6 && (i + j) % 2)) return RGB.gn3;          // 하늘빛 받는 앞면
+           if (!inM(i - 1, j)) return RGB.gn1;
+           return RGB.gn2;
+         });
+    fill(ellipse(1080, 836, 15, 9, -0.35, bd), (i, j) => (!inM(i, j - 1) || !inM(i + 1, j) ? RGB.gn3 : RGB.blk0), 1);
+    // 앞 포크 (차체 ~ 앞바퀴 축), 링크
+    fill(tube(RP(1196, 796, bd), RP(1243, 905), 1.3), (i, j) => (!inM(i - 1, j) ? RGB.chr0 : (!inM(i + 1, j) ? RGB.chr2 : RGB.chr1)), 1);
+    fill(tube(RP(1212, 906), RP(1252, 903), 1.0), () => RGB.blk1, 1);
+    fill(P([[1196, 888], [1214, 884], [1218, 902], [1200, 906]]), () => RGB.blk1, 1);                               // 캘리퍼
+    // 앞 흙받이
+    fill(P(chaikin([[1166, 800], [1176, 776], [1200, 762], [1240, 756], [1278, 763], [1302, 776], [1320, 795], [1306, 794], [1280, 784],
+                    [1244, 777], [1208, 780], [1186, 792], [1176, 812]], 1), bd), shade('gn2', 'gn4', 'gn1'));
+    // 핸들 덮개 + 전조등 + 깜빡이
+    fill(P(chaikin([[1082, 660], [1092, 636], [1112, 620], [1140, 606], [1158, 606], [1168, 618], [1168, 664], [1152, 684], [1112, 694], [1084, 688]], 1), bd),
+         shade('gn2', 'gn4', 'gn0', { rim: 'gn3' }));
+    fill(ellipse(1157, 638, 9, 27, 0, bd), (i, j) => (!inM(i - 1, j) ? RGB.chr2 : (!inM(i, j + 1) ? RGB.chr0 : RGB.chr1)), 1);
+    fill(ellipse(1163, 638, 6, 23, 0, bd), (i, j) => (!inM(i, j + 1) || !inM(i, j + 2) ? RGB.lensHi : RGB.lens), 1);
+    fill(ellipse(1130, 664, 6, 6, 0, bd), (i, j) => (!inM(i, j + 1) ? RGB.amberHi : RGB.amber), 1);
+    fill(tube(RP(1046, 646, bd), RP(1076, 650, bd), 1.2), () => RGB.blk0, 1);                                       // 손잡이
+    // 거울 (엔진 떨림으로 1도트씩 떤다)
+    fill(tube(RP(1100, 618, bd), RP(1090, 594, bd + md), 0.85), () => RGB.chr3, 1);
+    fill(tube(RP(1090, 594, bd + md), RP(1080, 580, bd + md), 0.85), () => RGB.chr3, 1);
+    fill(ellipse(1074, 563, 10, 20, 0.15, bd + md), shade('chr2', 'chr1', 'chr3'));
+    fill(tube(RP(1113, 615, bd), RP(1112, 576, bd + md), 0.85), () => RGB.chr3, 1);
+    fill(ellipse(1111, 559, 9, 18, -0.1, bd + md), shade('chr2', 'chr1', 'chr3'));
+    // 바구니 받침, 보온병, 철망 바구니 (철망 틈으로 뒤가 보인다)
+    fill(tube(RP(1192, 745, bd), RP(1200, 776, bd), 0.7), () => RGB.blk1, 1);
+    fill(tube(RP(1262, 742, bd), RP(1236, 772, bd), 0.7), () => RGB.blk1, 1);
+    fill(P([[1182, 668], [1216, 666], [1218, 744], [1184, 746]], bd), (i, j) => {
+      const y = ly(j) - bd, b1 = R(0, 694)[1], b2 = R(0, 728)[1];
+      if (Math.abs(y - b1) < 1 || Math.abs(y - b2) < 1) return RGB.thm2;
+      return !inM(i - 1, j) ? RGB.thm0 : (!inM(i + 1, j) ? RGB.thm2 : RGB.thm1);
+    }, 2);
+    fill(P([[1186, 650], [1212, 649], [1216, 668], [1182, 669]], bd), shade('cap1', 'cap0', 'thm2'), 2);
+    {
+      const bb = raster(P([[1172, 668], [1284, 664], [1276, 744], [1182, 747]], bd));
+      if (bb) {
+        const [i0, i1, j0, j1] = bb, mid = Math.round((j0 + j1) / 2);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          if (!SP.mask[j * SP.w + i]) continue;
+          const edge = !inM(i - 1, j) || !inM(i + 1, j) || !inM(i, j - 1) || !inM(i, j + 1);
+          const top = !inM(i, j + 1) || !inM(i, j + 2), wire = edge || top || j === mid || (i - i0) % 3 === 0;
+          if (wire) put(i, j, top ? RGB.wire0 : ((i - i0) % 3 === 0 && !edge ? RGB.wire1 : RGB.wire2), 2);
+        }
+        for (let j = j0; j <= j1; j++) SP.mask.fill(0, j * SP.w + i0, j * SP.w + i1 + 1);
+      }
+    }
+    // ---- 라이더 ----
+    fill(P(chaikin([[878, 712], [930, 702], [990, 704], [1040, 714], [1068, 727], [1076, 748], [1062, 765], [1030, 766], [980, 763],
+                    [920, 761], [878, 752]], 1), rd), shade('jean1', 'jean0', 'jean2', { ts: 2 }));                    // 허벅지
+    fill(P(chaikin([[1000, 760], [1040, 742], [1072, 748], [1064, 790], [1048, 830], [1038, 858], [982, 858], [985, 820], [992, 785]], 1), rd),
+         (i, j) => (!inM(i + 1, j) || !inM(i + 2, j) ? RGB.jean2 : (!inM(i - 1, j) ? RGB.jean0 : RGB.jean1)));          // 정강이
+    fill(P([[978, 850], [1040, 850], [1042, 870], [976, 870]], rd), shade('jean3', 'jean0', 'jean2'));                  // 접은 밑단
+    fill(P(chaikin([[978, 866], [1030, 864], [1042, 884], [1058, 902], [1062, 920], [1052, 929], [974, 929], [970, 900]], 1), bd),
+         shade('boot1', 'boot0', 'sole', { rim: 'boot0' }));                                                          // 부츠 (발판 위)
+    fill(P([[812, 548], [834, 526], [872, 520], [888, 540], [888, 640], [862, 656], [816, 652], [806, 600]], rd), () => RGB.pack);   // 배낭
+    fill(P(chaikin([[998, 612], [1030, 610], [1056, 622], [1062, 645], [1046, 656], [1014, 652], [996, 640]], 1), rd), shade('slv1', 'slv0', 'slv2'));   // 아래팔
+    drawPoncho(s, rd);
+    fill(P(chaikin([[1034, 616], [1066, 612], [1086, 624], [1093, 644], [1080, 658], [1050, 660], [1034, 646]], 1), rd), shade('glv1', 'glv0', 'glv2'));   // 장갑
+    fill(P(chaikin([[868, 486], [902, 468], [936, 474], [962, 500], [978, 516], [952, 528], [906, 528], [874, 518], [864, 500]], 1), rd),
+         shade('hood1', 'hood0', 'hood2', { rim: 'ponRim' }));                                                       // 후드
+    fill(P([[942, 489], [958, 493], [962, 507], [946, 507]], rd), () => RGB.skin);                                     // 목
+    drawHelmet(rd + s.helmDy);
+    // ---- 바깥 윤곽: 아래·오른쪽 가장자리를 한 단 어둡게 (철망·바퀴살·가는 관 제외) ----
+    const d = SP.data, out = [];
+    for (let j = 0; j < SP.h; j++) for (let i = 0; i < SP.w; i++) {
+      const k = j * SP.w + i;
+      if (d[k * 4 + 3] !== 255 || SP.flag[k] !== 0) continue;
+      if (!opaque(i, j - 1) || !opaque(i + 1, j)) out.push(k);
+    }
+    for (const k of out) for (let m = 0; m < 3; m++) d[k * 4 + m] = Math.round(d[k * 4 + m] * 0.6);
+    gl.bindTexture(gl.TEXTURE_2D, SP.tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SP.w, SP.h, gl.RGBA, gl.UNSIGNED_BYTE, SP.data);
+  }
+
+  // 판초: 윤곽점마다 자유도 w 만큼 물결을 더한다. 물결은 앞(오른쪽)에서 뒤 자락 끝으로 흐른다
+  function drawPoncho(s, rd) {
+    const A = 0.012 * H * s.gust, ph1 = KP1 * s.tau, ph2 = KP2 * s.tau, ph3 = KP3 * s.tau;
+    const pts = [];
+    let tip = 0, wmax = -1;
+    for (const [x, y, w] of PONCHO_S) {
+      const xi = clamp01((1010 - x) / 262);
+      const wp = Math.pow(w, 1.4);
+      const a1 = TAU * (ph1 - 1.25 * xi), a2 = TAU * (ph2 - 2.2 * xi + 0.3);
+      let dy = wp * A * (0.65 * Math.sin(a1) + 0.35 * Math.sin(a2)) + Math.pow(w, 4) * 0.004 * H * Math.sin(TAU * (ph3 + 0.2 * xi));
+      let dx = wp * A * 0.45 * Math.cos(a1) - w * w * A * 0.5 * (s.gust - 1);
+      const r = R(x, y);
+      pts.push(r[0] + dx, r[1] + rd + dy);
+      if (w > wmax) { wmax = w; tip = dy; }                              // 자락 끝(자유도 최대)의 위아래 흔들림
+    }
+    s.ponchoTip = tip;
+    const pv = RP(930, 515, rd), x0 = R(1010, 0)[0], span = 0.233 * H;
+    fill(pts, (i, j) => {
+      if (!inM(i, j - 1)) return RGB.pon0;                                  // 밑단
+      if (!inM(i, j + 1)) return RGB.pon3;                                  // 어깨 윗면
+      const X = lx(i), Y = ly(j);
+      if (!inM(i - 1, j) && Y > pv[1] - 0.16 * H) return RGB.ponRim;        // 해 쪽 가장자리
+      const dx = X - pv[0], dy = Y - pv[1], dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      const free = clamp01((dist - 0.03 * H) / (0.2 * H)), xi = clamp01((x0 - X) / span);
+      const ph = TAU * (ph1 - 1.25 * xi);
+      const v = 0.6 * Math.sin(ang * 9 + free * 1.3 * Math.sin(ph) + 0.5) + 0.4 * Math.sin(ang * 5 - 0.8 + free * 0.9 * Math.cos(ph));
+      return v > 0.55 ? RGB.pon3 : (v > 0.0 ? RGB.pon2 : (v > -0.6 ? RGB.pon1 : RGB.pon0));
+    });
+  }
+  // 헬멧: 공 모양 음영 (왼쪽 위가 밝다) + 해 쪽 테두리 + 바이저
+  function drawHelmet(dy) {
+    const c = RP(961, 455, dy), r = 52 / 1125 * H;
+    const a = RP(906, 482, dy), b = RP(1006, 511, dy);
+    const shape = [];
+    for (let k = 0; k < 40; k++) { const t = k / 40 * TAU; shape.push(c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)); }
+    const bb = raster(shape);
+    if (!bb) return;
+    const [i0, i1, j0, j1] = bb;
+    const below = (x, y) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0;   // 아래 테두리 선보다 아래
+    for (let j = j0 - 2; j <= j1; j++) for (let i = i0; i <= i1 + 3; i++) if (inM(i, j) && below(lx(i), ly(j))) SP.mask[j * SP.w + i] = 0;
+    for (let j = Math.max(0, j0 - 2); j <= j1; j++) for (let i = i0; i <= Math.min(SP.w - 1, i1 + 3); i++) {
+      if (!inM(i, j)) continue;
+      const nx = (lx(i) - c[0]) / r, ny = (ly(j) - c[1]) / r, d = -0.6 * nx + 0.8 * ny;
+      let col = d > 0.55 ? RGB.hel0 : (d > -0.25 ? RGB.hel1 : RGB.hel2);
+      if (!inM(i - 1, j) && ny > -0.3) col = RGB.helRim;
+      if (!inM(i, j - 1)) col = RGB.visEdge;
+      put(i, j, col, 0);
+    }
+    for (let j = Math.max(0, j0 - 2); j <= j1; j++) SP.mask.fill(0, j * SP.w + Math.max(0, i0), j * SP.w + Math.min(SP.w, i1 + 4));
+    fill(P(chaikin([[952, 440], [1009, 434], [1013, 468], [1001, 485], [976, 484], [956, 471], [949, 453]], 1), dy), (i, j) => {
+      if (!inM(i - 1, j) || !inM(i, j - 1)) return RGB.visEdge;
+      if (!inM(i, j + 1) || !inM(i, j + 2)) return RGB.vis0;
+      return lx(i) > c[0] + r * 0.55 && ly(j) < c[1] ? RGB.vis2 : RGB.vis1;
+    });
+  }
+
+  // ---------- 루프 위상 τ 하나로 모든 움직임을 계산 ----------
+  const KB = PER(1.6), KM = PER(11), KW = PER(0.35), KF = PER(1.7), KF2 = PER(2.3);
+  const xF = (1245 - 1000) / 1125, xRr = (771 - 1000) / 1125;          // 앞·뒷바퀴 닿는 곳 (가운데 기준)
+  // 이음매를 넘은 뒤 Δ초 지난 바퀴의 출렁임 (위로 튀고 가라앉는다)
+  const bumpR = dt => (dt >= 0 && dt < 0.7 ? Math.exp(-7 * dt) * Math.sin(TAU * 3.2 * dt + 0.6) * 1.9 : 0);
+  function seamState(D, xw) {          // D = 지난 거리(도트), xw = 바퀴 위치 → 가장 최근에 넘은 이음매와 지난 시간(초)
+    let best = Infinity, idx = -1;
+    const dps = PTOT / LOOP_SECONDS;
+    for (let k = 0; k < NSEAM; k++) {
+      const e = (((D - (SEAMX[k] - xw * H)) % PTOT) + PTOT) % PTOT;
+      if (e < best) { best = e; idx = k; }
+    }
+    return { dt: best / dps, idx };
+  }
+  const bodyY = tau => {
+    const D = fract(tau) * PTOT;
+    const f = seamState(D, xF), r = seamState(D, xRr);
+    return { y: 0.55 * Math.sin(TAU * KB * tau) * (0.4 + 0.8 * nT(tau, 0.2, 62)) + 0.8 * bumpR(f.dt) + 0.8 * bumpR(r.dt), f, r };
+  };
+  function sceneState(tau) {
+    const off = {};
+    for (const [k, [, n]] of Object.entries(LAYERS)) off[k] = Math.floor(fract(tau * n) * LP[k] + 0.5) % LP[k];   // 반올림: 모든 층이 이음매 프레임에 동시에 한 칸 넘지 않게
+    const D = Math.floor(fract(tau) * PTOT + 0.5) % PTOT;
+    const gust = 0.70 + 0.65 * nT(tau, 1 / 12, 31);
+    const b = bodyY(tau), bLag = bodyY(fract(tau - 0.09 / LOOP_SECONDS));
+    const bodyDy = Math.round(b.y), riderDy = Math.round(0.9 * bLag.y + 0.35 * Math.sin(TAU * KB * tau - 0.9));
+    const helmDy = Math.round(0.45 * Math.sin(TAU * KB * tau - 1.8) * nT(tau, 0.25, 63));
+    const mirrorDy = Math.round(0.7 * Math.sin(TAU * KM * tau));
+    const wheel = -TAU * fract(REV * tau);
+    return { tau, off, D, gust, bodyDy, riderDy, helmDy, mirrorDy, wheel, bumpF: b.f, bumpR: b.r, ponchoTip: 0,
+             windPh: fract(KW * tau), flutPh: fract(KF * tau), flutPh2: fract(KF2 * tau) };
+  }
+
+  // ---------- 상태와 조작 화면 ----------
+  let tau = qs.has('t') ? parseFloat(qs.get('t')) || 0 : 0;
+  let playing = !qs.has('pause');
+  let speed = 1;
+
+  const playBtn = document.getElementById('play');
+  const clock = document.getElementById('clock');
+  const scrub = document.getElementById('scrub');
+  if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  setPlaying(playing);
+  playBtn.onclick = () => setPlaying(!playing);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  let scrubbing = false;
+  scrub.addEventListener('input', () => { scrubbing = true; tau = scrub.value / 1000; });
+  scrub.addEventListener('change', () => { scrubbing = false; });
+
+  addEventListener('keydown', ev => {
+    if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
+    if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
+    else if (ev.code === 'ArrowRight') tau = fract(tau + 1 / LOOP_SECONDS);
+    else if (ev.code === 'ArrowLeft') tau = fract(tau - 1 / LOOP_SECONDS);
+    else if (ev.key === 'f' || ev.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    }
+  });
+
+  // ---------- 콘솔: 그림이 바뀔 때마다 그 프레임을 만든 함수와 값 ----------
+  const con = document.getElementById('con');
+  const TOTAL = String(Math.floor(LOOP_SECONDS / 60)).padStart(2, '0') + ':' + String(LOOP_SECONDS % 60).padStart(2, '0');
+  const mmss = t => { const s = t * LOOP_SECONDS; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+  const f2 = x => (x < 0 ? '' : ' ') + x.toFixed(2);
+  const f3 = x => (x < 0 ? '' : ' ') + x.toFixed(3);
+  const sg = x => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x);
+  const q8 = c =>                            // 화면과 같은 단계로 줄인 색 (지금 모드 기준)
+    '#' + c.map(v => Math.round(Math.round(clamp01(v / 255) * MODE.L) / MODE.L * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  // [이름, 식, 값 계산, 주석]
+  const ROWS = [
+    ['τ',      'fract(t / 180s)',                             s => f3(s.tau),                                             '루프 위상 (0 → 1, 이음매 없음)'],
+    ['road',   'D = round(τ·V·180s·H), s(y) = (.55 − y)/(.55 − .10)', s => `${Math.round(PTOT / LOOP_SECONDS)}dot/s`,          '도로 흐름 (바퀴 닿는 줄, 원근으로 줄마다 다름)'],
+    ['wheel',  `θ = −2π·fract(${REV}τ)`,                      s => `${String(Math.round(-s.wheel * 180 / Math.PI)).padStart(3, ' ')}° · ${(REV / LOOP_SECONDS).toFixed(2)}rps`, '바퀴 회전 (미끄럼 없음, 바퀴살 10개 엇갈림)'],
+    ['body',   'round(.55 sin 2π·288τ · n + .8·bump)',        s => `${sg(s.bodyDy)}dot`,                                  '차체 출렁임 (도트)'],
+    ['rider',  'body(t − 0.09s)',                             s => `${sg(s.riderDy)}dot`,                                 '라이더는 한 박자 늦게'],
+    ['bump',   'e^(−7Δ)·sin 2π(3.2Δ)',                        s => `앞 ${s.bumpF.dt.toFixed(1)}s · 뒤 ${s.bumpR.dt.toFixed(1)}s`, '이음매 넘은 뒤 지난 시간'],
+    ['flap',   'w^1.4·A(.65 sin 2π(Kτ − 1.25ξ) + .35 sin …)',  s => `${f2(s.ponchoTip)}dot`,                               '판초 자락 끝 흔들림'],
+    ['gust',   '.70 + .65·n(τ·15)',                           s => f2(s.gust),                                            '돌풍 (판초·억새가 같이 받는다)'],
+    ['sway',   'sin 2π(m·u/P + 63τ)',                         s => f2(Math.sin(TAU * s.windPh)),                          '억새 물결 (화면 가운데)'],
+    ['layer',  '구름 .015 · 먼산 .025 · 산 .045 · 둑 .09',     s => `${s.off.cloud}·${s.off.far}·${s.off.mid}·${s.off.bank}`, '층마다 지나간 도트 (정수)'],
+    ['near',   '억새 .66 · 도로 1 · 앞억새 1.5',               s => `${s.off.grass}·${s.D}·${s.off.front}`,                 '가까운 층 (도트)'],
+    ['green',  'PAL.gn2 (몸체)',                               () => 'SW' + q8(RGB.gn2),                                   '초록 커브형 차체'],
+    ['poncho', 'PAL.pon2',                                    () => 'SW' + q8(RGB.pon2),                                  '검은 판초우의'],
+    ['sky',    'PAL.sky7 (지평선 위)',                          () => 'SW' + q8(RGB.sky7),                                  '노을'],
+  ];
+  const NO_FLASH = new Set(['τ', 'wheel', 'flap', 'gust', 'sway', 'layer', 'near', 'bump', 'body', 'rider']);
+  const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  con.innerHTML =
+    `<span class="c">// riding.render() — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 ${Object.keys(LAYERS).length + 2} · 바퀴 ${REV}바퀴/루프 · 이음매 ${NSEAM}</span>\n` +
+    '<div class="grid">' +
+    ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
+    `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 길 기록</span>\n<span id="log"></span>`;
+  const valEls = ROWS.map((_, i) => document.getElementById('v' + i));
+  const cntEl = document.getElementById('cnt'), ctimeEl = document.getElementById('ctime'), logEl = document.getElementById('log');
+  const prev = [];
+  let imgCount = 0, lastKey = '', lastConsole = -1e9, dirty = true, lastState = null;
+  const logLines = [];
+  let lastF = -1, lastR = -1, lastGust = 0;
+  function flash(el) { el.classList.remove('chg'); void el.offsetWidth; el.classList.add('chg'); }
+  function updateConsole(s, now) {
+    const key = tau.toFixed(5) + '|' + W + 'x' + H;
+    if (key !== lastKey) { lastKey = key; imgCount++; dirty = true; }
+    const ev = [];
+    if (s.bumpF.idx !== lastF && s.bumpF.dt < 0.2) { if (lastF >= 0) ev.push(`덜컹 — 앞바퀴가 이음매 #${s.bumpF.idx + 1}을 넘음`); lastF = s.bumpF.idx; }
+    if (s.bumpR.idx !== lastR && s.bumpR.dt < 0.2) { if (lastR >= 0) ev.push(`덜컹 — 뒷바퀴`); lastR = s.bumpR.idx; }
+    if (s.gust > 1.15 && lastGust <= 1.15) ev.push('휘잉 — 돌풍, 판초가 크게 펄럭임');
+    lastGust = s.gust;
+    if (ev.length && playing) {
+      ev.forEach(e => logLines.push(`[${mmss(tau)}] ${e}`));
+      while (logLines.length > 4) logLines.shift();
+      logEl.textContent = logLines.join('\n');
+      flash(logEl);
+    }
+    if (!dirty || now - lastConsole < 80) return;   // 바뀐 게 없거나 너무 잦으면 건너뜀 (초당 12번 정도)
+    dirty = false;
+    lastConsole = now;
+    cntEl.textContent = String(imgCount).padStart(6, '0');
+    ctimeEl.textContent = mmss(tau);
+    ROWS.forEach((r, i) => {
+      const v = r[2](s);
+      if (v === prev[i]) return;
+      prev[i] = v;
+      const el = valEls[i];
+      if (v.startsWith('SW')) {
+        const hex = v.slice(2);
+        el.innerHTML = `<span class="sw" style="background:${hex}"></span> ${hex}`;
+      } else el.textContent = v;
+      if (!NO_FLASH.has(r[0])) flash(el);
+    });
+  }
+
+  // ---------- 8비트 / 16비트 전환 ----------
+  const bitBtn = document.getElementById('bit');
+  const coutEl = document.getElementById('cout');
+  function applyMode() {
+    bitBtn.textContent = MODE.bits + '비트';
+    coutEl.textContent = MODE.label;
+    prev.length = 0; dirty = true;
+    resize();
+  }
+  bitBtn.onclick = () => { MODE = MODE.bits === 16 ? MODES[8] : MODES[16]; applyMode(); };
+  new ResizeObserver(resize).observe(stage);
+  applyMode();
+
+  // 테스트용 연결 고리
+  window.__riding = { set(t) { tau = t; }, pause() { setPlaying(false); }, state: () => lastState, size: () => [W, H] };
+
+  // ---------- 렌더 루프 ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing && !scrubbing) tau = fract(tau + dt * speed / LOOP_SECONDS);
+    const s = sceneState(tau);
+    drawSprite(s);
+    lastState = s;
+
+    gl.useProgram(P_S.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bakeT.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SP.tex);
+    const u = P_S.u;
+    gl.uniform1i(u.uBake, 0);
+    gl.uniform1i(u.uSpr, 1);
+    gl.uniform2f(u.uRes, W, H);
+    gl.uniform1f(u.uCX, CX);
+    gl.uniform1f(u.uCXD, CXD);
+    gl.uniform1f(u.uLoop, fract(tau));
+    gl.uniform4f(u.uSprR, CXD + SP.bx, SP.oy, SP.w, SP.h);
+    gl.uniform2f(u.uLC, s.off.cloud, LP.cloud);
+    gl.uniform2f(u.uLF, s.off.far, LP.far);
+    gl.uniform2f(u.uLM, s.off.mid, LP.mid);
+    gl.uniform2f(u.uLB, s.off.bank, LP.bank);
+    gl.uniform2f(u.uLG, s.off.grass, LP.grass);
+    gl.uniform2f(u.uLR, s.off.front, LP.front);
+    gl.uniform2f(u.uRoad, s.D, PTOT);
+    gl.uniform4f(u.uWind, s.gust, s.windPh, s.flutPh, s.flutPh2);
+    gl.uniform4fv(U(P_S, 'uCld'), geoU.cld);
+    gl.uniform4fv(U(P_S, 'uCldB'), geoU.cldB);
+    gl.uniform4fv(U(P_S, 'uPkF'), geoU.pkF);
+    gl.uniform4fv(U(P_S, 'uPkM'), geoU.pkM);
+    gl.uniform4fv(U(P_S, 'uSeg'), geoU.seg);
+    gl.uniform4fv(u.uBrg, geoU.brg);
+    gl.uniform4fv(U(P_S, 'uSeam'), geoU.seam);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
+
+    gl.useProgram(P_F.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+    const f = P_F.u;
+    gl.uniform1i(f.uScene, 0);
+    gl.uniform2f(f.uRes, W, H);
+    gl.uniform1f(f.uLevels, MODE.L);
+    gl.uniform1f(f.uDither, MODE.dither);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (!scrubbing) scrub.value = Math.round(fract(tau) * 1000);
+    clock.textContent = mmss(fract(tau));
+    updateConsole(s, now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
