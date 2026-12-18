@@ -1,6 +1,7 @@
 # 라이딩 — 실행 방법
 
 `../03_코드/src/index.html`을 브라우저(크롬·사파리)로 열면 바로 실행됩니다. 설치할 것은 없습니다.
+앱 미리보기 페이지: https://claude.ai/artifact/8VAWYDW6HfpazE9V5PodFm
 
 ## 주소 옵션
 - `?bit=8` — 8비트 모드로 시작 (기본은 16비트)
