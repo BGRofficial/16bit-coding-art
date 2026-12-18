@@ -92,6 +92,14 @@ jeans = (b_ > r_ + 14) & (chroma > 20) & (lum < 140)
 arm_region = poly([(120, 70), (144, 72), (144, 84), (120, 84)])
 rider = fg & ~poncho & ~head & ((jeans & (yy < 101) & (xx < 140)) | (arm_region & (warm | (~green & ~neutral) | (lum < 95)) & (xx < 141)))
 L[rider] = 2; L[poncho] = 3; L[head] = 4
+# 판초 위의 밝은 주름선(회색)과 청바지 색으로 잘못 잡힌 점도 판초다: 8이웃 중 판초가 많으면 판초로 (더 바뀌지 않을 때까지).
+# 이게 차체·라이더로 남으면 판초가 펄럭일 때 그 도트만 제자리에 남아 천에서 떨어져 보인다
+K8 = np.ones((3, 3), int)
+for _ in range(6):
+    nb = ndi.convolve((L == 3).astype(int), K8, mode='constant') - (L == 3)
+    add = fg & pon_region & (((L == 1) & (nb >= 5)) | ((L == 2) & (nb >= 6)))
+    if not add.any(): break
+    L[add] = 3
 
 # ---- 80색 팔레트 (k-평균, 가장 먼 점부터 시작해 드문 색도 남긴다) ----
 fg = L > 0
