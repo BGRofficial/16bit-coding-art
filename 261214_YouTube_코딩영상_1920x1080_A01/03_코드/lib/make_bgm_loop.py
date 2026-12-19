@@ -58,6 +58,61 @@ def fade(n, rising):
     return (w if rising else w[::-1])[:, None]
 
 
+def build_loop(x, xfade=5.0, silence=-60.0, seek=8.0):
+    """1~3단계: 무음 제거, 끝 잔향 겹치기, 이음매를 조용한 곳으로. 음량은 건드리지 않는다.
+    돌려주는 값: (loop, info) — info는 잘라낸 위치·겹친 길이·이음매 위치 등."""
+    mono = np.abs(x).max(axis=1)
+    loud = np.flatnonzero(mono > 10 ** (silence / 20))
+    if loud.size == 0:
+        sys.exit('소리가 없는 파일입니다')
+    s = max(0, loud[0] - int(0.02 * SR))               # 첫 소리 20ms 앞
+    e = min(len(x), loud[-1] + int(0.05 * SR))         # 마지막 소리 50ms 뒤
+    track = x[s:e].copy()
+    n_fade = int(0.01 * SR)                            # 잘린 양 끝에서 '틱' 소리가 나지 않게 10ms 페이드
+    track[:n_fade] *= fade(n_fade, True)
+    track[-n_fade:] *= fade(n_fade, False)
+
+    X = int(round(xfade * SR))
+    if X * 2 >= len(track):
+        sys.exit('xfade가 곡에 비해 너무 깁니다')
+    loop = track[:-X].copy()
+    loop[:X] += track[-X:]                             # 곡 끝 잔향을 처음에 겹쳐 더함
+
+    # 반복 이음매를 가장 조용한 30ms 구간의 0 교차점으로 옮김
+    mono_l = loop.mean(axis=1)
+    w = int(0.03 * SR)
+    lo, hi = X, min(len(loop) - w, X + int(seek * SR))
+    energy = np.convolve(mono_l[lo:hi + w] ** 2, np.ones(w) / w, mode='valid')
+    r = lo + int(np.argmin(energy)) + w // 2
+    near = np.arange(max(1, r - int(0.005 * SR)), min(len(loop), r + int(0.005 * SR)))
+    zc = near[np.sign(mono_l[near - 1]) != np.sign(mono_l[near])]
+    if zc.size:
+        r = int(zc[np.argmin(np.abs(zc - r))])
+    quiet_db = 10 * np.log10(energy.min() + 1e-12)
+    loop = np.concatenate([loop[r:], loop[:r]])
+    return loop, dict(head=s, tail=len(x) - e, X=X, seam=s + r, quiet_db=quiet_db)
+
+
+def gain_for(x, target, ceiling):
+    """통합 음량을 target LUFS로 맞추는 이득(dB). true peak가 ceiling을 넘으면 그만큼 덜 키운다."""
+    lufs, tp = measure(x)
+    g = target - lufs
+    if tp + g > ceiling:
+        g = ceiling - tp
+    return g, lufs, tp
+
+
+def encode(x, meta_src, dst, bitrate='256k'):
+    """float 배열을 저장한다. 확장자 .mp3면 MP3(LAME), 그 밖에는 AAC(m4a). meta_src의 제목·앨범 정보를 옮긴다."""
+    codec = ['-c:a', 'libmp3lame'] if dst.lower().endswith('.mp3') else ['-c:a', 'aac', '-movflags', '+faststart']
+    subprocess.run(
+        ['ffmpeg', '-v', 'error', '-y',
+         '-f', 'f32le', '-ac', str(CH), '-ar', str(SR), '-i', '-',
+         '-i', meta_src, '-map', '0:a', '-map_metadata', '1',
+         *codec, '-b:a', bitrate, dst],
+        input=x.astype(np.float32).tobytes(), check=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('src')
@@ -71,53 +126,15 @@ def main():
     a = ap.parse_args()
 
     x = decode(a.src)
-    mono = np.abs(x).max(axis=1)
-    loud = np.flatnonzero(mono > 10 ** (a.silence / 20))
-    if loud.size == 0:
-        sys.exit('소리가 없는 파일입니다')
-    s = max(0, loud[0] - int(0.02 * SR))               # 첫 소리 20ms 앞
-    e = min(len(x), loud[-1] + int(0.05 * SR))         # 마지막 소리 50ms 뒤
-    track = x[s:e].copy()
-    n_fade = int(0.01 * SR)                            # 잘린 양 끝에서 '틱' 소리가 나지 않게 10ms 페이드
-    track[:n_fade] *= fade(n_fade, True)
-    track[-n_fade:] *= fade(n_fade, False)
-
-    X = int(round(a.xfade * SR))
-    if X * 2 >= len(track):
-        sys.exit('xfade가 곡에 비해 너무 깁니다')
-    loop = track[:-X].copy()
-    loop[:X] += track[-X:]                             # 곡 끝 잔향을 처음에 겹쳐 더함
-
-    # 반복 이음매를 가장 조용한 30ms 구간의 0 교차점으로 옮김
-    mono_l = loop.mean(axis=1)
-    w = int(0.03 * SR)
-    lo, hi = X, min(len(loop) - w, X + int(a.seek * SR))
-    energy = np.convolve(mono_l[lo:hi + w] ** 2, np.ones(w) / w, mode='valid')
-    r = lo + int(np.argmin(energy)) + w // 2
-    near = np.arange(max(1, r - int(0.005 * SR)), min(len(loop), r + int(0.005 * SR)))
-    zc = near[np.sign(mono_l[near - 1]) != np.sign(mono_l[near])]
-    if zc.size:
-        r = int(zc[np.argmin(np.abs(zc - r))])
-    quiet_db = 10 * np.log10(energy.min() + 1e-12)
-    loop = np.concatenate([loop[r:], loop[:r]])
-
-    lufs0, tp0 = measure(loop)
-    gain_db = a.target - lufs0
-    if tp0 + gain_db > a.ceiling:
-        gain_db = a.ceiling - tp0
+    loop, info = build_loop(x, a.xfade, a.silence, a.seek)
+    gain_db, lufs0, tp0 = gain_for(loop, a.target, a.ceiling)
     loop *= np.float32(10 ** (gain_db / 20))
     lufs1, tp1 = measure(loop)
+    encode(loop, a.src, a.dst, a.bitrate)
 
-    subprocess.run(
-        ['ffmpeg', '-v', 'error', '-y',
-         '-f', 'f32le', '-ac', str(CH), '-ar', str(SR), '-i', '-',
-         '-i', a.src, '-map', '0:a', '-map_metadata', '1',
-         '-c:a', 'aac', '-b:a', a.bitrate, '-movflags', '+faststart', a.dst],
-        input=loop.astype(np.float32).tobytes(), check=True)
-
-    print(f'잘라낸 앞 무음 {s / SR:.3f}초, 뒤 무음 {(len(x) - e) / SR:.3f}초')
-    print(f'겹친 길이 {X / SR:.3f}초 → 반복 한 바퀴 {len(loop)} 샘플 = {len(loop) / SR:.6f}초')
-    print(f'이음매: 원곡 {(s + r) / SR:.3f}초 지점 (조정 전 {quiet_db:.1f} dB), 처음 재생은 여기서 시작')
+    print(f'잘라낸 앞 무음 {info["head"] / SR:.3f}초, 뒤 무음 {info["tail"] / SR:.3f}초')
+    print(f'겹친 길이 {info["X"] / SR:.3f}초 → 반복 한 바퀴 {len(loop)} 샘플 = {len(loop) / SR:.6f}초')
+    print(f'이음매: 원곡 {info["seam"] / SR:.3f}초 지점 (조정 전 {info["quiet_db"]:.1f} dB), 처음 재생은 여기서 시작')
     print(f'음량 {lufs0:.1f} LUFS → {lufs1:.1f} LUFS (조정 {gain_db:+.2f} dB), true peak {tp0:.1f} → {tp1:.1f} dBTP')
 
 
