@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>말티재</title>
+<meta name="claude:search" content="충북 보은에서 속리산으로 넘어가는 고갯길 말티재를 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 해를 마주 보는 V자 골짜기의 숲 비탈을 굽이굽이 오르는 연회색 도로 위로 자동차들이 오르내리고, 굽이에서는 속도를 줄입니다. 산들바람이 숲을 쓸고 지나가면 나무가 반짝이고, 앞쪽의 흐릿한 큰 나무 덩어리가 천천히 흔들리며 잎이 날립니다. 60초마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e9e4da;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #14171c; border-top: 2px solid #2a2f38; border-bottom: 2px solid #2a2f38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+                padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #ffd23f; }
+  #bit { color: #8fe39b; border: 1px solid #2f3a33 !important; padding: 4px 5px !important; min-height: 0 !important; }
+  #bar button:focus-visible { outline: 2px solid #ffd23f; }
+  #clock { min-width: 40px; text-align: center; color: #ffd23f; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd23f; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0b0d10; color: #8fe39b; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #5b6573; }          /* 주석 */
+  #con .k { color: #e9e4da; }          /* 변수 이름 */
+  #con .v { color: #ffd23f; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #ffd23f; color: #0b0d10; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 30px; height: clamp(240px, 38vh, 440px); } #bar button { padding: 8px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <button id="bit" aria-label="색 단계 전환 (8비트/16비트)">16비트</button>
+  <span id="clock">00:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
+
+<script id="vs" type="x-shader">
+attribute vec2 aPos;
+void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
+</script>
+
+<script id="common" type="x-shader">
+precision highp float;
+#define NCAR 11
+#define NLEAF 32
+#define NFG 47
+#define NSKY 20
+#define NFAR 9
+#define PI2 6.283185307
+uniform vec4 uM0;              // 원근: cx, f, K, yh
+uniform vec4 uM1;              // 원근: ysat, ks, a, b
+uniform float uLoop;           // 루프 위상 τ (0 → 1, 60초)
+float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float noise1(float x){ float i = floor(x), f = fract(x); float u = f * f * (3.0 - 2.0 * f); return mix(hash11(i), hash11(i + 1.0), u); }
+// 가로로 per 칸마다 되풀이되는 노이즈. 루프 한 바퀴에 주기의 정수 배만큼 밀면 처음 그림과 같아진다
+float vnoiseP(vec2 p, float per){
+  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  float x0 = mod(i.x, per), x1 = mod(i.x + 1.0, per);
+  return mix(mix(hash12(vec2(x0, i.y)), hash12(vec2(x1, i.y)), u.x),
+             mix(hash12(vec2(x0, i.y + 1.0)), hash12(vec2(x1, i.y + 1.0)), u.x), u.y);
+}
+float vnoise(vec2 p){ return vnoiseP(p, 4096.0); }
+// 화면 → 지면. 화면 높이 y 하나로 깊이 Z(m)와 비탈을 따라 잰 거리 W(m)가 정해지고, 가로 U(m)는 원근으로 벌어진다
+//   s = smin(y, ysat)            (골짜기 바닥 높이에서 부드럽게 멈춤)
+//   Z = K / (yh − s)             (가까운 비탈은 원근으로 빨리 멀어지고, 뒷산은 거의 같은 거리)
+//   W = a·ln(yh / (yh − s)) + b·(y − s)   (a = K/f → 가까운 비탈은 가로세로 축척이 거의 같음: 망원 렌즈 느낌)
+//   U = (x − cx) · Z / f
+float sOf(float y){ return uM1.x - uM1.y * log(1.0 + exp((uM1.x - y) / uM1.y)); }
+vec3 ground(vec2 p){
+  float s = sOf(p.y), z = uM0.z / (uM0.w - s);
+  return vec3((p.x - uM0.x) * z / uM0.y, uM1.z * log(uM0.w / (uM0.w - s)) + uM1.w * (p.y - s), z);
+}
+</script>
+
+<!-- 1단계-1: 도로 거리장(Canvas2D로 그린 지면 지도)을 화면 해상도로 굽기. 도트 하나에 6×6번 역투영 (화면 크기가 바뀔 때만 실행) -->
+<script id="fsBake" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uG;          // 도로 거리장: r = 1 − d / DMAX
+uniform vec4 uMap;             // 지면 지도 범위: U0, W0, U1, W1
+uniform vec4 uRoad;            // 반폭, 흰 선 위치, 노란 선 반폭, DMAX (m)
+void main(){
+  float dotH = 1.0 / uRes.y;
+  vec2 pc = gl_FragCoord.xy * dotH;
+  vec3 g0 = ground(pc), gx = ground(pc + vec2(dotH, 0.0)), gy = ground(pc + vec2(0.0, dotH));
+  float dotW = max(length(gx.xy - g0.xy), length(gy.xy - g0.xy));      // 이 도트 하나가 덮는 지면 길이 (m)
+  // 가까운 도로에서는 노란 중앙선·흰 가장자리선을 최소 1도트 두께로 (8비트에서도 보이게)
+  float near = step(dotW, 3.2);
+  float yHalf = mix(uRoad.z, max(uRoad.z, 0.5 * dotW), near);
+  float eHalf = mix(0.22, max(0.22, 0.45 * dotW), near);
+  vec4 acc = vec4(0.0);
+  for (int j = 0; j < 6; j++){
+    for (int i = 0; i < 6; i++){
+      vec2 p = (gl_FragCoord.xy - 0.5 + (vec2(float(i), float(j)) + 0.5) / 6.0) * dotH;
+      vec3 g = ground(p);
+      vec2 st = vec2((g.x - uMap.x) / (uMap.z - uMap.x), (uMap.w - g.y) / (uMap.w - uMap.y));
+      float d = (1.0 - texture2D(uG, st).r) * uRoad.w;
+      acc += vec4(step(d, uRoad.x), step(d, yHalf), step(abs(d - uRoad.y), eHalf), 0.0);
+    }
+  }
+  gl_FragColor = acc / 36.0;
+}
+</script>
+
+<!-- 1단계-2: 능선 높이. 0 = 숲 능선 (V자 골짜기, 수관 울퉁불퉁), 1 = 골짜기 너머 먼 능선 -->
+<script id="fsRidge" type="x-shader">
+uniform vec2 uRes;
+uniform vec2 uSk[NSKY];        // 숲 능선 꺾은선 (화면 가운데 기준 x, y)
+uniform vec2 uFar[NFAR];       // 먼 능선 꺾은선
+void main(){
+  float dotH = 1.0 / uRes.y;
+  float xc = gl_FragCoord.x * dotH - uM0.x;
+  float i = floor(gl_FragCoord.y);
+  float h;
+  if (i < 0.5){
+    h = uSk[0].y;
+    for (int k = 0; k < NSKY - 1; k++){
+      if (xc >= uSk[k].x && xc <= uSk[k + 1].x) h = mix(uSk[k].y, uSk[k + 1].y, (xc - uSk[k].x) / max(uSk[k + 1].x - uSk[k].x, 1e-4));
+    }
+    if (xc > uSk[NSKY - 1].x) h = uSk[NSKY - 1].y;
+    h += 0.008 * (noise1(xc * 9.0 + 3.0) - 0.5) + 0.004 * (noise1(xc * 31.0) - 0.5);
+    float cx = gl_FragCoord.x / 3.0, c = floor(cx), f = fract(cx);              // 능선 위 수관: 3도트마다 둥근 혹
+    h += dotH * (0.6 + 1.6 * hash11(c * 1.7 + 9.0)) * sqrt(max(1.0 - (2.0 * f - 1.0) * (2.0 * f - 1.0), 0.0));
+  } else {
+    h = uFar[0].y;
+    for (int k = 0; k < NFAR - 1; k++){
+      if (xc >= uFar[k].x && xc <= uFar[k + 1].x) h = mix(uFar[k].y, uFar[k + 1].y, (xc - uFar[k].x) / max(uFar[k + 1].x - uFar[k].x, 1e-4));
+    }
+    if (xc > uFar[NFAR - 1].x) h = uFar[NFAR - 1].y;
+    h += 0.012 * (noise1(xc * 5.0 + 11.0) - 0.5) + 0.004 * (noise1(xc * 22.0) - 0.5);
+  }
+  h = clamp(h, 0.0, 0.9999);
+  gl_FragColor = vec4(floor(h * 255.0) / 255.0, fract(h * 255.0), 0.0, 1.0);
+}
+</script>
+
+<!-- 2단계: 장면 (하늘·해·구름, 먼 능선, 숲 비탈, 도로, 차, 앞쪽 흐린 나무, 날리는 잎) -->
+<script id="fsScene" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uRoadT;      // r 아스팔트, g 노란 중앙선, b 흰 가장자리선
+uniform sampler2D uRidge;
+uniform vec4 uCarP[NCAR];      // 차 중심(화면), 깊이 Z, 차체 높이(화면)
+uniform vec4 uCarM[NCAR];      // 화면 → 차 좌표 역행렬 (a 앞뒤, b 좌우)
+uniform vec4 uCarC[NCAR];      // 색, 경계 반지름²
+uniform vec4 uLeaf[NLEAF];     // 잎: 도트 좌표, 크기, 색 번호
+uniform vec4 uFg[NFG];         // 앞쪽 흐린 나무 덩이: 중심(화면), 반지름, 무늬 씨앗
+uniform vec4 uSun;             // 해 위치(화면), 일렁임, 0
+
+const float CS = 2.6;          // 수관 격자 칸 (m)
+const vec3 LIGHT = vec3(0.26, 0.55, 0.79);    // 햇빛: 골짜기 너머 위쪽 (역광), 지면 (U, W, 위) 기준
+const vec3 SKY_Z = vec3(0.22, 0.44, 0.82);
+const vec3 SKY_H = vec3(0.64, 0.77, 0.92);
+const vec3 HAZE  = vec3(0.72, 0.80, 0.84);
+const vec3 WARM  = vec3(1.0, 0.98, 0.90);
+const vec3 GLASS = vec3(0.16, 0.20, 0.27);
+
+// 진행파 돌풍: 오른쪽으로 한 바퀴에 1080 m (노이즈 주기 540 m의 2배)
+float gustAt(vec2 g){
+  float xi = g.x / 45.0 + g.y / 60.0 - uLoop * 24.0;
+  float n = 0.65 * vnoiseP(vec2(xi, g.y / 35.0), 12.0) + 0.35 * vnoiseP(vec2(xi * 2.0 + 3.0, g.y / 18.0), 24.0);
+  return smoothstep(0.46, 0.80, n);
+}
+
+// 숲: 지면 격자 칸마다 수관 하나. 가까운(W 가 작은) 수관이 앞. 명암 4단계 + 틈 + 흙
+vec3 forest(vec3 g, vec2 fc){
+  float gu = gustAt(g.xy);
+  vec2 cell = floor(g.xy / CS);
+  float bestW = 1e9, tone = -1.0, kind = 0.0, var = 0.0;
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 id = cell + vec2(float(i), float(j));
+      float h1 = hash12(id + 0.37), h2 = hash12(id + 17.3), h3 = hash12(id + 41.7), h4 = hash12(id + 73.1);
+      vec2 c = (id + 0.05 + 0.9 * vec2(h1, h2) + vec2(hash11(id.y * 7.1) * 0.5, 0.0)) * CS;   // 줄마다 가로로 어긋나게
+      if (c.y >= bestW) continue;
+      float r = mix(0.42, 0.64, h3) * CS;
+      c.x += r * (0.30 * gu + 0.07 * sin(PI2 * (40.0 * uLoop + h1)));          // 돌풍에 밀림 + 잔떨림 (한 바퀴 40번)
+      vec2 q = (g.xy - c) / (r * vec2(1.15, 0.85));                                // 가로로 조금 납작한 수관 (레퍼런스의 가로 결)
+      float rr = dot(q, q);
+      if (rr < 1.0){
+        vec3 n = vec3(q, sqrt(1.0 - rr));
+        float tex = hash12(floor(fc) + id * 3.0) - 0.5;                           // 도트마다 잎 반짝임
+        tone = floor(clamp((dot(n, LIGHT) * 0.5 + 0.5) * 4.0 + tex * 1.2 + gu * 0.9 - 1.25, 0.0, 3.99));
+        bestW = c.y; kind = h4; var = h2;
+      }
+    }
+  }
+  vec3 col;
+  if (tone < 0.0) col = vec3(0.07, 0.15, 0.06);                                  // 수관 틈
+  else {
+    vec3 c0 = vec3(0.10, 0.22, 0.07), c1 = vec3(0.24, 0.42, 0.11), c2 = vec3(0.47, 0.64, 0.19), c3 = vec3(0.76, 0.86, 0.36);
+    col = tone < 0.5 ? c0 : (tone < 1.5 ? c1 : (tone < 2.5 ? c2 : c3));
+    if (kind < 0.22) col *= vec3(0.72, 0.80, 0.78);                              // 짙은 침엽수
+    col *= 0.93 + 0.14 * var;
+  }
+  // 흙 조각: 가로로 길쭉한 노이즈
+  float e = 0.6 * vnoise(g.xy / vec2(12.0, 4.5)) + 0.4 * vnoise(g.xy / vec2(5.0, 2.0) + 7.0);
+  if (e > 0.74) col = mix(vec3(0.46, 0.25, 0.13), vec3(0.62, 0.36, 0.19), step(0.5, hash12(floor(fc) + 5.0)));
+  // 산주름: 큰 노이즈로 밝고 어두운 면
+  col *= 0.80 + 0.32 * vnoise(g.xy / vec2(60.0, 40.0) + 3.0);
+  return col;
+}
+
+// 차: 진행 방향으로 회전한 바닥 사각형을 화면 위쪽으로 세운 상자. 가장 가까운 차의 색과 깊이
+vec4 carAt(vec2 p, float dotH, out float shadow){
+  vec4 best = vec4(0.0, 0.0, 0.0, 1e9);
+  shadow = 0.0;
+  for (int i = 0; i < NCAR; i++){
+    vec4 P = uCarP[i];
+    vec4 C = uCarC[i];
+    vec2 d = p - P.xy;
+    if (dot(d, d) > C.w) continue;
+    vec4 M = uCarM[i];
+    vec2 ds = d + vec2(0.0, 1.0) * dotH;                         // 그림자: 해가 앞쪽 위라 바닥면 1도트 아래
+    if (abs(dot(M.xy, ds)) <= 1.0 && abs(dot(M.zw, ds)) <= 1.0) shadow = 1.0;
+    if (P.z >= best.w) continue;
+    float a0 = dot(M.xy, d), b0 = dot(M.zw, d);
+    // 높이 z 를 빼고 바닥 사각형 안에 드는 z 의 범위 [lo, hi] (a(z) = a0 − z·M.y, b(z) = b0 − z·M.w)
+    float lo = 0.0, hi = P.w, face = 2.0;
+    if (abs(M.y) < 1e-6){ if (abs(a0) > 1.0) continue; }
+    else { float z1 = (a0 - 1.0) / M.y, z2 = (a0 + 1.0) / M.y; lo = max(lo, min(z1, z2)); if (max(z1, z2) < hi){ hi = max(z1, z2); face = 0.0; } }
+    if (abs(M.w) < 1e-6){ if (abs(b0) > 1.0) continue; }
+    else { float z1 = (b0 - 1.0) / M.w, z2 = (b0 + 1.0) / M.w; lo = max(lo, min(z1, z2)); if (max(z1, z2) < hi){ hi = max(z1, z2); face = 1.0; } }
+    if (lo > hi) continue;
+    // 보이는 면 = 가장 높은 z (화면에서 가장 앞)
+    float aH = a0 - hi * M.y;
+    vec3 c;
+    if (face > 1.5){                                             // 지붕: 역광이라 밝게 빛남
+      c = C.rgb * 1.08 + 0.06;
+      if ((aH > 0.15 && aH < 0.5) || aH < -0.6) c = GLASS * 1.4;  // 앞유리, 뒷유리
+    } else {                                                     // 옆면·앞뒤면: 그늘
+      c = C.rgb * (face < 0.5 ? 0.62 : 0.74);
+      if (hi / P.w > 0.5) c = GLASS;
+    }
+    best = vec4(c, P.z);
+  }
+  return best;
+}
+
+vec3 roadCol(vec3 g, vec2 fc, vec4 R, vec3 base){
+  float n = hash12(fc + 11.0);
+  vec3 asph = vec3(0.72, 0.73, 0.71) * (0.95 + 0.08 * n);
+  float mot = vnoise(g.xy / vec2(5.0, 2.6)) + 0.4 * vnoise(g.xy / vec2(2.0, 1.2) + 4.0);
+  asph = mix(asph, vec3(0.54, 0.55, 0.53), step(0.95, mot));            // 땜질 얼룩
+  vec3 c = mix(base, asph, smoothstep(0.3, 0.6, R.r));
+  c = mix(c, vec3(0.92, 0.92, 0.89), step(0.4, R.b) * step(0.3, R.r));   // 흰 가장자리선
+  c = mix(c, vec3(0.97, 0.80, 0.18), step(0.35, R.g));                   // 노란 중앙선
+  return c;
+}
+
+float ridgeAt(float L, float x){ vec4 t = texture2D(uRidge, vec2(x / uRes.x, (L + 0.5) / 2.0)); return t.r + t.g / 255.0; }
+
+vec3 skyCol(vec2 p){
+  vec3 c = mix(SKY_H, SKY_Z, pow(clamp((p.y - 0.62) / 0.38, 0.0, 1.0), 0.7));
+  // 얇은 구름 띠: 한 바퀴에 한 주기(2.0) 흐름
+  float xs = (p.x - uLoop * 2.0) * 2.0;
+  float nb = 0.6 * vnoiseP(vec2(xs, p.y * 12.0), 4.0) + 0.4 * vnoiseP(vec2(xs * 2.0 + 5.0, p.y * 26.0), 8.0);
+  float band = smoothstep(0.88, 0.95, p.y) * smoothstep(1.06, 0.97, p.y) + 0.7 * smoothstep(0.74, 0.79, p.y) * smoothstep(0.86, 0.80, p.y);
+  c = mix(c, vec3(0.86, 0.90, 0.96), smoothstep(0.52, 0.72, nb) * band * 0.85);
+  // 해 둘레의 넓은 흰 구름: 제자리에서 천천히 모양이 바뀜 (원을 그리는 노이즈 이동 → 이음매 없음)
+  vec2 m = 0.35 * vec2(cos(PI2 * uLoop), sin(PI2 * uLoop));
+  vec2 dc = (p - uSun.xy - vec2(0.10, -0.05)) / vec2(0.80, 0.17);
+  float region = exp(-dot(dc, dc));
+  float cn = 0.55 * vnoise(vec2(p.x * 2.6, p.y * 6.0) + m) + 0.3 * vnoise(vec2(p.x * 5.5, p.y * 12.0) - m * 1.5) + 0.15 * vnoise(vec2(p.x * 11.0, p.y * 22.0) + m * 2.0);
+  float cloud = smoothstep(0.50, 0.78, cn * 0.7 + region * 0.62);
+  vec3 cc = mix(vec3(0.80, 0.85, 0.93), vec3(1.0, 1.0, 0.98), smoothstep(0.0, 0.6, region + (cn - 0.5)));
+  return mix(c, cc, cloud);
+}
+
+vec3 leafCol(float code){
+  float kind = floor(code / 2.0), flip = mod(code, 2.0);
+  vec3 c = kind < 0.5 ? vec3(0.42, 0.62, 0.18) : (kind < 1.5 ? vec3(0.70, 0.80, 0.28) : vec3(0.62, 0.42, 0.20));
+  return flip > 0.5 ? c * 1.25 + 0.05 : c * 0.75;
+}
+
+void main(){
+  vec2 fc = gl_FragCoord.xy;
+  float dotH = 1.0 / uRes.y;
+  vec2 p = fc * dotH;
+  float sky = ridgeAt(0.0, fc.x);
+  vec2 dSun = (p - uSun.xy) * vec2(0.9, 1.3);
+  float sunNear = exp(-length(dSun) * 1.7);                       // 해에 가까울수록 1
+  vec3 col;
+
+  if (p.y <= sky){
+    // ---- 숲 비탈 ----
+    vec3 g = ground(p);
+    col = forest(g, fc);
+    vec4 R = texture2D(uRoadT, fc / uRes);
+    if (R.r > 0.05) col = roadCol(g, fc, R, col);
+    float shadow;
+    vec4 car = carAt(p, dotH, shadow);
+    if (car.w < 1e8) col = car.rgb;
+    else if (shadow > 0.5) col *= 0.6;
+    // 대기 원근 + 골짜기로 번지는 햇빛 안개
+    float hz = 0.13 + 0.26 * smoothstep(0.30, 0.66, p.y) + 0.12 * smoothstep(0.66, 0.85, p.y);
+    col = mix(col, mix(HAZE, WARM, sunNear), clamp(hz + 0.6 * sunNear * smoothstep(0.35, 0.62, p.y), 0.0, 0.92));
+  } else {
+    float far = ridgeAt(1.0, fc.x);
+    if (p.y <= far){
+      // ---- 골짜기 너머 먼 능선: 옅은 푸른빛 ----
+      col = mix(vec3(0.62, 0.72, 0.84), vec3(0.74, 0.82, 0.90), smoothstep(far - 0.05, far, p.y));
+      col *= 0.96 + 0.08 * vnoise(vec2(fc.x * 0.12, fc.y * 0.3));
+      col = mix(col, WARM, 0.6 * sunNear);
+    } else {
+      col = skyCol(p);
+    }
+  }
+  // ---- 해: 하얗게 번지는 빛 (약하게 일렁임) ----
+  float glow = (0.55 * exp(-length(dSun) * 4.5) + 0.6 * exp(-length(dSun) * 10.0) + 0.9 * exp(-length(dSun) * 22.0)) * uSun.z;
+  col += WARM * glow * (p.y > sky ? 1.0 : 0.45);
+
+  // ---- 앞쪽 흐린 나무 덩이: 2×2 도트로 뭉개서 초점 밖처럼 ----
+  vec2 fb = (floor(fc / 2.0) * 2.0 + 1.0) * dotH;
+  float bestR = 1.0; vec4 F = vec4(0.0); vec2 fq = vec2(0.0);
+  for (int i = 0; i < NFG; i++){
+    vec4 B = uFg[i];
+    vec2 q = (fb - B.xy) / B.z;
+    float rr = dot(q, q);
+    if (rr > 1.7) continue;                                       // 멀면 노이즈 계산을 건너뜀
+    rr += 0.8 * (vnoise(fb * 9.0 + B.w * 10.0) - 0.5) + 0.35 * (vnoise(fb * 24.0 + B.w * 3.0) - 0.5);
+    if (rr < bestR){ bestR = rr; F = B; fq = q; }
+  }
+  if (bestR < 1.0){
+    // 덩이 전체를 한 잎 무더기로: 화면 노이즈 얼룩이 주, 뭉치별 위쪽 밝기는 조금만
+    float l = clamp(0.40 + 1.3 * (vnoise(fb * 7.0 + 3.0) - 0.5) + 0.7 * (vnoise(fb * 17.0 + 9.0) - 0.5) + 0.18 * fq.y - 0.15 * smoothstep(0.7, 1.0, bestR), 0.0, 1.0);
+    vec3 fcol = l < 0.5 ? mix(vec3(0.05, 0.11, 0.05), vec3(0.20, 0.33, 0.10), l * 2.0) : mix(vec3(0.20, 0.33, 0.10), vec3(0.62, 0.74, 0.30), l * 2.0 - 1.0);
+    float bark = smoothstep(0.70, 0.80, vnoise(fb * 6.0 + 13.0)) * smoothstep(0.55, 0.35, l);          // 그늘진 곳에 줄기·흙
+    fcol = mix(fcol, mix(vec3(0.30, 0.17, 0.09), vec3(0.50, 0.30, 0.16), l), bark);
+    col = mix(col, mix(fcol, WARM, 0.10 * sunNear), smoothstep(1.0, 0.82, bestR));                   // 가장자리는 초점 밖처럼 번짐
+  }
+
+  // ---- 바람에 날리는 잎 (맨 앞) ----
+  for (int i = 0; i < NLEAF; i++){
+    vec4 L = uLeaf[i];
+    vec2 d = floor(fc) - L.xy;
+    if (d.x >= 0.0 && d.y >= 0.0 && d.x < L.z && d.y < L.z) col = leafCol(L.w);
+  }
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+
+<!-- 3단계: 비네트 + 도트 색 단계 (8비트: 216색 / 16비트: 32,768색) + 바이어 4×4 디더링 -->
+<script id="fsFinal" type="x-shader">
+uniform vec2 uRes;
+uniform sampler2D uScene;
+uniform float uLevels, uDither;   // 채널당 단계 수 - 1, 디더링 세기
+float bayer2(vec2 a){ a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a){ return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec3 col = texture2D(uScene, uv).rgb;
+  col *= 1.0 - 0.25 * pow(length(uv - 0.5) * 1.2, 2.5);
+  // 8비트: 채널당 6단계 = 216색 (1바이트 팔레트)
+  // 16비트: 채널당 32단계 = 15비트 32,768색 (16비트 게임기 시절 색 체계)
+  float b = (bayer4(gl_FragCoord.xy) - 0.5) * uDither + 0.5;
+  col = floor(clamp(col, 0.0, 1.0) * uLevels + b) / uLevels;
+  gl_FragColor = vec4(min(col, 1.0), 1.0);
+}
+</script>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false });
+  if (!gl) { document.body.innerHTML = '<p style="color:#ccc;font:14px sans-serif;padding:20px">WebGL을 지원하지 않는 브라우저입니다.</p>'; return; }
+
+  const src = id => document.getElementById(id).textContent;
+  const common = src('common');
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, src('vs')));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, common + src(fsId)));
+    gl.bindAttribLocation(p, 0, 'aPos');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+  const P_B = program('fsBake'), P_R = program('fsRidge'), P_S = program('fsScene'), P_F = program('fsFinal');
+  const U = (P, name) => P.u[name] || P.u[name + '[0]'] || null;
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  function makeTarget(w, h, filter) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { tex, fb, w, h };
+  }
+  function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } }
+
+  const mix = (a, b, t) => a + (b - a) * t;
+  const fract = x => x - Math.floor(x);
+
+  // ---------- 화면 → 지면 (셰이더 common 과 같은 식) ----------
+  // 레퍼런스 도로 두께에 맞춤: 맨 앞 Z ≈ 330 m (도로 8.5 m ≈ 50px), 고개 근처 Z ≈ 490 m (≈ 35px)
+  const MP = { f: 1.866, K: 404, yh: 1.4, ysat: 0.63, ks: 0.025, a: 216.5, b: 300 };
+  let CX = 8 / 9;                     // 화면 가운데 (화면 비율에 따라 바뀜)
+  const sOf = y => MP.ysat - MP.ks * Math.log(1 + Math.exp((MP.ysat - y) / MP.ks));
+  const zOf = y => MP.K / (MP.yh - sOf(y));
+  const wOf = y => { const s = sOf(y); return MP.a * Math.log(MP.yh / (MP.yh - s)) + MP.b * (y - s); };
+  const ground = (x, y, cx = CX) => { const z = zOf(y); return [(x - cx) * z / MP.f, wOf(y), z]; };
+  function yOfW(w) {                  // W 는 y 에 대해 늘기만 하므로 이분법으로 거꾸로 푼다
+    let lo = -0.6, hi = 0.97;
+    for (let i = 0; i < 48; i++) { const m = (lo + hi) / 2; if (wOf(m) < w) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  const toScreen = (u, w) => { const y = yOfW(w), z = zOf(y); return [CX + u * MP.f / z, y, z]; };
+
+  // ---------- 항상 같은 그림이 나오는 난수 ----------
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- 숲 능선(V자)과 먼 능선: 레퍼런스에서 잰 꺾은선 (화면 가운데 기준 x, 아래 0 위 1) ----------
+  const SKY = [[-1.6, 0.80], [-0.889, 0.782], [-0.709, 0.764], [-0.619, 0.736], [-0.489, 0.706], [-0.359, 0.683],
+               [-0.219, 0.646], [-0.089, 0.619], [0.041, 0.606], [0.111, 0.600], [0.161, 0.594], [0.211, 0.602],
+               [0.311, 0.632], [0.401, 0.668], [0.491, 0.700], [0.581, 0.728], [0.671, 0.758], [0.751, 0.795],
+               [0.889, 0.835], [1.6, 0.90]];
+  const FAR = [[-1.6, 0.79], [-0.75, 0.79], [-0.45, 0.787], [-0.25, 0.772], [-0.05, 0.738], [0.10, 0.700],
+               [0.25, 0.680], [0.50, 0.665], [1.6, 0.665]];
+  const skyAt = xc => {                       // 숲 능선 높이 (꺾은선만, 수관 혹 없이)
+    for (let k = 0; k < SKY.length - 1; k++) if (xc >= SKY[k][0] && xc <= SKY[k + 1][0]) return mix(SKY[k][1], SKY[k + 1][1], (xc - SKY[k][0]) / (SKY[k + 1][0] - SKY[k][0]));
+    return xc < SKY[0][0] ? SKY[0][1] : SKY[SKY.length - 1][1];
+  };
+
+  // ---------- 도로: 레퍼런스(1920x1080) 위에서 딴 중심선 → 지면 좌표 ----------
+  // 왼쪽 아래 화면 밖(앞쪽 나무 덩이 뒤)에서 시작해 굽이를 돌고, 골짜기 고개 너머로 사라진다
+  const REF_PTS = [[-330, 1170], [-120, 1040], [40, 945], [130, 870], [230, 790], [330, 720], [430, 672], [530, 652],
+    [620, 668], [760, 720], [900, 780], [1050, 840], [1180, 885], [1290, 870], [1330, 830], [1300, 795], [1200, 745],
+    [1080, 712], [970, 670], [925, 640], [960, 605], [1060, 595], [1200, 585], [1330, 565], [1450, 540], [1495, 510],
+    [1450, 490], [1340, 470], [1220, 450], [1130, 440], [1070, 428], [1045, 414], [1030, 392], [1022, 360]];
+  const CX0 = 8 / 9;
+  const ctrl = REF_PTS.map(([px, py]) => { const g = ground(px / 1080, 1 - py / 1080, CX0); return [g[0], g[1]]; });
+  const ROAD_HALF = 4.25, LANE = ROAD_HALF / 2, DS = 0.5;
+
+  // 구심 캣멀-롬 곡선 → 지면 길이 DS 간격으로 다시 나눔
+  function catmull(P, per) {
+    const ext = [P[0].map((x, i) => 2 * x - P[1][i]), ...P, P[P.length - 1].map((x, i) => 2 * x - P[P.length - 2][i])];
+    const td = (a, b) => Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1e-4;
+    const L = (a, b, ta, tb, t) => a.map((x, k) => ((tb - t) * x + (t - ta) * b[k]) / (tb - ta));
+    const out = [];
+    for (let i = 1; i < ext.length - 2; i++) {
+      const p0 = ext[i - 1], p1 = ext[i], p2 = ext[i + 1], p3 = ext[i + 2];
+      const t1 = td(p0, p1), t2 = t1 + td(p1, p2), t3 = t2 + td(p2, p3);
+      for (let s = 0; s < per; s++) {
+        const t = t1 + (t2 - t1) * s / per;
+        const A1 = L(p0, p1, 0, t1, t), A2 = L(p1, p2, t1, t2, t), A3 = L(p2, p3, t2, t3, t);
+        out.push(L(L(A1, A2, 0, t2, t), L(A2, A3, t1, t3, t), t1, t2, t));
+      }
+    }
+    out.push(P[P.length - 1]);
+    return out;
+  }
+  const P = (() => {
+    const raw = catmull(ctrl, 40);
+    const cum = [0];
+    for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+    const n = Math.floor(cum[cum.length - 1] / DS), out = [];
+    for (let k = 0, j = 0; k <= n; k++) {
+      const s = k * DS;
+      while (j < raw.length - 2 && cum[j + 1] < s) j++;
+      const f = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+      out.push([mix(raw[j][0], raw[j + 1][0], f), mix(raw[j][1], raw[j + 1][1], f)]);
+    }
+    return out;
+  })();
+  const N = P.length, ROAD_LEN = (N - 1) * DS;
+  const TAN = P.map((_, i) => {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(N - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  });
+  // 굽음 κ(s) (1/m): 방향각 변화 / 거리
+  const KS = new Float64Array(N);
+  for (let i = 1; i < N - 1; i++) {
+    let da = Math.atan2(TAN[i + 1][1], TAN[i + 1][0]) - Math.atan2(TAN[i - 1][1], TAN[i - 1][0]);
+    da = fract((da + Math.PI) / (2 * Math.PI)) * 2 * Math.PI - Math.PI;
+    KS[i] = Math.abs(da) / (2 * DS);
+  }
+  const smooth = (a, r) => a.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - r); j <= Math.min(a.length - 1, i + r); j++) { s += a[j]; c++; } return s / c; });
+  const KAP = smooth(Array.from(KS), 12);
+  // 굽이 번호: 반지름 약 22 m 보다 급한 구간을 아래에서부터 1, 2, 3 …
+  const ZONE = new Int8Array(N);
+  let BEND_COUNT = 0;
+  for (let i = 0; i < N; i++) {
+    if (KAP[i] > 0.045) { if (i === 0 || ZONE[i - 1] === 0) BEND_COUNT++; ZONE[i] = BEND_COUNT; }
+  }
+
+  // ---------- 속도 프로필: 굽이에서 감속, 가속·감속 한계, 시간 적분 ----------
+  const ACC = 0.0075, DEC = 0.011;                // 정규화 속도² / m
+  function profile(k) {
+    const v = k.map(x => Math.max(0.3, 1 / (1 + 12 * x)));
+    for (let i = 1; i < v.length; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * ACC * DS));
+    for (let i = v.length - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * DEC * DS));
+    return v;
+  }
+  function timeTable(v) {
+    const T = new Float64Array(v.length);
+    for (let i = 1; i < v.length; i++) T[i] = T[i - 1] + DS * 2 / (v[i - 1] + v[i]);
+    return T;
+  }
+  const V_UP = profile(KAP), V_DN = profile(KAP.slice().reverse());   // 진행 순서대로
+  const T_UP = timeTable(V_UP), T_DN = timeTable(V_DN);
+
+  // ---------- 도로 거리장 (Canvas2D) → 텍스처 ----------
+  // 굵기를 줄여 가며 같은 선을 겹쳐 그림: r = 1 − d / DMAX (중심선에서 멀수록 어두움)
+  const DMAX = 12;
+  const MAP = (() => {
+    let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9;
+    P.forEach(([u, w]) => { u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); });
+    const m = DMAX + 6;
+    return { u0: u0 - m, u1: u1 + m, w0: w0 - m, w1: w1 + m, ppm: 4 };
+  })();
+  const mapW = Math.round((MAP.u1 - MAP.u0) * MAP.ppm), mapH = Math.round((MAP.w1 - MAP.w0) * MAP.ppm);
+  const mapC = document.createElement('canvas'); mapC.width = mapW; mapC.height = mapH;
+  {
+    const x = mapC.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, mapW, mapH);
+    x.lineJoin = 'round'; x.lineCap = 'round';
+    const path = new Path2D();
+    P.forEach(([u, w], i) => { const X = (u - MAP.u0) * MAP.ppm, Y = (MAP.w1 - w) * MAP.ppm; if (i) path.lineTo(X, Y); else path.moveTo(X, Y); });
+    const STEPS = 48;
+    for (let k = STEPS; k >= 1; k--) {
+      const d = DMAX * k / STEPS, v = Math.round(255 * (1 - d / DMAX));
+      x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 2 * d * MAP.ppm; x.stroke(path);
+    }
+  }
+  const texMap = (() => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mapC);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  })();
+  mapC.width = mapC.height = 1;                  // 그림 메모리 반납
+
+  // ---------- 화면 크기와 1단계 굽기 ----------
+  let W = 0, H = 0, roadT = null, ridgeT = null, sceneT = null;
+  // 도트 모드: 세로 픽셀 수, 채널당 단계 수 - 1, 디더링 세기
+  const MODES = {
+    8:  { bits: 8,  h: 160, L: 5,  dither: 0.85, label: '160px 도트 · 216색 팔레트' },
+    16: { bits: 16, h: 224, L: 31, dither: 0.6,  label: '224px 도트 · 32,768색 (RGB555)' },
+  };
+  const qs = new URLSearchParams(location.search);
+  let MODE = MODES[qs.get('bit') === '8' ? 8 : 16];
+  const stage = document.getElementById('stage');
+  let dot = 2;                               // 도트 1개가 차지하는 실제 화면 픽셀 수
+  function setMap(Pr) {
+    gl.uniform4f(U(Pr, 'uM0'), CX, MP.f, MP.K, MP.yh);
+    gl.uniform4f(U(Pr, 'uM1'), MP.ysat, MP.ks, MP.a, MP.b);
+  }
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const sw = Math.max(1, stage.clientWidth), sh = Math.max(1, stage.clientHeight);
+    dot = Math.max(2, Math.round(sh * dpr / MODE.h));
+    W = Math.ceil(sw * dpr / dot);
+    H = Math.ceil(sh * dpr / dot);
+    CX = W / H / 2;
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = (W * dot / dpr) + 'px';
+    canvas.style.height = (H * dot / dpr) + 'px';
+    [roadT, ridgeT, sceneT].forEach(freeTarget);
+    roadT = makeTarget(W, H, gl.NEAREST);
+    ridgeT = makeTarget(W, 2, gl.NEAREST);
+    sceneT = makeTarget(W, H, gl.NEAREST);
+    gl.useProgram(P_B.p);
+    setMap(P_B);
+    gl.uniform2f(P_B.u.uRes, W, H);
+    gl.uniform4f(P_B.u.uMap, MAP.u0, MAP.w0, MAP.u1, MAP.w1);
+    gl.uniform4f(P_B.u.uRoad, ROAD_HALF, ROAD_HALF - 0.45, 0.18, DMAX);
+    gl.uniform1i(P_B.u.uG, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texMap);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, roadT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(P_R.p);
+    setMap(P_R);
+    gl.uniform2f(P_R.u.uRes, W, H);
+    gl.uniform2fv(U(P_R, 'uSk'), SKY.flat());
+    gl.uniform2fv(U(P_R, 'uFar'), FAR.flat());
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ridgeT.fb);
+    gl.viewport(0, 0, W, 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  // ---------- 차: 오르는 차 6대(우측통행), 내려가는 차 5대 ----------
+  // [차로 0 오름 / 1 내림, 출발 위상, 색]
+  const CARS = [
+    [0, 0.00, [0.95, 0.95, 0.93]],
+    [0, 0.15, [0.16, 0.36, 0.80]],
+    [0, 0.33, [0.20, 0.60, 0.42]],
+    [0, 0.50, [0.95, 0.95, 0.93]],
+    [0, 0.66, [0.72, 0.74, 0.76]],
+    [0, 0.83, [0.80, 0.18, 0.15]],
+    [1, 0.07, [0.95, 0.95, 0.93]],
+    [1, 0.27, [0.18, 0.56, 0.36]],
+    [1, 0.46, [0.24, 0.42, 0.78]],
+    [1, 0.65, [0.95, 0.95, 0.93]],
+    [1, 0.86, [0.14, 0.14, 0.16]],
+  ];
+  const NCAR = CARS.length;
+  const CAR_L = 6.3, CAR_W = 2.8, CAR_H = 2.4;   // 도트 그림에서 잘 보이도록 실제보다 1.4배 크게 (m)
+  const carNames = CARS.map(([lane], i) => (lane ? '↓' : '↑') + (lane ? i - 5 : i + 1));
+  function locate(T, theta) {                     // 시간표에서 θ 순간의 진행 위치 (소수 인덱스)
+    const target = theta * T[T.length - 1];
+    let lo = 0, hi = T.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= target) lo = mid; else hi = mid; }
+    return lo + (target - T[lo]) / ((T[hi] - T[lo]) || 1);
+  }
+  const carP = new Float32Array(NCAR * 4), carM = new Float32Array(NCAR * 4), carC = new Float32Array(NCAR * 4);
+  const carZone = new Int8Array(NCAR);
+
+  // ---------- 날리는 잎, 앞쪽 흐린 나무 덩이 ----------
+  const NLEAF = 32;
+  const LEAVES = (() => {
+    const R = rng(11);
+    return Array.from({ length: NLEAF }, () => ({
+      ph: R(), k: R() < 0.6 ? 1 : 2, y0: 0.10 + R() * 0.55, drop: 0.05 + R() * 0.2,
+      bob: 0.005 + R() * 0.016, bf: 2 + Math.floor(R() * 6), ff: 25 + Math.floor(R() * 40),
+      ps: R(), ps2: R(), size: R() < 0.3 ? 2 : (R() < 0.15 ? 3 : 1), kind: R() < 0.55 ? 0 : (R() < 0.7 ? 1 : 2),
+    }));
+  })();
+  const leafU = new Float32Array(NLEAF * 4);
+  // 잎 뭉치: [가로, 높이, 반지름, 붙는 곳 0 왼쪽 끝에서 / 1 오른쪽 끝에서 잰 거리] — 화면 높이 단위 (넓은 창까지 덮도록 35개)
+  // 레퍼런스의 아래 띠(왼쪽 아래가 조금 높음)와 오른쪽 큰 덩이
+  const FG = (() => {
+    const R = rng(23), out = [];
+    for (let k = 0; k < 35; k++) {
+      const x = -0.04 + k * 0.105 + (R() - 0.5) * 0.05;
+      const lift = 0.07 * Math.exp(-(((x - 0.08) / 0.12) ** 2));
+      out.push([x, 0.035 + lift + R() * 0.05, 0.075 + R() * 0.04, 0]);
+    }
+    const RM = [[-0.28, 0.06], [-0.20, 0.13], [-0.12, 0.05], [-0.15, 0.24], [-0.06, 0.16], [-0.10, 0.36], [-0.02, 0.30],
+                [-0.04, 0.46], [0.01, 0.57], [-0.22, 0.30], [0.00, 0.08]];
+    RM.forEach(([x, y]) => out.push([x + (R() - 0.5) * 0.03, y, 0.075 + R() * 0.045, 1]));
+    out.push([-0.03, 0.12, 0.09, 0]);                                           // 도로가 시작하는 왼쪽 끝을 가림
+    return out;
+  })();
+  const NFG = FG.length;
+  const fgU = new Float32Array(NFG * 4);
+
+  // ---------- 콘솔용: 셰이더와 같은 노이즈 (float32 흉내) ----------
+  const fr = Math.fround;
+  function hash12(x, y) {
+    let a = fract(fr(x * 0.1031)), b = fract(fr(y * 0.1031)), c = a;
+    const d = fr(a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33));
+    a = fr(a + d); b = fr(b + d); c = fr(c + d);
+    return fract(fr((a + b) * c));
+  }
+  const modp = (x, p) => x - p * Math.floor(x / p);
+  function vnoiseP(x, y, per) {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const x0 = modp(ix, per), x1 = modp(ix + 1, per);
+    return mix(mix(hash12(x0, iy), hash12(x1, iy), ux), mix(hash12(x0, iy + 1), hash12(x1, iy + 1), ux), uy);
+  }
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  function gustAt(u, w, tau) {
+    const xi = u / 45 + w / 60 - tau * 24;
+    return ss(0.46, 0.80, 0.65 * vnoiseP(xi, w / 35, 12) + 0.35 * vnoiseP(xi * 2 + 3, w / 18, 24));
+  }
+
+  // ---------- 루프 위상 τ 하나로 모든 움직임을 계산 ----------
+  const LOOP_SECONDS = 60;                         // 1배속 한 바퀴
+  const SUN = [0.21, 0.86];                        // 해: 화면 가운데에서 오른쪽, 위 (화면 높이 단위)
+  function sceneState(tau) {
+    const A = W / H, hd = 1 / H;
+    let upOn = 0, dnOn = 0, slowV = 9, slowName = '-', s0 = 0, v0 = 1, z0 = 0, px0 = 0;
+    const events = [];
+    CARS.forEach(([lane, ph, col], i) => {
+      const theta = fract(tau + ph);
+      const ti = locate(lane ? T_DN : T_UP, theta);               // 진행 순서 인덱스
+      const pi = lane ? (N - 1) - ti : ti;                        // 도로 인덱스
+      const i0 = Math.min(N - 2, Math.max(0, Math.floor(pi))), f = pi - i0;
+      const g = [mix(P[i0][0], P[i0 + 1][0], f), mix(P[i0][1], P[i0 + 1][1], f)];
+      let t = [mix(TAN[i0][0], TAN[i0 + 1][0], f), mix(TAN[i0][1], TAN[i0 + 1][1], f)];
+      const tl = Math.hypot(t[0], t[1]) || 1; t = [t[0] / tl, t[1] / tl];
+      const dir = lane ? [-t[0], -t[1]] : t;
+      const rn = [dir[1], -dir[0]];                               // 진행 방향 오른쪽 (우측통행)
+      const c = [g[0] + rn[0] * LANE, g[1] + rn[1] * LANE];
+      const sc = toScreen(c[0], c[1]);
+      const e = 0.5;
+      const J = w => { const a = toScreen(c[0] + w[0] * e, c[1] + w[1] * e), b = toScreen(c[0] - w[0] * e, c[1] - w[1] * e); return [(a[0] - b[0]) / (2 * e), (a[1] - b[1]) / (2 * e)]; };
+      const jd = J(dir), jn = J(rn);
+      const F = [jd[0] * CAR_L / 2, jd[1] * CAR_L / 2], Sd = [jn[0] * CAR_W / 2, jn[1] * CAR_W / 2];
+      const det = F[0] * Sd[1] - Sd[0] * F[1];
+      const hgt = CAR_H * MP.f / sc[2];
+      carP.set([sc[0], sc[1], sc[2], hgt], i * 4);
+      carM.set([Sd[1] / det, -Sd[0] / det, -F[1] / det, F[0] / det], i * 4);
+      const rad = Math.hypot(F[0], F[1]) + Math.hypot(Sd[0], Sd[1]) + hgt + 2 * hd;
+      carC.set([col[0], col[1], col[2], rad * rad], i * 4);
+      const vis = sc[0] > 0 && sc[0] < A && sc[1] > 0.15 && sc[1] < skyAt(sc[0] - CX) - 2 * hd;
+      if (vis) { if (lane) dnOn++; else upOn++; }
+      const vNow = (lane ? V_DN : V_UP)[Math.min(N - 1, Math.round(ti))];
+      if (vis && vNow < slowV) { slowV = vNow; slowName = carNames[i]; }
+      if (i === 0) { s0 = pi / (N - 1); v0 = vNow; z0 = ZONE[Math.round(pi)]; px0 = CAR_L * MP.f / sc[2] * H * dot; }
+      const z = ZONE[Math.round(pi)];
+      if (z && z !== carZone[i]) events.push(`${carNames[i]} 굽이 ${z} 진입 · v ${vNow.toFixed(2)}`);
+      carZone[i] = z;
+    });
+    let leafOn = 0;
+    LEAVES.forEach((l, i) => {
+      const run = fract(l.ph + l.k * tau);
+      const x = -0.06 + run * (A + 0.12);
+      const y = l.y0 + l.drop * (0.5 - run) + l.bob * Math.sin(2 * Math.PI * (l.bf * tau + l.ps));
+      const flip = Math.sin(2 * Math.PI * (l.ff * tau + l.ps2)) > 0 ? 1 : 0;
+      leafU.set([Math.floor(x * H), Math.floor(y * H), l.size, l.kind * 2 + flip], i * 4);
+      if (x > 0 && x < A && y > 0 && y < 1) leafOn++;
+    });
+    // 앞쪽 나무 덩이: 천천히 크게 흔들림 (한 바퀴 2번 + 5번) + 돌풍
+    const gF = gustAt(0, 20, tau);
+    FG.forEach(([x0, y0, r, right], i) => {
+      const x = right ? A + x0 : x0;                              // 아래 띠는 왼쪽 끝에서, 오른쪽 덩이는 오른쪽 끝에서
+      const sw = 0.008 * Math.sin(2 * Math.PI * (2 * tau + i * 0.137)) + 0.004 * Math.sin(2 * Math.PI * (5 * tau + i * 0.311)) + 0.006 * gF;
+      fgU.set([x + sw * (0.6 + y0), y0 + 0.002 * Math.sin(2 * Math.PI * (3 * tau + i * 0.21)), r, i * 1.37], i * 4);
+    });
+    // 돌풍: 화면 가운데 지면과 화면 전체 최대
+    const gc = ground(CX, 0.45);
+    const gustC = gustAt(gc[0], gc[1], tau);
+    let gustMax = gustC;
+    for (let j = 0; j < 4; j++) for (let k = 0; k < 7; k++) {
+      const g2 = ground((k / 6) * A, 0.05 + j * 0.16);
+      gustMax = Math.max(gustMax, gustAt(g2[0], g2[1], tau));
+    }
+    const shimmer = 1 + 0.05 * Math.sin(2 * Math.PI * 2 * tau) + 0.03 * Math.sin(2 * Math.PI * (5 * tau + 0.3));
+    return { tau, upOn, dnOn, slowV, slowName, s0, v0, z0, px0, leafOn, gustC, gustMax, gF, shimmer, events,
+             bandPx: tau * 2.0 * H };
+  }
+
+  // ---------- 상태와 조작 화면 ----------
+  let tau = qs.has('t') ? parseFloat(qs.get('t')) || 0 : 0;
+  let playing = !qs.has('pause');
+  let speed = 1;
+
+  const playBtn = document.getElementById('play');
+  const clock = document.getElementById('clock');
+  const scrub = document.getElementById('scrub');
+  if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  setPlaying(playing);
+  playBtn.onclick = () => setPlaying(!playing);
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    speed = parseFloat(b.dataset.s);
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  let scrubbing = false;
+  scrub.addEventListener('input', () => { scrubbing = true; tau = scrub.value / 1000; });
+  scrub.addEventListener('change', () => { scrubbing = false; });
+
+  addEventListener('keydown', ev => {
+    if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
+    if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
+    else if (ev.code === 'ArrowRight') tau = fract(tau + 1 / LOOP_SECONDS);
+    else if (ev.code === 'ArrowLeft') tau = fract(tau - 1 / LOOP_SECONDS);
+    else if (ev.key === 'f' || ev.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.();
+    }
+  });
+
+  // ---------- 콘솔: 그림이 바뀔 때마다 그 프레임을 만든 함수와 값 ----------
+  const con = document.getElementById('con');
+  const mmss = t => { const s = t * LOOP_SECONDS; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
+  const f2 = x => (x < 0 ? '' : ' ') + x.toFixed(2);
+  const f3 = x => (x < 0 ? '' : ' ') + x.toFixed(3);
+  const q8 = c =>                            // 화면과 같은 단계로 줄인 색 (지금 모드 기준)
+    '#' + c.map(v => Math.round(Math.round(Math.min(1, Math.max(0, v)) * MODE.L) / MODE.L * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  // [이름, 식, 값 계산, 주석]
+  const ROWS = [
+    ['τ',      'fract(t / 60s)',                 s => f3(s.tau),                                 '루프 위상 (0 → 1, 이음매 없음)'],
+    ['sun',    '1 + .05 sin 2π2τ + .03 sin 2π5τ', s => f3(s.shimmer),                            '해 빛 번짐 일렁임'],
+    ['cloud',  'x − τ·2.0H (주기 2.0H)',          s => `${(-s.bandPx).toFixed(1)}px`,            '얇은 구름 띠 흐름'],
+    ['gust',   'noiseP(U/45 + W/60 − 24τ)',       s => f2(s.gustC),                               '돌풍 세기 (화면 가운데)'],
+    ['gustMax','max 화면 29곳',                   s => f2(s.gustMax),                             '가장 센 돌풍'],
+    ['bush',   '.008 sin 2π2τ + .006·gust',       s => f2(s.gF),                                  '앞쪽 흐린 나무 흔들림 (돌풍 몫)'],
+    ['up',     'θᵢ = fract(τ + φᵢ), 6대',         s => `${s.upOn}/6`,                             '오르는 차 (화면 안)'],
+    ['down',   'θⱼ = fract(τ + φⱼ), 5대',         s => `${s.dnOn}/5`,                             '내려가는 차 (화면 안)'],
+    ['s↑1',    'T⁻¹(θ) 시간 적분',                s => `${f3(s.s0)}·L` + (s.z0 ? ` 굽이${s.z0}` : ''), '↑1 위치 (도로 길이 비율)'],
+    ['v↑1',    '1 / (1 + 12·κ(s))',               s => f2(s.v0),                                  '↑1 속도 / 최고 속도'],
+    ['len↑1',  '6.3m · f / Z',                    s => `${s.px0.toFixed(0)}px`,                   '↑1 차 길이 (실제 화면 픽셀)'],
+    ['slow',   'min vᵢ (화면 안)',                s => `${s.slowName} ${f2(s.slowV)}`,            '가장 느린 차'],
+    ['leaf',   'x = fract(φ + kτ)',               s => `${s.leafOn}/${NLEAF}`,                    '날리는 잎 (화면 안)'],
+    ['road',   '연회색 아스팔트 + 노란 중앙선',   () => 'SW' + q8([0.72, 0.73, 0.71]),           '도로 색'],
+  ];
+  const NO_FLASH = new Set(['τ', 'sun', 'cloud', 'gust', 'gustMax', 'bush', 's↑1', 'v↑1', 'len↑1']);   // 매 프레임 바뀌는 값은 깜빡이지 않음
+  const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  con.innerHTML =
+    `<span class="c">// malti.render() v2 — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / 01:00 · 굽이 ${BEND_COUNT}개 · 도로 ${Math.round(ROAD_LEN)} m</span>\n` +
+    '<div class="grid">' +
+    ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
+    `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 굽이 기록</span>\n<span id="log"></span>`;
+  const valEls = ROWS.map((_, i) => document.getElementById('v' + i));
+  const cntEl = document.getElementById('cnt'), ctimeEl = document.getElementById('ctime'), logEl = document.getElementById('log');
+  const prev = [];
+  let imgCount = 0, lastKey = '', lastConsole = -1e9, dirty = true, lastState = null;
+  const logLines = [];
+  function flash(el) { el.classList.remove('chg'); void el.offsetWidth; el.classList.add('chg'); }
+  function updateConsole(s, now) {
+    const key = tau.toFixed(5) + '|' + W + 'x' + H;
+    if (key !== lastKey) {                // 그림이 바뀐 프레임만 센다
+      lastKey = key;
+      imgCount++;
+      dirty = true;
+    }
+    if (s.events.length && playing) {
+      s.events.forEach(e => logLines.push(`[${mmss(tau)}] ${e}`));
+      while (logLines.length > 4) logLines.shift();
+      logEl.textContent = logLines.join('\n');
+      flash(logEl);
+    }
+    if (!dirty || now - lastConsole < 80) return;   // 바뀐 게 없거나 너무 잦으면 건너뜀 (초당 12번 정도)
+    dirty = false;
+    lastConsole = now;
+    cntEl.textContent = String(imgCount).padStart(6, '0');
+    ctimeEl.textContent = mmss(tau);
+    ROWS.forEach((r, i) => {
+      const v = r[2](s);
+      if (v === prev[i]) return;
+      prev[i] = v;
+      const el = valEls[i];
+      if (v.startsWith('SW')) {
+        const hex = v.slice(2);
+        el.innerHTML = `<span class="sw" style="background:${hex}"></span> ${hex}`;
+      } else el.textContent = v;
+      if (!NO_FLASH.has(r[0])) flash(el);
+    });
+  }
+
+  // ---------- 8비트 / 16비트 전환 ----------
+  const bitBtn = document.getElementById('bit');
+  const coutEl = document.getElementById('cout');
+  function applyMode() {
+    bitBtn.textContent = MODE.bits + '비트';
+    coutEl.textContent = MODE.label;
+    prev.length = 0; dirty = true;           // 콘솔 값을 새 모드 기준으로 다시 표시
+    resize();
+  }
+  bitBtn.onclick = () => { MODE = MODE.bits === 16 ? MODES[8] : MODES[16]; applyMode(); };
+  applyMode();
+
+  // 테스트용 연결 고리
+  window.__malti = { set(t) { tau = t; }, pause() { setPlaying(false); }, state: () => lastState,
+                     info: () => ({ bends: BEND_COUNT, roadLen: ROAD_LEN, kmax: Math.max(...KAP), vmin: Math.min(...V_UP) }) };
+
+  // ---------- 렌더 루프 ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (playing && !scrubbing) tau = fract(tau + dt * speed / LOOP_SECONDS);
+    const s = sceneState(tau);
+    lastState = s;
+
+    gl.useProgram(P_S.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneT.fb);
+    gl.viewport(0, 0, W, H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, roadT.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ridgeT.tex);
+    gl.activeTexture(gl.TEXTURE0);
+    const u = P_S.u;
+    gl.uniform1i(u.uRoadT, 0);
+    gl.uniform1i(u.uRidge, 1);
+    gl.uniform2f(u.uRes, W, H);
+    setMap(P_S);
+    gl.uniform1f(u.uLoop, tau);
+    gl.uniform4f(u.uSun, CX + SUN[0], SUN[1], s.shimmer, 0);
+    gl.uniform4fv(U(P_S, 'uCarP'), carP);
+    gl.uniform4fv(U(P_S, 'uCarM'), carM);
+    gl.uniform4fv(U(P_S, 'uCarC'), carC);
+    gl.uniform4fv(U(P_S, 'uLeaf'), leafU);
+    gl.uniform4fv(U(P_S, 'uFg'), fgU);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.useProgram(P_F.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.bindTexture(gl.TEXTURE_2D, sceneT.tex);
+    const f = P_F.u;
+    gl.uniform1i(f.uScene, 0);
+    gl.uniform2f(f.uRes, W, H);
+    gl.uniform1f(f.uLevels, MODE.L);
+    gl.uniform1f(f.uDither, MODE.dither);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (!scrubbing) scrub.value = Math.round(fract(tau) * 1000);
+    clock.textContent = mmss(fract(tau));
+    updateConsole(s, now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
