@@ -404,7 +404,8 @@ void main(){
   let dayT = qs.has('t') ? parseFloat(qs.get('t')) : 0.2;
   let playing = !qs.has('pause');
   let speed = 1;
-  const DAY_SECONDS = 48;                 // 1배속 기준 하루 길이(초)
+  const BGM_SECONDS = 176.483;            // 배경음악 한 곡 길이(초)
+  const DAY_SECONDS = BGM_SECONDS / 4;    // 1배속 기준 하루 길이(약 44.1초) → 곡 한 바퀴에 딱 4일, 곡이 다시 시작할 때 하늘 시각이 같음
   let cloudTime = 30;
 
   const playBtn = document.getElementById('play');
