@@ -15,7 +15,7 @@
      500Hz 둘레를 살짝 비우며, 높은 '쉬이' 소리가 음악 위쪽 빈 곳에 놓이게 했다.
    - 반복 이음매(파일 끝↔처음) 앞뒤 2초는 바람이 잦아든다. AAC가 끝에 덧붙이는 빈 소리나 브라우저가
      반복할 때 생기는 짧은 틈(수십 ms)이 바람 소리 한가운데서 '뚝' 끊기는 것으로 들리지 않게 하려는 것이다.
-4. 음량: 음악만 재서 -20 LUFS(v1.1의 -14 LUFS보다 6 dB 작게)로 맞추고, 바람은 전체 평균이 음악보다 9 dB 작게
+4. 음량: 음악만 재서 -20 LUFS(v1.1의 -14 LUFS보다 6 dB 작게)로 맞추고, 바람은 전체 평균이 음악보다 11 dB 작게
    (덕킹 후 기준이라 조용한 구간에서는 이보다 크고 음악이 큰 구간에서는 작다) 놓는다.
    합친 결과가 true peak -1 dBTP를 넘으면 전체를 그만큼 줄인다. 압축·리미터는 쓰지 않는다.
 5. 저장: 확장자 .m4a는 AAC, .mp3는 MP3. 여러 개를 한 번에 줄 수 있다(같은 소리를 한 번만 만들어 각각 인코딩).
@@ -177,7 +177,7 @@ def main():
     ap.add_argument('src', help='원곡')
     ap.add_argument('dst', nargs='+', help='저장할 파일(.m4a 또는 .mp3, 여러 개 가능)')
     ap.add_argument('--music-lufs', type=float, default=-20.0, help='음악만의 통합 음량(LUFS)')
-    ap.add_argument('--wind-rel', type=float, default=-9.0, help='바람 전체 평균(덕킹 후)을 음악보다 몇 dB로 둘지')
+    ap.add_argument('--wind-rel', type=float, default=-11.0, help='바람 전체 평균(덕킹 후)을 음악보다 몇 dB로 둘지')
     ap.add_argument('--whistle-rel', type=float, default=-10.0, help='휘파람이 가장 셀 때 그 구간 바탕 바람보다 몇 dB로')
     ap.add_argument('--duck-low', type=float, default=6.0, help='음악이 클 때 낮은 바람을 줄이는 양(dB)')
     ap.add_argument('--duck-high', type=float, default=3.0, help='음악이 클 때 높은 바람을 줄이는 양(dB)')
