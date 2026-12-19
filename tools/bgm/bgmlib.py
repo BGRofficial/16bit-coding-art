@@ -384,3 +384,46 @@ def seam_lull(N, lull_s, floor=0.0):
     t = np.arange(N, dtype=np.float64) / SR
     d = np.minimum(t, N / SR - t)
     return (floor + (1 - floor) * smoothstep(0.02, lull_s, d)).astype(np.float32)
+
+
+def circ_conv(x, kernel):
+    """한 바퀴로 이어진 x((N,))와 짧은 kernel의 원형 합성곱(끝을 넘친 꼬리는 처음에 더함). 길이 N 그대로."""
+    N, L = len(x), len(kernel)
+    M = fast_len(N + L)
+    y = np.fft.irfft(np.fft.rfft(x, M) * np.fft.rfft(kernel, M), M)
+    out = y[:N].copy()
+    out[:L - 1] += y[N:N + L - 1]
+    return out.astype(np.float32)
+
+
+def periodic_phase(freq):
+    """샘플마다의 주파수(Hz) 배열 → 위상(0~1). 한 바퀴에 정수 번 돌도록 주파수를 아주 조금 고쳐 끝이 처음과 이어지게 한다."""
+    freq = np.asarray(freq, np.float64)
+    cycles = freq.sum() / SR
+    freq = freq * (max(1, round(cycles)) / cycles)
+    ph = np.cumsum(freq) / SR
+    return np.concatenate([[0.0], ph[:-1]]) % 1.0
+
+
+def tone(freq, env, partials=((1, 1.0),)):
+    """음높이 곡선 freq(Hz, 샘플마다)와 크기 곡선 env로 짧은 소리를 만든다. partials = (배수, 크기) 목록."""
+    ph = 2 * np.pi * np.cumsum(np.asarray(freq, np.float64)) / SR
+    s = np.zeros(len(env), np.float64)
+    for h, a in partials:
+        s += a * np.sin(h * ph)
+    return (s * env).astype(np.float32)
+
+
+def ar_env(n, attack_s, release_s, curve=1.0):
+    """n샘플 길이의 올라감-유지-내려감 곡선 (반 코사인)."""
+    e = np.ones(n, np.float64)
+    a = max(1, min(n // 2, int(attack_s * SR)))
+    r = max(1, min(n - a, int(release_s * SR)))
+    e[:a] = 0.5 - 0.5 * np.cos(np.pi * np.arange(a) / a)
+    e[n - r:] = 0.5 + 0.5 * np.cos(np.pi * np.arange(r) / r)
+    return e ** curve
+
+
+def smooth_cue(values, sigma_frames):
+    """그림 신호(한 바퀴로 이어진 배열)를 가우스로 부드럽게."""
+    return circular_smooth(np.asarray(values, np.float64), sigma_frames).astype(np.float32)

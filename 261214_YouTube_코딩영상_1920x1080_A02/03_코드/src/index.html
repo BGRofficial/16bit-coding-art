@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>말티재</title>
-<meta name="claude:search" content="충북 보은에서 속리산으로 넘어가는 고갯길 말티재를 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 해를 마주 보는 V자 골짜기의 숲 비탈을 굽이굽이 오르는 연회색 도로 위로 자동차들이 오르내리고, 굽이에서는 속도를 줄입니다. 산들바람이 숲을 쓸고 지나가면 나무가 반짝이고, 화면 아래와 오른쪽을 가득 채운 앞쪽 도트 나무 숲이 흔들리며 잎이 날리고, 해 둘레에는 도트 뭉게구름이 숨쉬듯 모양을 바꿉니다. 60초마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+<meta name="claude:search" content="충북 보은에서 속리산으로 넘어가는 고갯길 말티재를 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 해를 마주 보는 V자 골짜기의 숲 비탈을 굽이굽이 오르는 연회색 도로 위로 자동차들이 오르내리고, 굽이에서는 속도를 줄입니다. 산들바람이 숲을 쓸고 지나가면 나무가 반짝이고, 화면 아래와 오른쪽을 가득 채운 앞쪽 도트 나무 숲이 흔들리며 잎이 날리고, 해 둘레에는 도트 뭉게구름이 숨쉬듯 모양을 바꿉니다. 약 1분(60.7초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 숲 바람·새소리·멀리 지나가는 차 소리를 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -22,6 +22,10 @@
   #bar button.on { color: #ffd23f; }
   #bit { color: #8fe39b; border: 1px solid #2f3a33 !important; padding: 4px 5px !important; min-height: 0 !important; }
   #bar button:focus-visible { outline: 2px solid #ffd23f; }
+  #snd:disabled { opacity: .4; cursor: default; }
+  #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
+  @keyframes sndwait { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #snd.wait { animation: none; text-decoration: underline; } }
   #clock { min-width: 40px; text-align: center; color: #ffd23f; }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd23f; }
   .speeds { display: flex; gap: 1px; }
@@ -49,6 +53,7 @@
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
   <button id="bit" aria-label="색 단계 전환 (8비트/16비트)">16비트</button>
+  <button id="snd" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true">♪켬</button>
   <span id="clock">00:00</span>
   <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
   <div class="speeds" aria-label="재생 속도">
@@ -56,6 +61,7 @@
   </div>
 </div>
 <div id="con" aria-live="off"></div>
+<audio id="bgm" src="../../06_사운드/말티재_BGM_숲소리믹스_Sun_on_the_Dashboard.m4a" loop preload="auto"></audio>
 
 <script id="vs" type="x-shader">
 attribute vec2 aPos;
@@ -72,7 +78,7 @@ precision highp float;
 #define PI2 6.283185307
 uniform vec4 uM0;              // 원근: cx, f, K, yh
 uniform vec4 uM1;              // 원근: ysat, ks, a, b
-uniform float uLoop;           // 루프 위상 τ (0 → 1, 60초)
+uniform float uLoop;           // 루프 위상 τ (0 → 1, 약 60.7초 = 배경음 한 바퀴의 1/5)
 uniform vec4 uCam;             // 화면 → 장면: 배율 k, 장면 중심 x·y, 화면 가운데 x
 // 장면 좌표 = 레퍼런스(16:9) 구도. 가로 화면은 조금 물러난 풀샷, 세로 화면은 굽이 전체가 폭에 들어오게 더 물러남
 vec2 cam(vec2 ps){ return uCam.yz + (ps - vec2(uCam.w, 0.5)) * uCam.x; }
@@ -820,12 +826,17 @@ void main(){
   }
 
   // ---------- 루프 위상 τ 하나로 모든 움직임을 계산 ----------
-  const LOOP_SECONDS = 60;                         // 1배속 한 바퀴
+  // 소리 한 바퀴(06_사운드 배경음 파일의 샘플 수, 44.1kHz) = 그림 루프 BGM_LOOPS바퀴. 그림 루프 길이는 여기서 나온다.
+  // 곡을 바꾸면 tools/bgm/make_bgm.py --length-only 가 알려 주는 값으로 이 줄을 고치고 tools/bgm/export_cues.mjs 로 신호를 다시 뽑는다.
+  const BGM_SAMPLES = 13393816, BGM_LOOPS = 5;
+  const BGM_SECONDS = BGM_SAMPLES / 44100;
+  const LOOP_SECONDS = BGM_SECONDS / BGM_LOOPS;  // 1배속 한 바퀴 (곡에 맞추기 전 60초)
   const SUN = [0.21, 0.86];                        // 해: 화면 가운데에서 오른쪽, 위 (화면 높이 단위)
   function sceneState(tau) {
     const A = W / H, hd = 1 / H;
     let upOn = 0, dnOn = 0, slowV = 9, slowName = '-', s0 = 0, v0 = 1, z0 = 0, px0 = 0;
     const events = [];
+    const cars = [];                                              // 배경음용: [화면 x/A, 화면 y, 깊이, 빠르기, 보임]
     CARS.forEach(([lane, ph, col], i) => {
       const theta = fract(tau + ph);
       const ti = locate(lane ? T_DN : T_UP, theta);               // 진행 순서 인덱스
@@ -852,6 +863,7 @@ void main(){
       const vis = sp[0] > 0 && sp[0] < A && sp[1] > 0 && sc[1] < skyAt(sc[0] - CX) - 2 * hd * CAM.k;
       if (vis) { if (lane) dnOn++; else upOn++; }
       const vNow = (lane ? V_DN : V_UP)[Math.min(N - 1, Math.round(ti))];
+      cars.push([sp[0] / A, sp[1], sc[2], vNow, vis ? 1 : 0]);
       if (vis && vNow < slowV) { slowV = vNow; slowName = carNames[i]; }
       if (i === 0) { s0 = pi / (N - 1); v0 = vNow; z0 = ZONE[Math.round(pi)]; px0 = CAR_L * MP.f / sc[2] / CAM.k * H * dot; }
       const z = ZONE[Math.round(pi)];
@@ -879,7 +891,7 @@ void main(){
       gustMax = Math.max(gustMax, gustAt(g2[0], g2[1], tau));
     }
     const shimmer = 1 + 0.05 * Math.sin(2 * Math.PI * 2 * tau) + 0.03 * Math.sin(2 * Math.PI * (5 * tau + 0.3));
-    return { tau, upOn, dnOn, slowV, slowName, s0, v0, z0, px0, leafOn, gustC, gustMax, gF, treePx, shimmer, events,
+    return { tau, upOn, dnOn, slowV, slowName, s0, v0, z0, px0, leafOn, gustC, gustMax, gF, treePx, shimmer, events, cars,
              bandPx: tau * 2.0 * H };
   }
 
@@ -893,27 +905,97 @@ void main(){
   const scrub = document.getElementById('scrub');
   if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
 
-  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  // ---------- 배경음 (06_사운드: 곡 + 이 장면 소리를 미리 섞은 반복 파일) — 공통 블록 v2, 원본 tools/bgm/bgm_player.js ----------
+  // 운해(v1)와 같은 점: 기본 켬. 열리자마자 재생을 시도하고, 브라우저가 막으면 '♪대기'를 깜빡이며 첫 터치·클릭·키 입력에서 시작한다.
+  //   ♪ 버튼·M 키로 켜고 끔, ?bgm=0 이면 끈 채로 시작, 그림을 멈추면 소리도 멈춤.
+  // v2에서 더한 점: 소리 속 사건(불똥 '탁', 이음매 '덜컹', 지나가는 차, 돌풍)이 그림과 맞도록
+  //   1배속으로 재생하는 동안에는 그림 시계가 소리 시각을 따라간다(크게 어긋나면 바로, 조금이면 0.25초쯤에 걸쳐 맞춤).
+  //   사람이 그림을 옮기면(스크러버를 놓을 때·화살표·속도를 1배로 되돌릴 때·__hook.set) 소리를 그 자리로 옮긴다.
+  //   ¼~16배에서는 소리는 1배로 그냥 흐르고 그림만 빨라진다.
+  // 이 블록 앞에 tau·playing·speed·qs·fract·LOOP_SECONDS·BGM_SECONDS 가, 뒤에 scrubbing 이 있어야 한다.
+  const bgm = document.getElementById('bgm');
+  const sndBtn = document.getElementById('snd');
+  let bgmOn = qs.get('bgm') !== '0';       // ?bgm=0 이면 끈 채로 시작
+  let bgmBlocked = false;                   // 자동재생이 막혀 첫 입력을 기다리는 중
+  let bgmMissing = false;                   // 소리 파일을 못 찾음
+  const wrapHalf = x => x - Math.round(x);  // -0.5 ~ 0.5
+  function showBgm() {
+    sndBtn.textContent = bgmMissing ? '♪없음' : !bgmOn ? '♪끔' : bgmBlocked ? '♪대기' : '♪켬';
+    sndBtn.classList.toggle('on', bgmOn && !bgm.paused);
+    sndBtn.classList.toggle('wait', bgmOn && bgmBlocked && !bgmMissing);
+    sndBtn.setAttribute('aria-pressed', String(bgmOn));
+    sndBtn.title = bgmBlocked ? '화면을 한 번 누르거나 아무 키나 누르면 소리가 시작됩니다' : '배경음 켜기/끄기 (M)';
+  }
+  function bgmSeek() {                      // 소리를 그림 위치 tau 로 (소리 한 바퀴 안에서 지금 자리와 가장 가까운 같은 위상)
+    if (bgmMissing) return;
+    const cur = bgm.currentTime || 0;
+    const now = cur / LOOP_SECONDS;
+    const want = (now + wrapHalf(tau - now)) * LOOP_SECONDS;
+    const p = ((want % BGM_SECONDS) + BGM_SECONDS) % BGM_SECONDS;
+    if (Math.abs(p - cur) > 0.05) { try { bgm.currentTime = p; } catch (e) { /* 정보를 아직 못 읽음: 재생 시작 때 다시 맞춤 */ } }
+  }
+  function syncBgm() {
+    if (bgmMissing) return;
+    if (bgmOn && playing) {
+      if (bgm.paused) {
+        bgmSeek();
+        bgm.play().then(() => { bgmBlocked = false; showBgm(); }, err => {
+          if (err && err.name === 'NotAllowedError') { bgmBlocked = true; showBgm(); }
+        });
+      }
+    } else if (!bgm.paused) bgm.pause();
+    showBgm();
+  }
+  function toggleBgm() {
+    if (bgmOn && bgmBlocked) bgmBlocked = false;   // '대기' 상태에서 누르면 끄지 않고 바로 시작
+    else bgmOn = !bgmOn;
+    syncBgm();
+  }
+  bgm.addEventListener('play', showBgm);
+  bgm.addEventListener('pause', showBgm);
+  const bgmFail = () => { bgmMissing = true; sndBtn.disabled = true; showBgm(); };
+  bgm.addEventListener('error', bgmFail);
+  if (bgm.error) bgmFail();                // 스크립트가 돌기 전에 이미 실패한 경우
+  sndBtn.onclick = toggleBgm;
+  // 그림 시계 한 걸음: 1배속으로 소리가 흐르는 중이면 소리 시각을 따라가고, 아니면 스스로 간다
+  function advance(dt) {
+    const free = fract(tau + dt * speed / LOOP_SECONDS);
+    if (!(bgmOn && playing && speed === 1 && !scrubbing && !bgm.paused && !bgm.seeking && bgm.readyState >= 3)) return free;
+    const target = fract(bgm.currentTime / LOOP_SECONDS);
+    const d = wrapHalf(target - free) * LOOP_SECONDS;                 // 어긋남(초)
+    if (Math.abs(d) > 0.25) return target;                             // 시작·탭 전환·버벅임: 바로 맞춤
+    return fract(free + d * Math.min(1, dt * 4) / LOOP_SECONDS);      // 조금씩 따라감
+  }
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; syncBgm(); }
   setPlaying(playing);
   playBtn.onclick = () => setPlaying(!playing);
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const was = speed;
     speed = parseFloat(b.dataset.s);
+    if (speed === 1 && was !== 1) bgmSeek();      // 1배로 돌아오면 소리를 그림 자리로
     document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
   });
   let scrubbing = false;
   scrub.addEventListener('input', () => { scrubbing = true; tau = scrub.value / 1000; });
-  scrub.addEventListener('change', () => { scrubbing = false; });
+  scrub.addEventListener('change', () => { scrubbing = false; bgmSeek(); });
 
   addEventListener('keydown', ev => {
     if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
     if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
-    else if (ev.code === 'ArrowRight') tau = fract(tau + 1 / LOOP_SECONDS);
-    else if (ev.code === 'ArrowLeft') tau = fract(tau - 1 / LOOP_SECONDS);
+    else if (ev.code === 'ArrowRight') { tau = fract(tau + 1 / LOOP_SECONDS); bgmSeek(); }
+    else if (ev.code === 'ArrowLeft') { tau = fract(tau - 1 / LOOP_SECONDS); bgmSeek(); }
+    else if (ev.code === 'KeyM') toggleBgm();               // 한글 입력 상태에서도 동작하도록 key 대신 code
     else if (ev.key === 'f' || ev.key === 'F') {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.();
     }
   });
+  // 첫 터치·클릭·키 입력 때 막혀 있던 소리를 시작 (버튼·키 처리가 끝난 뒤에 실행됨).
+  // 브라우저마다 '사람이 눌렀다'로 쳐 주는 이벤트가 달라 여러 개에 건다. 허락 안 된 이벤트면 play()가 거절되고 대기가 유지된다.
+  // ♪ 버튼 자체는 toggleBgm이 처리하므로 건너뛴다(먼저 켜 놓으면 이어지는 click이 다시 꺼 버림).
+  const unlockBgm = ev => { if (bgmBlocked && !sndBtn.contains(ev.target)) syncBgm(); };
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(type, unlockBgm);
 
   // ---------- 콘솔: 그림이 바뀔 때마다 그 프레임을 만든 함수와 값 ----------
   const con = document.getElementById('con');
@@ -924,7 +1006,7 @@ void main(){
     '#' + c.map(v => Math.round(Math.round(Math.min(1, Math.max(0, v)) * MODE.L) / MODE.L * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
   // [이름, 식, 값 계산, 주석]
   const ROWS = [
-    ['τ',      'fract(t / 60s)',                 s => f3(s.tau),                                 '루프 위상 (0 → 1, 이음매 없음)'],
+    ['τ',      `fract(t / ${LOOP_SECONDS.toFixed(1)}s)`, s => f3(s.tau),                                 '루프 위상 (0 → 1, 이음매 없음)'],
     ['sun',    '1 + .05 sin 2π2τ + .03 sin 2π5τ', s => f3(s.shimmer),                            '해 고리 반지름 일렁임 (도트 1칸씩)'],
     ['cloud',  'x − τ·2.0H (주기 2.0H)',          s => `${(-s.bandPx).toFixed(1)}px`,            '얇은 구름 띠 흐름'],
     ['gust',   'noiseP(U/45 + W/60 − 24τ)',       s => f2(s.gustC),                               '돌풍 세기 (화면 가운데)'],
@@ -942,7 +1024,7 @@ void main(){
   const NO_FLASH = new Set(['τ', 'sun', 'cloud', 'gust', 'gustMax', 'tree', 's↑1', 'v↑1', 'len↑1']);   // 매 프레임 바뀌는 값은 깜빡이지 않음
   const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   con.innerHTML =
-    `<span class="c">// malti.render() v2.2 — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / 01:00 · 굽이 ${BEND_COUNT}개 · 도로 ${Math.round(ROAD_LEN)} m</span>\n` +
+    `<span class="c">// malti.render() v2.3 — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${mmss(0.99999)} · 배경음 ${(BGM_SECONDS / 60).toFixed(1)}분 = ${BGM_LOOPS}바퀴 · 굽이 ${BEND_COUNT}개 · 도로 ${Math.round(ROAD_LEN)} m</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
     `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 굽이 기록</span>\n<span id="log"></span>`;
@@ -996,14 +1078,15 @@ void main(){
   applyMode();
 
   // 테스트용 연결 고리
-  window.__malti = { set(t) { tau = t; }, pause() { setPlaying(false); }, state: () => lastState,
+  window.__malti = { set(t) { tau = t; bgmSeek(); }, probe: t => sceneState(t), bgm: { samples: BGM_SAMPLES, loops: BGM_LOOPS, loop: LOOP_SECONDS },
+                     pause() { setPlaying(false); }, state: () => lastState,
                      info: () => ({ bends: BEND_COUNT, roadLen: ROAD_LEN, kmax: Math.max(...KAP), vmin: Math.min(...V_UP) }) };
 
   // ---------- 렌더 루프 ----------
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (playing && !scrubbing) tau = fract(tau + dt * speed / LOOP_SECONDS);
+    if (playing && !scrubbing) tau = advance(dt);        // 1배속 재생 중에는 소리 시각을 따라감 (배경음 블록)
     const s = sceneState(tau);
     lastState = s;
 

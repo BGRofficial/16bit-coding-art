@@ -79,6 +79,7 @@ def main():
     ap.add_argument('--seed', type=int, default=scene.SEED, help='장면 소리 모양을 정하는 난수 씨앗')
     ap.add_argument('--cues', help='그림 신호 파일(기본: 장면 폴더의 03_코드/lib/bgm_cues.json)')
     ap.add_argument('--asmr-out', help='장면 소리만 따로 저장할 파일(믹스에 들어간 크기 그대로)')
+    ap.add_argument('--parts-dir', help='장면 소리를 부분별(바람·새 …)로 나눠 mp3로 저장할 폴더(덕킹 없이, 믹스와 같은 크기 비율)')
     ap.add_argument('--length-only', action='store_true', help='곡의 반복 한 바퀴 길이만 알려 주고 끝낸다')
     ap.add_argument('--bitrate', default='256k')
     scene.add_args(ap)
@@ -127,10 +128,12 @@ def main():
     rng = np.random.default_rng(a.seed)
     asmr = scene.render(N, rng, ctx)
 
+    g_asmr = 1.0
     if not scene.LEVELED:
         target = a.music_lufs + a.rel if music is not None else a.asmr_lufs
         lufs0, _ = measure(asmr)
-        asmr *= np.float32(10 ** ((target - lufs0) / 20))
+        g_asmr = 10 ** ((target - lufs0) / 20)
+        asmr *= np.float32(g_asmr)
     if music is not None:
         mix = music + asmr
     else:
@@ -147,6 +150,14 @@ def main():
     lufs_asmr = measure(asmr)[0] if music is not None else lufs_mix
 
     title = f'{scene.NAME} 장면 소리 (코드 합성)'
+    if a.parts_dir and ctx.get('parts'):
+        os.makedirs(a.parts_dir, exist_ok=True)
+        g_parts = np.float32(g_asmr * 10 ** (g_all / 20))
+        for pname, part in ctx['parts'].items():
+            part = part * g_parts
+            dst = os.path.join(a.parts_dir, f'{scene.NAME}_부분_{pname}.mp3')
+            encode(part, None, dst, '192k', title=f'{scene.NAME} {pname} (코드 합성)')
+            report.append(f'부분 {pname}: {measure(part)[0]:.1f} LUFS → {dst}')
     for dst in a.dst:
         encode(mix, a.music, dst, a.bitrate, title=title)
     if a.asmr_out:

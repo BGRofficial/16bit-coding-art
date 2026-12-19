@@ -8,7 +8,7 @@
 | 번호 | 작품 | 폴더 | 실행 파일 |
 |---|---|---|---|
 | A01 | 운해 — 카르스트 봉우리 위의 하루 (배경음악·바람 소리) | [`261214_YouTube_코딩영상_1920x1080_A01`](261214_YouTube_코딩영상_1920x1080_A01) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A01/03_코드/src/index.html) |
-| A02 | 말티재 — 열두굽이 고갯길의 한낮 | [`261214_YouTube_코딩영상_1920x1080_A02`](261214_YouTube_코딩영상_1920x1080_A02) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A02/03_코드/src/index.html) |
+| A02 | 말티재 — 숲 비탈 굽잇길의 한낮 (배경음악·숲 소리) | [`261214_YouTube_코딩영상_1920x1080_A02`](261214_YouTube_코딩영상_1920x1080_A02) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A02/03_코드/src/index.html) |
 | A03 | 모닥불 — 절벽 위 밤하늘 아래 화로대 불멍, 가끔 별똥별 (3분 루프) | [`261216_YouTube_코딩영상_1920x1080_A03`](261216_YouTube_코딩영상_1920x1080_A03) | [`03_코드/src/index.html`](261216_YouTube_코딩영상_1920x1080_A03/03_코드/src/index.html) |
 | A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src/index.html) |
 
@@ -28,6 +28,11 @@ git clone https://github.com/BGRofficial/16bit-coding-art.git ~/Documents/16bit-
 python3 tools/organize.py plan   --preset mediaart --name "YYMMDD_YouTube_코딩영상_1920x1080_A02"
 python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩영상_1920x1080_A02" --root .
 ```
+
+## 배경음 (곡 + 코드로 합성한 장면 소리)
+
+장면마다 사용자 곡에 코드로 합성한 장면 소리(바람·새·장작 등)를 섞어 그림과 같이 이음매 없이 반복되는 파일을 만듭니다.
+공용 도구는 [`tools/bgm`](tools/bgm) (사용법은 그 폴더의 README).
 
 ## 작품 폴더 구조
 
