@@ -57,7 +57,7 @@
   </div>
 </div>
 <div id="con" aria-live="off"></div>
-<audio id="bgm" src="../../06_사운드/운해_BGM_Where_the_Clouds_Rest.m4a" loop preload="auto"></audio>
+<audio id="bgm" src="../../06_사운드/운해_BGM_루프_Where_the_Clouds_Rest.m4a" loop preload="auto"></audio>
 
 <script id="vs" type="x-shader">
 attribute vec2 aPos;
@@ -404,8 +404,8 @@ void main(){
   let dayT = qs.has('t') ? parseFloat(qs.get('t')) : 0.2;
   let playing = !qs.has('pause');
   let speed = 1;
-  const BGM_SECONDS = 176.483;            // 배경음악 한 곡 길이(초)
-  const DAY_SECONDS = BGM_SECONDS / 4;    // 1배속 기준 하루 길이(약 44.1초) → 곡 한 바퀴에 딱 4일, 곡이 다시 시작할 때 하늘 시각이 같음
+  const BGM_SECONDS = 7531569 / 44100;    // 배경음악 반복 한 바퀴 길이(약 170.78초, 03_코드/lib/make_bgm_loop.py 출력)
+  const DAY_SECONDS = BGM_SECONDS / 4;    // 1배속 기준 하루 길이(약 42.7초) → 음악 한 바퀴에 딱 4일, 음악이 한 바퀴 돌 때 하늘 시각이 같음
   let cloudTime = 30;
 
   const playBtn = document.getElementById('play');
