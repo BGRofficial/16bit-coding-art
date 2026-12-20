@@ -102,7 +102,7 @@ v1.0은 `../03_코드/98_history/index_v1.0_라이딩_pixelcore.html`(더블클�
 `v1.0/` — v1.0 캡처 (`라이딩_비교_현재판_pixelcore_t000_1920x2160.png`은 위 직접 짠 v1.4, 아래 pixelcore판 v1.0)
 
 ## 앱(claude.ai)에서 보기 — 2026-12-20
-- 앱 페이지: https://claude.ai/artifact/8VAWYDW6HfpazE9V5PodFm (원래 라이딩 앱 페이지를 2026-12-20에 pixelcore판으로 바꿈. 나만 보임, 휴대폰 앱에서 바로 재생)
+- 앱 페이지: https://claude.ai/artifact/8VAWYDW6HfpazE9V5PodFm (원래 라이딩 앱 페이지를 2026-12-20에 pixelcore판으로 바꿈. 공개 링크라 누구나 볼 수 있음, 휴대폰 앱에서 바로 재생)
   - 2026-12-20 v1.1로 바꿈. 처음 따로 만든 페이지 https://claude.ai/artifact/BHphvnjM2J1nXH6nQk4jif 는 v1.0 그대로
 - 올린 파일: `../03_코드/src_pixelcore/dist/index_앱용.html` (약 0.8MB)
   - `dist/index.html`은 모듈을 `data:` 주소로 불러오는데, 앱 페이지의 보안 규칙(허용된 스크립트 출처 목록에 data: 없음)을 흉내 낸 크롬에서 검은 화면이 됨
