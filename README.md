@@ -55,7 +55,7 @@ python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩
 모든 작품 페이지에는 만든 사람 표시로 검은 띠를 둡니다 (2026-12-20부터).
 
 - 자리: 위치를 따로 정하지 않으면 그림 바로 아래, 조작 막대·콘솔 위
-- 모양: 직접 그린 도트 글자 `© server_7095`가 줄지어 있고, 2초마다 한 칸씩 왼쪽으로 밀려 오른쪽에서 새 글자가 들어옵니다 (외부 글꼴 없음)
+- 모양: 직접 그린 도트 글자 `© server_7095`가 줄지어 있고, 2초마다 한 칸씩 왼쪽으로 밀려 오른쪽에서 새 글자가 들어옵니다. 글씨는 가장 작게(도트 1개 = 1px, 띠 높이 13px), 외부 글꼴 없음
 - 주소에 `?ui=0`을 붙인 그림만 화면(영상·캡처용)에는 나오지 않습니다. 기기 설정에서 움직임 줄이기를 켜면 멈춘 채로 보입니다
 - 넣는 법: `python3 tools/credit/add_credit.py <작품>/03_코드/src/index.html` (그리는 코드는 `tools/credit/credit_band.js`). pixelcore 작품은 `index.html`과 `dist/`의 결과 파일에 모두 넣습니다
 

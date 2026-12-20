@@ -22,6 +22,7 @@
   const COPY = ['..###..', '.#...#.', '#.###.#', '#.#...#', '#.###.#', '.#...#.', '..###..'];
   const TEXT = 'server_7095';
   const H = 13, TOP = 2, GAP = 20;                       // 띠 높이(도트), 글자 위 여백, 한 덩어리 뒤 빈칸
+  const SCALE = 1;                                       // 도트 1개 = 1 CSS px (글씨 가장 작게, 사용자 요청) → 띠 높이 13px
   const C_TEXT = '#e9e4da', C_COPY = '#8a909a', C_SHADOW = '#262a31';
   const textW = TEXT.length * 6 - 1, copyW = COPY[0].length;
   const ITEM = copyW + 5 + textW + GAP;                  // 한 칸 = © + 사이 + 글자 + 빈칸 (도트)
@@ -44,13 +45,12 @@
   const HOLD = 1.5, PUSH = 0.5, BEAT = HOLD + PUSH;     // 1.5초 멈춤 + 0.5초 밀기 = 2초마다 한 칸
   const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const big = matchMedia('(min-width: 1100px) and (min-height: 850px)');
   const ctx = cv.getContext('2d');
-  let k = 2, last = -1;
+  let k = 1, last = -1;
 
   function size() {                                       // 도트 1개 = 기기 픽셀 k개 (정수) → 어느 화면에서도 또렷
     const dpr = window.devicePixelRatio || 1;
-    k = Math.max(1, Math.round((big.matches ? 3 : 2) * dpr));
+    k = Math.max(1, Math.round(SCALE * dpr));
     const cssH = (H * k / dpr) + 'px';
     if (cv.style.height !== cssH) { cv.style.height = cssH; root.style.setProperty('--crh', cssH); }
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
@@ -77,7 +77,6 @@
   new ResizeObserver(restart).observe(cv);
   addEventListener('resize', restart);
   reduce.addEventListener?.('change', restart);
-  big.addEventListener?.('change', restart);
   restart();
   window.__credit = { ITEM, H, BEAT, offsetAt, draw: (o) => { draw(o); last = o; } };   // 시험용 훅
 })();

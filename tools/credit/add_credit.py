@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 JS = (HERE / 'credit_band.js').read_text(encoding='utf-8')
 
 CSS = """  /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */
-  #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 26px);
+  #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
             background: #000; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: auto; }
   body.bare #credit { display: none; }
 """
@@ -32,7 +32,7 @@ def add_credit(s: str) -> str:
     elif '<canvas id="view"' in s:                     # 막대·콘솔이 없는 pixelcore 페이지: 그림 바로 아래(맨 밑)
         i = s.index('<canvas id="view"')
         j = s.index('</canvas>', i) + len('</canvas>')
-        css = CSS + "  #view { height: calc(100vh - var(--crh, 26px)); height: calc(100dvh - var(--crh, 26px)); }\n"
+        css = CSS + "  #view { height: calc(100vh - var(--crh, 13px)); height: calc(100dvh - var(--crh, 13px)); }\n"
     else:
         raise ValueError('그림 자리(#stage 또는 #view)를 찾지 못함')
     s = s[:j] + '\n' + TAG + s[j:]
