@@ -31,3 +31,10 @@ TICK ground-face n/a (min 35/90): no ground in section: a road seen from the sid
 TICK cadence (min 35/90): recording: SEAM OK, 1.17 x the mean step; t=180 is byte-identical to t=0; poncho and reeds hold 4 ticks (15 a second)
 
 HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; three measured items stay open by choice (near plane 4 %, single px 4 %, road light range) and are written in the notes
+
+## v1.1 · 2026-12-20 · 사용자 요청 "흔한 방법으로 바꿔서" (앞 억새 무성하게 + 배낭 따로)
+- v1.1.1 near reeds: 4 % of the frame -> corner bushes (27 stalks each) + clumps + bottom-edge tufts; t=0 10.0 %, mean 4.8 %, rider covered 0 px, bike covered in 169 of 360 sampled frames (mean 135 px)
+- v1.1.2 backpack: one lump with the poncho -> its own plane, half a beat behind the torso, 0/1/2 px = 47/51/1 %; cloth under it damped to 35 %
+- v1.1.3 back reeds: pattern every 9 s -> every 90 s (same speed, 10× longer tile)
+- checks: poncho 2,700 poses 1 piece / 0 holes / 0 lone px; seat gaps 0 of 2,700; t=180 = t=0 byte for byte; dist and the app page 0 px different from the source at t=0 and t=60
+- still open: single px ~4 %, road light range; the video in 07_출력물/렌더 is still v1.0

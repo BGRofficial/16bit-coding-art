@@ -16,8 +16,9 @@
 - **Shapes:** ridges: the current edition's peak table · bank: 4 land masses per 1750 px, 1 bridge · bike and rider: the measured
   table (`art.js`, 104×86 dots, 4 parts), ×1.5 by Scale3x and a 2×2 vote · redrawn at this grid because the art had lost
   them in its background: mirrors, basket and flask, fork, silencer, wheels · poncho: the OUTLINE of its px as a polygon
-  (moved and filled again each pose: one piece by construction) · reeds: recipes, no two alike (900 blades, 230 stalks per
-  1283 px; 4–8 stalks a clump in front, 4166 px × 14).
+  (moved and filled again each pose: one piece by construction) · reeds: recipes, no two alike (behind the road: 9,000 blades, 2,300 stalks per
+  12,830 px, so the pattern comes back every 90 s; in front (v1.1): a bush of 27 stalks at each corner at t=0, clumps of 5–9
+  stalks every 230–560 px, low tufts along the bottom edge; one 58,320 px tile = the whole loop, nothing repeats).
 - **Forms:** every material group of the bike is inflated (normals from a blurred mask) · helmet: a ball, its visor flat · tyre: a
   torus · silencer: a cylinder · trees: domes · mountains: spurs (normals from the slope along a slanted line) · poncho: edge
   roundness + folds that run shoulder → hem + a billow that travels with the cloth's own wave · road flat, facing up a little.
@@ -32,7 +33,9 @@
 - **Motion:** loop 180 s = 10,800 ticks; every mover is a pure function of the tick. Layers move by whole px, rounded (never
   floored). Wheels 306 turns (no slip). Engine shake 288 cycles + 36 road joints, each wheel kicks and settles; rider .09 s
   late, helmet later still. Poncho: 3 travelling waves (378, 648, 1314 cycles) + gusts (15 a loop), 15 poses a second (2700),
-  collar pinned, freedom ≥ .3 everywhere below it. Reeds: one wind wave across the frame (63) + flutter (306, 414), the
+  collar pinned, freedom ≥ .3 everywhere below it. Backpack (v1.1, 201 px cut out of the poncho part): its own plane in
+  front of the cloth, follows the torso half a beat late, blended .6 → 0 px 47 %, 1 px 51 %, 2 px 1 % of the time, pushed back 1 px
+  in strong gusts (9 %); the cloth under it moves 35 % as much. Reeds: one wind wave across the frame (63) + flutter (306, 414), the
   same gust as the poncho.
 - **Palette:** 236 colours chosen from the lit frames themselves (`tools/make-palette.mjs`: 6 frames without the snap → k-means),
   so every colour the light makes is in it. Accent: the tail light and the indicator.
@@ -40,4 +43,6 @@
 - **Anchor:** ../../02_레퍼런스/레퍼런스_라이딩_픽셀아트_제미나이.png
 - **Regions to check:** poncho (cloth: folds lit from the left) · body (green enamel, lit left, slate right) · water (calm, the bank
   mirrored, a glitter path) · road (asphalt, a cool shadow) · reeds (dry gold, lit left edges) · sky (bands, clouds).
+- **v1.1 checks:** near plane 10.0 % at t=0 (4.8 % on average, kept low so it never covers the wheels or the rider: 0 px on the
+  rider), poncho 2,700 poses: 1 piece, 0 holes, 0 lone px, 0 gaps over the seat; t=180 = t=0 byte for byte.
 - **Out of scope:** sound, the 8-bit mode, the console overlay and the play bar of the current edition.

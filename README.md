@@ -10,7 +10,7 @@
 | A01 | 운해 — 카르스트 봉우리 위의 하루 (배경음악·바람 소리) | [`261214_YouTube_코딩영상_1920x1080_A01`](261214_YouTube_코딩영상_1920x1080_A01) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A01/03_코드/src/index.html) |
 | A02 | 말티재 — 열두굽이 고갯길의 한낮 | [`261214_YouTube_코딩영상_1920x1080_A02`](261214_YouTube_코딩영상_1920x1080_A02) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A02/03_코드/src/index.html) |
 | A03 | 모닥불 — 절벽 위 밤하늘 아래 화로대 불멍, 가끔 별똥별 (3분 루프) | [`261216_YouTube_코딩영상_1920x1080_A03`](261216_YouTube_코딩영상_1920x1080_A03) | [`03_코드/src/index.html`](261216_YouTube_코딩영상_1920x1080_A03/03_코드/src/index.html) |
-| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프, pixelcore로 다시 만든 판. 전에 직접 짠 v1.4는 `03_코드/98_history`) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src_pixelcore/dist/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/dist/index.html) |
+| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프, pixelcore로 다시 만든 판 v1.1. 전에 직접 짠 v1.4는 `03_코드/98_history`) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src_pixelcore/dist/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/dist/index.html) |
 
 ## 맥북에 내려받기
 

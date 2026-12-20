@@ -263,24 +263,24 @@ const KW = PER(0.35), KF = PER(1.7), KF2 = PER(2.3);
 /** 바람: 화면을 가로지르는 물결 + 떨림. 자세는 초당 15장 @param {number} tau */
 const windAt = (tau) => { const q = Math.floor(fract(tau) * 2700 + 1e-6) / 2700; return { g: gustAt(q), wave: fract(KW * q), f1: fract(KF * q), f2: fract(KF2 * q) }; };
 
-// 길 뒤 억새: 한 타일 1283도트 × 20 = 한 바퀴 (0.66배)
-const GT = 1283, GN = 20, GBASE = 165;
-const gDens = (/** @type {number} */ x) => nP(mod(x, GT) / GT * 17, 17, 44);                 // 덤불의 키 (0~1)
-const BLADES = Array.from({ length: 900 }, (_, i) => { const x = (i + hash(i, 1)) * GT / 900, d = gDens(x); return { x, h: 9 + 9 * d + 11 * hash(i, 2) * hash(i, 5) * (0.5 + d), tone: Math.floor(hash(i, 3) * 4), lean: -2 - 5 * hash(i, 4) + (hash(i, 6) > 0.72 ? 8 : 0), ph: hash(i, 7) }; });
-const STALKS = Array.from({ length: 230 }, (_, i) => { const x = (i + 0.8 * hash(i, 21)) * GT / 230, d = gDens(x); return { x, on: hash(i, 22) < 0.35 + 0.6 * d, h: 19 + 12 * d + 12 * hash(i, 24), pw: 1.2 + 1.2 * hash(i, 23), ph: hash(i, 25), id: i }; });
+// 길 뒤 억새: 한 타일 12830도트 × 2 = 한 바퀴 (0.66배). v1.1: 9초마다 같은 무늬 → 90초 (빠르기는 그대로)
+const GT = 12830, GN = 2, GBASE = 165, GK = GT / 1283;   // GK: v1.0 타일(1283) 몇 장 길이인가
+const gDens = (/** @type {number} */ x) => nP(mod(x, GT) / GT * 17 * GK, 17 * GK, 44);                 // 덤불의 키 (0~1)
+const BLADES = Array.from({ length: 900 * GK }, (_, i) => { const x = (i + hash(i, 1)) * GT / (900 * GK), d = gDens(x); return { x, h: 9 + 9 * d + 11 * hash(i, 2) * hash(i, 5) * (0.5 + d), tone: Math.floor(hash(i, 3) * 4), lean: -2 - 5 * hash(i, 4) + (hash(i, 6) > 0.72 ? 8 : 0), ph: hash(i, 7) }; });
+const STALKS = Array.from({ length: 230 * GK }, (_, i) => { const x = (i + 0.8 * hash(i, 21)) * GT / (230 * GK), d = gDens(x); return { x, on: hash(i, 22) < 0.35 + 0.6 * d, h: 19 + 12 * d + 12 * hash(i, 24), pw: 1.2 + 1.2 * hash(i, 23), ph: hash(i, 25), id: i }; });
 const GRASS = [0x7a5f4c, 0x94745a, 0xa98563, 0xbf9c74], PLUME = [0xd2b48e, 0xb99a78, 0x957b66];
 /** @param {any} pb @param {number} tau */
 function drawBackReeds(pb, tau) {
   const off = Math.floor(fract(tau * GN) * GT + 0.5) % GT, w = windAt(tau);
   const at = (/** @type {number} */ x) => mod(x - off + CX + 60, GT) - 60;                  // 화면 x (왼쪽 60도트 여유)
-  const sway = (/** @type {number} */ x, /** @type {number} */ ph) => -w.g * (0.5 + 0.5 * Math.sin(TAU * (2 * x / GT * 3 + w.wave))) * 2.2 + 0.7 * Math.sin(TAU * (w.f1 + ph));
+  const sway = (/** @type {number} */ x, /** @type {number} */ ph) => -w.g * (0.5 + 0.5 * Math.sin(TAU * (6 * GK * x / GT + w.wave))) * 2.2 + 0.7 * Math.sin(TAU * (w.f1 + ph));
   pb.brush({ z: ZB.reed, occ: 0, emis: 0, ztest: false });
   for (const s of STALKS) { const x = at(s.x); if (s.on && s.id % 2 && x < W + 12) reed(pb, { x, base: GBASE - 8, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
   // 덤불 바탕: 왼쪽으로 기운 잎결이 빽빽하게 (키는 덤불마다 다르다)
   for (let x = 0; x < W; x++) {
     const gx = mod(x - CX + off, GT), d = gDens(gx), jag = hash(Math.floor(gx / 2), 46), top = Math.round(6 + 11 * d + 5 * jag);
     for (let k = 0; k < top; k++) {
-      const li = mod(Math.floor(gx + k * 0.45 + 1.2 * w.g * Math.sin(TAU * (6 * gx / GT + w.wave)) * k / 14), GT), tn = hash(Math.floor(li / 2), 47), c = k < 3 ? GRASS[0] : tn < 0.3 ? GRASS[0] : tn < 0.66 ? GRASS[1] : GRASS[2];
+      const li = mod(Math.floor(gx + k * 0.45 + 1.2 * w.g * Math.sin(TAU * (6 * GK * gx / GT + w.wave)) * k / 14), GT), tn = hash(Math.floor(li / 2), 47), c = k < 3 ? GRASS[0] : tn < 0.3 ? GRASS[0] : tn < 0.66 ? GRASS[1] : GRASS[2];
       pb.brush({ nx: tn > 0.66 ? -0.6 : tn < 0.3 ? 0.5 : -0.1, ny: 0 }); pb.put(x, GBASE - 1 - k, c);
     }
   }
@@ -295,7 +295,7 @@ function drawBackReeds(pb, tau) {
   }
   for (const s of STALKS) { const x = at(s.x); if (s.on && !(s.id % 2) && x < W + 12) reed(pb, { x, base: GBASE - 4, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
   // 밑동: 길가 흙 그늘
-  for (let x = 0; x < W; x++) { const h = 1 + Math.round(1.6 * nP(mod(x - CX + off, GT) / GT * 160, 160, 45)); pb.brush({ nx: 0.2, ny: 0.2 }); for (let k = 0; k < h; k++) pb.put(x, GBASE - 1 - k, 0x66523f + (k ? 0x0a0806 : 0)); }
+  for (let x = 0; x < W; x++) { const h = 1 + Math.round(1.6 * nP(mod(x - CX + off, GT) / GT * 160 * GK, 160 * GK, 45)); pb.brush({ nx: 0.2, ny: 0.2 }); for (let k = 0; k < h; k++) pb.put(x, GBASE - 1 - k, 0x66523f + (k ? 0x0a0806 : 0)); }
 }
 
 // ---- 도로: 줄마다 원근 빠르기. 이음매 36개, 땜질, 흰 선 두 줄 ----
@@ -335,28 +335,54 @@ function drawRoad(pb, tau) {
   }
 }
 
-// ---- 길 앞 억새: 덤불째 지나간다. 한 타일 4166도트 × 14 = 한 바퀴 (1.5배) ----
-const FT = 4166, FN = 14;
-/** @type {{ x: number, ph: number, h: number, pw: number, id: number, k: number }[]} */ const FORE = [];
+// ---- 길 앞 억새: 덤불째 지나간다. v1.1: 한 타일 58320도트 = 한 바퀴 (1.5배) → 3분 동안 같은 무늬가 돌아오지 않는다 ----
+// v1.1: 덤불을 크고 빽빽하게 + 아래 가장자리에 낮은 풀 무더기를 띄엄띄엄. 풀 무더기는 키 23도트 이하라 바퀴(아래 끝 193줄)를 가리지 않는다
+const FT = 58320, FN = 1;
+/** @type {{ x: number, ph: number, h: number, pw: number, id: number, k: number, lv: number }[]} */ const FORE = [];
+/** @type {{ x: number, n: number, h: number, ph: number, id: number }[]} */ const TUFT = [];
 {
   const R = rng(1204);
-  const clumps = [[48, 7], [338, 8]];                                   // 처음 화면: 좌우 아래 덤불 (가운데는 비운다)
-  for (let x = 700; x < FT - 240; x += 210 + 330 * R()) clumps.push([x, 4 + Math.floor(5 * R())]);
-  for (const [cx, n] of clumps) for (let j = 0; j < n; j++) FORE.push({ x: cx + (j - (n - 1) / 2) * 10.5 + 7 * (R() - 0.5), ph: R(), h: 34 + 30 * R() * (1 - Math.abs(j - (n - 1) / 2) / n), pw: 2.4 + 1.9 * R(), id: FORE.length, k: R() });
+  const clumps = [[28, 27, 5, 7], [360, 27, 5, 7]];                     // 처음 화면: 좌우 아래 큰 덤불 (가운데는 비운다) [가운데, 대 수, 밑동 잎 수, 대 사이]
+  for (let x = 700; x < FT - 300; x += 230 + 330 * R()) clumps.push([x, 5 + Math.floor(5 * R()), 3 + Math.floor(2 * R()), 7.5]);
+  for (const [cx, n, lv, sp] of clumps) for (let j = 0; j < n; j++) FORE.push({ x: cx + (j - (n - 1) / 2) * sp + 6 * (R() - 0.5), ph: R(), h: 34 + 28 * R() * (1 - Math.abs(j - (n - 1) / 2) / n), pw: 2.8 + 2.2 * R(), id: FORE.length, k: R(), lv });
+  for (let x = 4; x < FT - 8; x += 5 + 13 * R()) { const d = nP(x / FT * 1400, 1400, 81); if (d > 0.28) TUFT.push({ x, n: 5 + Math.floor(5 * R()), h: 13 + 10 * d * (0.6 + 0.4 * R()), ph: R(), id: TUFT.length }); }   // 풀이 몰린 곳과 빈 곳이 번갈아
 }
-const FPL = [0xd9bc92, 0xb8966e, 0x8c7258];
-/** @param {any} pb 앞 버퍼 @param {number} tau @returns {number} 칠한 줄의 위 끝 */
+const FPL = [0xd9bc92, 0xb8966e, 0x8c7258], LEAF = [0x765c44, 0x8c6e50, 0xb08e66, 0xc4a67c];
+/** 밑동 잎 하나: 휘어 오르는 칼 모양 @param {any} pb @param {number} x @param {number} sg 휘는 쪽 @param {number} L 길이 @param {number} r 휘는 폭 @param {number} lean */
+function blade(pb, x, sg, L, r, lean) {
+  for (let k = 0; k <= L; k++) {
+    const t = k / L, xx = Math.round(x + sg * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = H + 2 - k;
+    pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: -0.2 }); pb.put(xx, y, t > 0.6 ? LEAF[2] : LEAF[1]);
+    if (t < 0.55) pb.put(xx + 1, y, LEAF[0]);
+    else { const t2 = Math.min(1, t + 1 / L), nx2 = Math.round(x + sg * r * Math.pow(t2, 1.6) + 0.45 * lean * t2); if (nx2 !== xx) pb.put(nx2, y, LEAF[2]); }
+  }
+}
+/** @param {any} pb 앞 버퍼 @param {number} tau */
 function drawForeReeds(pb, tau) {
   const off = Math.floor(fract(tau * FN) * FT + 0.5) % FT, w = windAt(tau);
+  const gAt = (/** @type {number} */ x) => w.g * (0.5 + 0.5 * Math.sin(TAU * (168 * x / FT + w.wave)));   // 화면을 지나가는 바람 물결 (v1.0과 같은 파장)
+  pb.brush({ z: 0.24, occ: 0, emis: 0, ztest: false });
+  // 아래 가장자리 풀 무더기: 잎 3~6장, 키 9~22도트. 왼쪽 면이 해를 본다
+  for (const s of TUFT) {
+    const x = mod(s.x - off + 40, FT) - 40; if (x > W + 40) continue;
+    const g = gAt(s.x), lean = (-1.6 - 2.6 * g + 0.9 * Math.sin(TAU * (w.f2 + s.ph))) * s.h / 22;
+    for (let q = 0; q < s.n; q++) {
+      const u = hash(s.id * 8 + q, 71), sg = q % 2 ? 1 : -1, L = Math.min(23, Math.round(s.h * (0.55 + 0.45 * u))), r = 2 + 6 * hash(s.id * 8 + q, 72);
+      const bx = x + (q - (s.n - 1) / 2) * 2.2;
+      for (let k = 0; k <= L; k++) {
+        const t = k / L, xx = Math.round(bx + sg * r * Math.pow(t, 1.7) + lean * t * t), y = H + 1 - k;
+        pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: t > 0.8 ? -0.4 : 0 });
+        pb.put(xx, y, t > 0.72 ? LEAF[3 - (q % 2)] : t > 0.3 ? LEAF[1] : LEAF[0]);
+        if (t < 0.7) pb.put(xx + 1, y, t < 0.35 ? LEAF[0] : LEAF[1]);
+      }
+    }
+  }
+  // 키 큰 억새 덤불: 대 하나에 밑동 잎 3~5장 + 줄기와 깃털 이삭
   for (const s of FORE) {
     const x = mod(s.x - off + 60, FT) - 60;
     if (x > W + 60) continue;
-    const g = w.g * (0.5 + 0.5 * Math.sin(TAU * (12 * s.x / FT + w.wave))), lean = (-2.5 - 4.2 * g + 1.3 * Math.sin(TAU * (w.f2 + s.ph))) * s.h / 44;
-    pb.brush({ z: 0.24, occ: 0, emis: 0, ztest: false });
-    for (let q = 0; q < 3; q++) {                                        // 밑동 잎: 휘어 오르는 칼 모양
-      const sg = q === 1 ? 1 : -1, L = (15 + 16 * s.k) * (q === 2 ? 0.6 : 1), r = 6 + 8 * s.ph;
-      for (let k = 0; k <= L; k++) { const t = k / L, xx = Math.round(x + sg * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = H + 2 - k; pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: -0.2 }); pb.put(xx, y, t > 0.6 ? 0xb08e66 : 0x8c6e50); if (t < 0.55) pb.put(xx + 1, y, 0x765c44); else { const nx2 = Math.round(x + sg * r * Math.pow(Math.min(1, t + 1 / L), 1.6) + 0.45 * lean * Math.min(1, t + 1 / L)); if (nx2 !== xx) pb.put(nx2, y, 0xb08e66); } }
-    }
+    const g = gAt(s.x), lean = (-2.5 - 4.2 * g + 1.3 * Math.sin(TAU * (w.f2 + s.ph))) * s.h / 44;
+    for (let q = 0; q < s.lv; q++) blade(pb, x + (q > 2 ? (q - 3.5) * 5 : 0), q % 2 ? 1 : -1, (15 + 16 * s.k) * (q === 2 ? 0.6 : q > 2 ? 0.8 : 1), 6 + 8 * s.ph + (q > 2 ? 3 : 0), lean);
     reed(pb, { x, base: H + 3, h: s.h, lean, pw: s.pw, ps: 0.52, id: s.id, stem: 0x866a4e, plume: FPL });
   }
 }
