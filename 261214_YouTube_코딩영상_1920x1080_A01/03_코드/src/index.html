@@ -37,6 +37,7 @@
   #con .chg { animation: flash .5s steps(2) 1; }
   @keyframes flash { 0% { background: #ffd23f; color: #0b0d10; } 100% { background: transparent; } }
   body.bare #bar, body.bare #con { display: none; }
+  body.bare, body.bare * { cursor: none; }   /* 전시용: ?ui=0이면 마우스 커서 숨김 */
   @media (min-width: 1100px) and (min-height: 850px) {
     body { font-size: 22px; } #con { line-height: 30px; height: clamp(240px, 38vh, 440px); } #bar button { padding: 8px 6px; }
   }
@@ -409,12 +410,22 @@ void main(){
   const scrub = document.getElementById('scrub');
   if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
 
+  // ?speed=4 — 재생 속도 (1 = 하루 48초). 0.1~64 사이로 제한, 숫자가 아니면 무시
+  function markSpeed() {
+    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', parseFloat(x.dataset.s) === speed));
+  }
+  if (qs.has('speed')) {
+    const v = parseFloat(qs.get('speed'));
+    if (Number.isFinite(v) && v > 0) speed = Math.min(64, Math.max(0.1, v));
+  }
+  markSpeed();
+
   function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
   setPlaying(playing);
   playBtn.onclick = () => setPlaying(!playing);
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
     speed = parseFloat(b.dataset.s);
-    document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
+    markSpeed();
   });
   let scrubbing = false;
   scrub.addEventListener('input', () => { scrubbing = true; dayT = scrub.value / 1000; });
