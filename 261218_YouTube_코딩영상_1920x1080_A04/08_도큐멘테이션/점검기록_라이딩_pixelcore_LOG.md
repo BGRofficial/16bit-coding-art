@@ -44,4 +44,5 @@ HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; t
 - v1.2.2 clock: scene.update now advances its own tick by the chosen speed (fractional speeds accumulate), so 16× still lands on whole 1/60 s frames
 - v1.2.3 state for the console: world.js exports layerOffsets/windAt/SWATCH, bike.js records body/rider bob, poncho pose and the seconds since each wheel crossed a road seam (drawing unchanged)
 - checks: `?ui=0` 0 px different from v1.1 at t=0 and t=60 (source, dist, app bundle under the emulated CSP); poncho 2,700 poses 1 piece / 0 holes / 0 lone px; gaps 0 of 1,200; UI on 1280x800 and 390x700: play, pause, 16×, scrub to 02:42, 0 page errors
+- app bundle at 16×: 79 ticks per paint in software GL (the engine's 5-step catch-up × 16), wraps past 03:00 cleanly, log lines appear, 0 page errors; log line reworded to "덜컹 — 앞바퀴 · 이음매 #n" (no particle after a number)
 - still open: on a phone the console's notes column needs a sideways scroll; the console font (Galmuri, CDN) may fall back to monospace on the app page; iPhone fps not measured

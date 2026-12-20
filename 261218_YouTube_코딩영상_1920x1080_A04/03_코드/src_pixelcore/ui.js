@@ -101,7 +101,7 @@ export function createUI({ app, ctl, bike, colors }) {
       clock.textContent = mmss(tick);
       // 길 기록: 바퀴가 이음매를 넘을 때, 센 돌풍이 올 때 (재생 중에만)
       const w = windAt(tau), ev = [];
-      if (st.bump.f[1] !== lastF && st.bump.f[0] < 0.2) { if (lastF >= 0) ev.push(`덜컹 — 앞바퀴가 이음매 #${st.bump.f[1] + 1}을 넘음`); lastF = st.bump.f[1]; }
+      if (st.bump.f[1] !== lastF && st.bump.f[0] < 0.2) { if (lastF >= 0) ev.push(`덜컹 — 앞바퀴 · 이음매 #${st.bump.f[1] + 1}`); lastF = st.bump.f[1]; }
       if (st.bump.r[1] !== lastR && st.bump.r[0] < 0.2) { if (lastR >= 0) ev.push('덜컹 — 뒷바퀴'); lastR = st.bump.r[1]; }
       if (w.g > 1.15 && lastGust <= 1.15) ev.push('휘잉 — 돌풍, 판초와 억새가 크게 눕는다');
       lastGust = w.g;
