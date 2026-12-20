@@ -26,7 +26,7 @@ CUES = '03_코드/lib/bgm_cues.json'
 LOOPS = 3                  # 곡 없이 만들 때: 그림 60초 × 3바퀴 = 180초 (새·바람 무늬가 1분마다 똑같이 되풀이되지 않게)
 AUDIO_SECONDS = 180.0
 SEED = 261215
-REL_DB = -11.0             # 장면 소리 전체(덕킹 후)를 음악보다 몇 dB로 (운해 바람과 같은 기준)
+# 음량(장면 소리를 음악보다 몇 dB로)은 모든 작품 공통 기준 → make_bgm.py REL_DB
 K_DUCK = 4096
 LEVELED = False
 

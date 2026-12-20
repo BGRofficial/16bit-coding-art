@@ -12,8 +12,11 @@
    맞춰 소리를 놓는다. 그림 쪽은 재생 중 소리 시각을 따라가므로 둘이 맞는다.
    모든 소리는 한 바퀴 N샘플로 정확히 이어져 반복 이음매가 없다.
 3. 음악과 어우러지게: 음악이 커지는 곳에서는 장면 소리의 이어지는 바탕을 줄인다(덕킹, 장면마다 깊이 다름).
-4. 음량: 장면 소리 전체(덕킹 후)를 음악보다 --rel dB로(장면마다 기본값 다름). 곡이 없으면 장면 소리만 --asmr-lufs(-20 LUFS).
-   합친 결과가 true peak -1 dBTP를 넘으면 전체를 그만큼 줄인다. 압축·리미터는 쓰지 않는다.
+4. 음량(모든 작품 공통 기준, 2026-12-20 "모든 ASMR은 조용하고 듣기 편안하게"):
+   장면 소리 전체(덕킹 후)의 평균을 음악보다 --rel dB(-17, 곧 -37 LUFS)로 맞추고, 돌풍·새소리처럼 튀는 곳은
+   3초 음량이 평균 +3 LU(-34 LUFS), 0.4초 음량이 평균 +6 LU(-31 LUFS)를 넘지 않게 천천히 줄인다(bgmlib.settle).
+   곡이 없으면 장면 소리만 같은 -37 LUFS(--asmr-lufs). 음악은 손대지 않는다.
+   합친 결과가 true peak -1 dBTP를 넘으면 전체를 그만큼 줄인다. 음악·합친 소리에는 압축·리미터를 쓰지 않는다.
 5. 저장: 확장자 .m4a는 AAC, .mp3는 MP3. 여러 개를 한 번에 줄 수 있다(같은 소리를 한 번 만들어 각각 인코딩).
 
 곡 길이와 그림 루프
@@ -40,9 +43,15 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from bgmlib import SR, decode, measure, build_loop, gain_for, encode, music_duck_frac  # noqa: E402
+from bgmlib import SR, decode, measure, build_loop, gain_for, encode, music_duck_frac, settle  # noqa: E402
 
 SCENES = ('unhae', 'malti', 'bonfire', 'riding')
+
+# 모든 작품 공통 기준 (2026-12-20). 바꾸면 tools/bgm/README.md '규칙'도 같이 고칠 것
+MUSIC_LUFS = -20.0      # 음악만의 평균
+REL_DB = -17.0          # 장면 소리 평균 = 음악보다 17 dB 작게 (-37 LUFS). 이전 기준 -11
+S_OVER = 3.0            # 장면 소리 3초 음량 상한 = 평균 + 3 LU
+M_OVER = 6.0            # 장면 소리 0.4초 음량 상한 = 평균 + 6 LU
 
 
 def load_cues(scene, path, N):
@@ -72,9 +81,14 @@ def main():
     ap.add_argument('--music', help='사용자 곡(원곡). 없으면 장면 소리만 만든다')
     ap.add_argument('--music-repeats', type=int, default=1,
                     help='소리 한 바퀴에 곡을 몇 번 넣을지. 곡 길이를 그림 루프의 정수 배에 가깝게 맞출 때 쓴다(--length-only로 확인)')
-    ap.add_argument('--music-lufs', type=float, default=-20.0, help='음악만의 통합 음량(LUFS)')
-    ap.add_argument('--rel', type=float, default=scene.REL_DB, help=f'장면 소리를 음악보다 몇 dB로 (기본 {scene.REL_DB:g})')
-    ap.add_argument('--asmr-lufs', type=float, default=-20.0, help='곡이 없을 때 장면 소리만의 통합 음량(LUFS)')
+    ap.add_argument('--music-lufs', type=float, default=MUSIC_LUFS, help=f'음악만의 통합 음량(LUFS, 기본 {MUSIC_LUFS:g})')
+    ap.add_argument('--rel', type=float, default=REL_DB, help=f'장면 소리 평균을 음악보다 몇 dB로 (기본 {REL_DB:g}, 모든 작품 공통)')
+    ap.add_argument('--asmr-lufs', type=float, default=MUSIC_LUFS + REL_DB,
+                    help=f'곡이 없을 때 장면 소리만의 평균(LUFS, 기본 {MUSIC_LUFS + REL_DB:g} = 곡이 있을 때와 같은 크기)')
+    ap.add_argument('--s-over', type=float, default=S_OVER, help=f'장면 소리 3초 음량이 평균보다 몇 LU까지 (기본 {S_OVER:g})')
+    ap.add_argument('--m-over', type=float, default=M_OVER, help=f'장면 소리 0.4초 음량이 평균보다 몇 LU까지 (기본 {M_OVER:g})')
+    ap.add_argument('--ratio', type=float, default=2.0, help='3초 음량이 평균보다 커지는 곳을 몇 대 1로 줄일지 (기본 2)')
+    ap.add_argument('--no-settle', action='store_true', help='고르기를 끄고 평균만 맞춘다(이전 방식, 비교용)')
     ap.add_argument('--ceiling', type=float, default=-1.0, help='true peak 상한(dBTP)')
     ap.add_argument('--seed', type=int, default=scene.SEED, help='장면 소리 모양을 정하는 난수 씨앗')
     ap.add_argument('--cues', help='그림 신호 파일(기본: 장면 폴더의 03_코드/lib/bgm_cues.json)')
@@ -129,11 +143,17 @@ def main():
     asmr = scene.render(N, rng, ctx)
 
     g_asmr = 1.0
+    target = a.music_lufs + a.rel if music is not None else a.asmr_lufs
     if not scene.LEVELED:
-        target = a.music_lufs + a.rel if music is not None else a.asmr_lufs
         lufs0, _ = measure(asmr)
         g_asmr = 10 ** ((target - lufs0) / 20)
         asmr *= np.float32(g_asmr)
+    g_curve = None
+    if not a.no_settle:
+        g_curve, st = settle(asmr, target, a.s_over, a.m_over, a.ratio)
+        report.append(f'장면 소리 고르기: 평균 {st["I0"]:.1f} → {st["I"]:.1f} LUFS, 3초 최대 평균+{st["s_max0"]:.1f} → '
+                      f'{st["s_max"]:.1f} LUFS(평균+{st["s_max"] - st["I"]:.1f}), 0.4초 최대 {st["m_max"]:.1f} LUFS, '
+                      f'가장 크게 줄인 곳 {st["cut_max"]:.1f} dB')
     if music is not None:
         mix = music + asmr
     else:
@@ -155,6 +175,8 @@ def main():
         g_parts = np.float32(g_asmr * 10 ** (g_all / 20))
         for pname, part in ctx['parts'].items():
             part = part * g_parts
+            if g_curve is not None:
+                part = part * (g_curve[:, None] if part.ndim == 2 else g_curve)
             dst = os.path.join(a.parts_dir, f'{scene.NAME}_부분_{pname}.mp3')
             encode(part, None, dst, '192k', title=f'{scene.NAME} {pname} (코드 합성)')
             report.append(f'부분 {pname}: {measure(part)[0]:.1f} LUFS → {dst}')

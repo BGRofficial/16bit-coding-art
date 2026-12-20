@@ -5,13 +5,15 @@ v1.2(PR #8)의 이 스크립트 내용은 모든 장면이 같이 쓰도록 저�
 - 공통 부품(반복 음악 만들기, 음량 재기·맞추기, 덕킹 곡선, 저장): tools/bgm/bgmlib.py
 - 운해 바람 합성: tools/bgm/scenes/unhae.py
 - 실행: tools/bgm/make_bgm.py unhae ...
-이 파일은 예전 명령을 그대로 쓸 수 있게 옮겨 부르기만 한다. 같은 곡·같은 씨앗이면 v1.2와 숫자 하나까지 같은 소리가 나온다.
+이 파일은 예전 명령을 그대로 쓸 수 있게 옮겨 부르기만 한다.
+2026-12-20부터 음량은 모든 작품 공통 기준(바람 평균 -37 LUFS = 음악보다 17 dB 작게, 센 돌풍은 3초 음량 -34 LUFS까지)을 따른다.
+v1.2 소리(바람 -11 dB, 고르기 없음)를 다시 만들려면 --wind-rel -11 --no-settle.
 
 예)
   python3 make_bgm_mix.py ../../00_자료/운해_BGM_원본_Where_the_Clouds_Rest.m4a \\
           ../../06_사운드/운해_BGM_바람믹스_Where_the_Clouds_Rest.m4a
   바람만 따로:  --wind-out 바람.m4a   (믹스에 들어간 크기 그대로, 덕킹 포함)
-조절: --music-lufs(-20) --wind-rel(-11) --whistle-rel(-10) --duck-low(6) --duck-high(3) --lull(2) --ceiling(-1) --seed(261214) --bitrate(256k)
+조절: --music-lufs(-20) --wind-rel(-17) --s-over(3) --m-over(6) --whistle-rel(-10) --duck-low(6) --duck-high(3) --lull(2) --ceiling(-1) --seed(261214) --bitrate(256k)
 """
 import os
 import sys

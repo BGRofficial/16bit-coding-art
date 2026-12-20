@@ -427,3 +427,112 @@ def ar_env(n, attack_s, release_s, curve=1.0):
 def smooth_cue(values, sigma_frames):
     """그림 신호(한 바퀴로 이어진 배열)를 가우스로 부드럽게."""
     return circular_smooth(np.asarray(values, np.float64), sigma_frames).astype(np.float32)
+
+
+# ---------------------------------------------------------------- 장면 소리 음량 고르기 (2026-12-20, 모든 작품 공통 기준)
+
+HOP_S = 0.1           # 음량을 재는 칸 길이(초). 순간 음량 = 4칸(0.4초), 단기 음량 = 30칸(3초) — EBU R128과 같은 창
+
+
+def k_weight(f):
+    """ITU-R BS.1770의 K-가중(귀에 맞춘 무게: 2 kHz 위 약 +4 dB, 100 Hz 아래 깎음) 크기 응답.
+    표준의 48 kHz 계수를 그 주파수에서 계산한다(44.1 kHz에서도 22 kHz까지 거의 같다)."""
+    z = np.exp(-1j * 2 * np.pi * np.asarray(f, np.float64) / 48000.0)
+
+    def bq(b, a):
+        return (b[0] + b[1] * z + b[2] * z * z) / (a[0] + a[1] * z + a[2] * z * z)
+    return np.abs(bq((1.53512485958697, -2.69169618940638, 1.19839281085285), (1.0, -1.69065929318241, 0.73248077421585))
+                  * bq((1.0, -2.0, 1.0), (1.0, -1.99004745483398, 0.99007225036621)))
+
+
+def _circ_mean(v, n, start):
+    """한 바퀴로 이어진 v에서 칸 i부터 시작(start칸 앞)하는 n칸 평균."""
+    return sum(np.roll(v, -(start + j)) for j in range(n)) / n
+
+
+def _lufs(p):
+    return -0.691 + 10 * np.log10(np.maximum(p, 1e-20))
+
+
+class LoudnessTrack:
+    """한 바퀴 소리의 0.1초 칸별 K-가중 세기. 천천히 바뀌는 이득 g(칸 곡선)를 곱했을 때의 음량을 다시 걸러 보지 않고 계산한다."""
+
+    def __init__(self, x):
+        N = len(x)
+        self.N = N
+        self.K = max(8, int(round(N / (HOP_S * SR))))
+        y = pfilter(x, k_weight)
+        p = np.einsum('ij,ij->i', y, y, dtype=np.float64) if y.ndim == 2 else y.astype(np.float64) ** 2
+        del y
+        self.p = p
+        self.edges = np.round(np.arange(self.K) * N / self.K).astype(np.int64)
+        self.cnt = np.diff(np.append(self.edges, N))
+
+    def gain_samples(self, g_db):
+        """칸 가운데에 놓인 이득 곡선(dB, K점)을 N샘플 배율로 (선형 보간, 끝↔처음 이어짐)."""
+        K = self.K
+        pos = (np.arange(self.N, dtype=np.float64) + 0.5) * (K / self.N) - 0.5
+        i = np.floor(pos).astype(np.int64)
+        f = pos - i
+        v = 10 ** (np.asarray(g_db, np.float64) / 20)
+        return (v[i % K] * (1 - f) + v[(i + 1) % K] * f).astype(np.float32)
+
+    def measure(self, g=None):
+        """이득 배율 g(N샘플, 없으면 1)를 곱했을 때 (통합 LUFS, 순간 음량 칸 곡선, 단기 음량 칸 곡선)."""
+        p = self.p if g is None else self.p * (g.astype(np.float64) ** 2)
+        blk = np.add.reduceat(p, self.edges) / self.cnt
+        m = _circ_mean(blk, 4, -2)                  # 0.4초 (칸 가운데 기준 앞 2칸·뒤 1칸 + 자기)
+        s = _circ_mean(blk, 30, -15)                # 3초
+        # 통합 음량: 0.4초 창을 0.1초마다(75% 겹침), -70 LUFS 절대 문턱 + 평균보다 10 LU 아래 상대 문턱
+        ok = _lufs(m) > -70
+        if not ok.any():
+            return -np.inf, _lufs(m), _lufs(s)
+        rel = _lufs(np.mean(m[ok])) - 10
+        ok &= _lufs(m) > rel
+        return float(_lufs(np.mean(m[ok]))), _lufs(m), _lufs(s)
+
+
+def _soft_comp_db(over, ratio, knee):
+    """문턱을 over dB 넘은 만큼 줄일 양(dB, 0 이하). 무릎 폭 knee dB 안에서는 부드럽게 시작한다."""
+    c = 1 - 1 / ratio
+    return np.where(over <= -knee / 2, 0.0,
+                    np.where(over >= knee / 2, -c * over, -c * (over + knee / 2) ** 2 / (2 * knee)))
+
+
+def _min_filter(v, r):
+    """한 바퀴로 이어진 v의 앞뒤 r칸 최솟값."""
+    out = v.copy()
+    for j in range(1, r + 1):
+        out = np.minimum(out, np.minimum(np.roll(v, j), np.roll(v, -j)))
+    return out
+
+
+def settle(x, target, s_over=3.0, m_over=6.0, ratio=2.0, knee=4.0, iters=6):
+    """장면 소리를 조용하고 고른 크기로: 평균(통합) target LUFS, 3초 음량은 평균보다 s_over LU,
+    0.4초 음량은 m_over LU를 넘지 않게. 돌풍·새소리처럼 튀는 곳만 천천히 줄이고 나머지는 그대로 둔다.
+      1) 3초 음량이 평균보다 1 LU 넘게 커지는 곳을 ratio:1로 부드럽게 줄인다(무릎 knee dB, 0.5초로 다듬음)
+      2) 평균을 target에 맞춘다
+      3) 아직 상한을 넘는 곳은 그 둘레(3초 창은 ±1.5초, 0.4초 창은 ±0.3초)를 넘은 만큼 더 줄인다
+      2~3을 iters번 되풀이(마지막은 3). 이득 곡선은 한 바퀴로 이어지므로 반복 이음매에 영향이 없다.
+    x를 제자리에서 바꾸고, (N샘플 이득 배율, 보고 dict)를 돌려준다."""
+    tr = LoudnessTrack(x)
+    I0, m0, s0 = tr.measure()
+    if not np.isfinite(I0):
+        return np.ones(len(x), np.float32), dict(I0=I0, s_max0=0.0, I=I0, s_max=-np.inf, m_max=-np.inf, cut_max=0.0, lift=0.0)
+    g_db = circular_smooth(_soft_comp_db(s0 - (I0 + 1.0), ratio, knee), 5)
+    capS, capM = target + s_over, target + m_over
+    for it in range(iters):
+        I, m, s = tr.measure(tr.gain_samples(g_db))
+        g_db = g_db + (target - I)                                       # 2) 평균 맞추기
+        I, m, s = tr.measure(tr.gain_samples(g_db))
+        need = np.minimum(np.minimum(capS - s, capM - m), 0.0)           # 3) 넘은 만큼 (dB, 0 이하)
+        if need.min() > -0.02 and it > 0:
+            break
+        needS = _min_filter(np.minimum(capS - s, 0.0), 15)
+        needM = _min_filter(np.minimum(capM - m, 0.0), 3)
+        g_db = g_db + circular_smooth(np.minimum(needS, needM) * 1.15, 2)
+    g = tr.gain_samples(g_db)
+    I, m, s = tr.measure(g)
+    x *= g[:, None] if x.ndim == 2 else g
+    return g, dict(I0=I0, s_max0=float(s0.max() - I0), I=I, s_max=float(s.max()), m_max=float(m.max()),
+                   cut_max=float(g_db.min() - np.median(g_db)), lift=float(np.median(g_db)))
