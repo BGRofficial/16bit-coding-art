@@ -261,7 +261,7 @@ function reed(pb, o) {
 }
 const KW = PER(0.35), KF = PER(1.7), KF2 = PER(2.3);
 /** 바람: 화면을 가로지르는 물결 + 떨림. 자세는 초당 15장 @param {number} tau */
-const windAt = (tau) => { const q = Math.floor(fract(tau) * 2700 + 1e-6) / 2700; return { g: gustAt(q), wave: fract(KW * q), f1: fract(KF * q), f2: fract(KF2 * q) }; };
+export const windAt = (tau) => { const q = Math.floor(fract(tau) * 2700 + 1e-6) / 2700; return { g: gustAt(q), wave: fract(KW * q), f1: fract(KF * q), f2: fract(KF2 * q) }; };
 
 // 길 뒤 억새: 한 타일 12830도트 × 2 = 한 바퀴 (0.66배). v1.1: 9초마다 같은 무늬 → 90초 (빠르기는 그대로)
 const GT = 12830, GN = 2, GBASE = 165, GK = GT / 1283;   // GK: v1.0 타일(1283) 몇 장 길이인가
@@ -418,3 +418,11 @@ export function createWorld() {
     drawForeReeds(fore, tau);
   } };
 }
+
+/** 콘솔용: 층마다 지금 지나간 도트 (그림과 같은 식) @param {number} tau */
+export function layerOffsets(tau) {
+  return { cloud: layerOff('cloud', tau), far: layerOff('far', tau), mid: layerOff('mid', tau), bank: layerOff('bank', tau),
+    reed: Math.floor(fract(tau * GN) * GT + 0.5) % GT, road: Math.floor(fract(tau) * PTOT), fore: Math.floor(fract(tau * FN) * FT + 0.5) % FT };
+}
+/** 콘솔 견본 색 (빛 받기 전 재질 색) */
+export const SWATCH = { sky: SKY[7], reed: GRASS[2] };
