@@ -1130,7 +1130,8 @@ void main(){
   const COPY = ['..###..', '.#...#.', '#.###.#', '#.#...#', '#.###.#', '.#...#.', '..###..'];
   const TEXT = 'server_7095';
   const H = 13, TOP = 2, GAP = 20;                       // 띠 높이(도트), 글자 위 여백, 한 덩어리 뒤 빈칸
-  const SCALE = 1;                                       // 도트 1개 = 1 CSS px (글씨 가장 작게, 사용자 요청) → 띠 높이 13px
+  const STEP = 1280;                                     // 반응형: 띠 너비 1280px마다 글씨 1배씩 (반올림, 최소 1배)
+                                                         // → 1920px 미만 1배(도트 1개 = 1px, 띠 13px), 1920–3199px 2배, 3200px 이상 3배
   const C_TEXT = '#e9e4da', C_COPY = '#8a909a', C_SHADOW = '#262a31';
   const textW = TEXT.length * 6 - 1, copyW = COPY[0].length;
   const ITEM = copyW + 5 + textW + GAP;                  // 한 칸 = © + 사이 + 글자 + 빈칸 (도트)
@@ -1158,7 +1159,8 @@ void main(){
 
   function size() {                                       // 도트 1개 = 기기 픽셀 k개 (정수) → 어느 화면에서도 또렷
     const dpr = window.devicePixelRatio || 1;
-    k = Math.max(1, Math.round(SCALE * dpr));
+    const scale = Math.max(1, Math.round(cv.clientWidth / STEP));   // 글씨는 가장 작게, 아주 넓은 화면에서만 키움
+    k = Math.max(1, Math.round(scale * dpr));
     const cssH = (H * k / dpr) + 'px';
     if (cv.style.height !== cssH) { cv.style.height = cssH; root.style.setProperty('--crh', cssH); }
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
@@ -1186,7 +1188,7 @@ void main(){
   addEventListener('resize', restart);
   reduce.addEventListener?.('change', restart);
   restart();
-  window.__credit = { ITEM, H, BEAT, offsetAt, draw: (o) => { draw(o); last = o; } };   // 시험용 훅
+  window.__credit = { ITEM, H, BEAT, offsetAt, scale: () => k / (window.devicePixelRatio || 1), draw: (o) => { draw(o); last = o; } };   // 시험용 훅
 })();
 </script>
 </body>
