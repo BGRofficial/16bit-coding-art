@@ -1,0 +1,17 @@
+{ "size": [384, 216], "scene": [1, 1], "planes": ["bank", "mid", "far"], "backdrop": true,
+  "shapes": [
+    { "id": "sky", "plane": "sky", "box": [0, 0, 1, 0.5], "tone": "#e8c5c2", "form": "flat" },
+    { "id": "range", "plane": "far", "outline": [[0, 0.42], [0.35, 0.38], [0.5, 0.4], [0.65, 0.38], [1, 0.42], [1, 0.5], [0, 0.5]], "tone": "#aba6c3", "form": "relief" },
+    { "id": "mountains", "plane": "mid", "outline": [[0, 0.34], [0.08, 0.32], [0.25, 0.4], [0.4, 0.45], [0.66, 0.44], [0.8, 0.35], [1, 0.36], [1, 0.5], [0, 0.5]], "tone": "#7888a3", "form": "relief" },
+    { "id": "bank", "plane": "bank", "box": [0, 0.4, 1, 0.1], "tone": "#746c6a", "form": "relief" },
+    { "id": "river", "plane": "bank", "box": [0, 0.49, 1, 0.28], "tone": "#b0aec0", "form": "flat" },
+    { "id": "reedbank", "plane": "play", "box": [0, 0.62, 1, 0.15], "tone": "#a98563", "form": "relief", "cast": "none" },
+    { "id": "road", "plane": "play", "box": [0, 0.765, 1, 0.235], "tone": "#5c697c", "form": { "kind": "plane", "pitch": 70, "horizon": 0.45 } },
+    { "id": "bike", "plane": "play", "box": [0.3, 0.55, 0.38, 0.35], "tone": "#7c9a6a", "form": "relief", "cast": "none" },
+    { "id": "rider", "plane": "play", "box": [0.34, 0.35, 0.2, 0.45], "tone": "#3d414c", "figure": true }
+  ],
+  "light": { "key": { "azimuth": 160, "elevation": 20, "color": "#ffd4a0", "intensity": 1.2 }, "fill": { "near": 0.7, "far": 0.7 } },
+  "regions": [
+    { "name": "poncho", "box": [0.39, 0.48, 0.1, 0.15] }, { "name": "body", "box": [0.42, 0.69, 0.07, 0.08] },
+    { "name": "water", "box": [0.1, 0.52, 0.2, 0.1] }, { "name": "road", "box": [0.1, 0.79, 0.2, 0.15] },
+    { "name": "reeds", "box": [0.68, 0.64, 0.3, 0.11] }, { "name": "sky", "box": [0.4, 0.05, 0.4, 0.25] } ] }

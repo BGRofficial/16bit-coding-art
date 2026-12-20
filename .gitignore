@@ -3,3 +3,11 @@ Thumbs.db
 _정리로그_*.json
 __pycache__/
 *.pyc
+
+# pixelcore 작업 중 확인용 파일 (최종본은 07_출력물에)
+**/03_코드/src/shots/
+**/03_코드/src/clips/
+**/03_코드/src/.t0
+**/03_코드/src_pixelcore/shots/
+**/03_코드/src_pixelcore/clips/
+**/03_코드/src_pixelcore/.t0

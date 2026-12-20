@@ -10,7 +10,7 @@
 | A01 | 운해 — 카르스트 봉우리 위의 하루 (배경음악·바람 소리) | [`261214_YouTube_코딩영상_1920x1080_A01`](261214_YouTube_코딩영상_1920x1080_A01) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A01/03_코드/src/index.html) |
 | A02 | 말티재 — 열두굽이 고갯길의 한낮 | [`261214_YouTube_코딩영상_1920x1080_A02`](261214_YouTube_코딩영상_1920x1080_A02) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A02/03_코드/src/index.html) |
 | A03 | 모닥불 — 절벽 위 밤하늘 아래 화로대 불멍, 가끔 별똥별 (3분 루프) | [`261216_YouTube_코딩영상_1920x1080_A03`](261216_YouTube_코딩영상_1920x1080_A03) | [`03_코드/src/index.html`](261216_YouTube_코딩영상_1920x1080_A03/03_코드/src/index.html) |
-| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src/index.html) |
+| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프, pixelcore로 다시 만든 판 v1.1. 전에 직접 짠 v1.4는 `03_코드/98_history`) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src_pixelcore/dist/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/dist/index.html) |
 
 ## 맥북에 내려받기
 
@@ -29,6 +29,25 @@ python3 tools/organize.py plan   --preset mediaart --name "YYMMDD_YouTube_코딩
 python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩영상_1920x1080_A02" --root .
 ```
 
+## pixelcore로 새 작품 만들기 (A05부터)
+
+2026-12-20부터 새 작품(A05부터)은 도트 엔진 **pixelcore**로 만듭니다 (출처 https://github.com/xikhar/pixelcore, MIT 라이선스).
+빛과 그림자를 엔진이 도트마다 계산합니다. A01–A03은 직접 짠 WebGL 코드 그대로이고, A04 라이딩은 pixelcore로 다시 만든 판으로 바꿨습니다.
+
+| 넣는 것 | A05부터 (pixelcore) |
+|---|---|
+| 코드 (엔진 사본 포함) | `03_코드/src/` |
+| 더블클릭으로 보는 파일 | `03_코드/src/dist/index.html` |
+| 기획 | `01_기획/기획_<이름>.md` |
+| 확인 화면 | `07_출력물/캡처/<이름>_<장면>_1920x1080.png` |
+| 유튜브 영상 | `07_출력물/렌더/<이름>_<길이>_1920x1080.mp4` (100MB 넘는 파일은 GitHub에 안 올림) |
+| 설명 | `08_도큐멘테이션/README.md` |
+
+- 기본 크기: 480x270 도트 → 1920x1080 (도트 1개 = 4픽셀). A01–A04와 같은 5픽셀 도트를 원하면 384x216
+- 작품마다 엔진 사본(`engine/`, 라이선스 `engine/LICENSE`)이 들어 있어 도구를 업데이트해도 끝난 작품은 그대로입니다
+- pixelcore 도구(Claude 스킬)는 맥 작업 폴더의 `.claude/skills/pixelcore/`에 있고 이 저장소에는 없습니다
+- 예외: A04 라이딩은 직접 짠 판 옆에 나란히 만들었다가 지금 판이 된 것이라 `03_코드/src_pixelcore/`에 있습니다
+
 ## 작품 폴더 구조
 
 | 폴더 | 넣는 것 |
@@ -36,7 +55,8 @@ python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩
 | `00_자료` | 받은 것: 원자료, 브리프 |
 | `01_기획` | 내가 쓴 것: 기획 메모, 콘티 |
 | `02_레퍼런스` | 참고 이미지·영상 |
-| `03_코드/src` | 실행 코드 (index.html) |
+| `03_코드/src` | 실행 코드. A01–A03은 `index.html` 한 파일, A05부터는 pixelcore 프로젝트(더블클릭은 `dist/index.html`) |
+| `03_코드/src_pixelcore` | 직접 짠 작품 옆에 나란히 만든 pixelcore판 (A04 라이딩은 이것이 지금 판) |
 | `03_코드/98_history` | 진행 중 이전 버전 스냅샷 |
 | `04_셰이더` | 따로 뺀 셰이더 파일 |
 | `05_에셋` | 텍스처·모델·폰트 |
