@@ -38,3 +38,10 @@ HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; t
 - v1.1.3 back reeds: pattern every 9 s -> every 90 s (same speed, 10× longer tile)
 - checks: poncho 2,700 poses 1 piece / 0 holes / 0 lone px; seat gaps 0 of 2,700; t=180 = t=0 byte for byte; dist and the app page 0 px different from the source at t=0 and t=60
 - still open: single px ~4 %, road light range; the video in 07_출력물/렌더 is still v1.0
+
+## v1.2 · 2026-12-20 · 사용자 "픽셀코어 쪽엔 라이딩 콘솔이 따로 안보이네" (콘솔 + 조작 막대)
+- v1.2.1 page: canvas only -> the hand-coded editions' layout: canvas, bottom bar (▶/❚❚, clock, scrub, ¼–16×), console grid above it, event log (덜컹 per seam, 휘잉 when gust > 1.15). `ui.js`, keys Space ←/→ F, `?ui=0` hides both
+- v1.2.2 clock: scene.update now advances its own tick by the chosen speed (fractional speeds accumulate), so 16× still lands on whole 1/60 s frames
+- v1.2.3 state for the console: world.js exports layerOffsets/windAt/SWATCH, bike.js records body/rider bob, poncho pose and the seconds since each wheel crossed a road seam (drawing unchanged)
+- checks: `?ui=0` 0 px different from v1.1 at t=0 and t=60 (source, dist, app bundle under the emulated CSP); poncho 2,700 poses 1 piece / 0 holes / 0 lone px; gaps 0 of 1,200; UI on 1280x800 and 390x700: play, pause, 16×, scrub to 02:42, 0 page errors
+- still open: on a phone the console's notes column needs a sideways scroll; the console font (Galmuri, CDN) may fall back to monospace on the app page; iPhone fps not measured

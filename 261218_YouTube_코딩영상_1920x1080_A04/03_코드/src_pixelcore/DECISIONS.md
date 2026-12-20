@@ -45,4 +45,8 @@
   mirrored, a glitter path) · road (asphalt, a cool shadow) · reeds (dry gold, lit left edges) · sky (bands, clouds).
 - **v1.1 checks:** near plane 10.0 % at t=0 (4.8 % on average, kept low so it never covers the wheels or the rider: 0 px on the
   rider), poncho 2,700 poses: 1 piece, 0 holes, 0 lone px, 0 gaps over the seat; t=180 = t=0 byte for byte.
-- **Out of scope:** sound, the 8-bit mode, the console overlay and the play bar of the current edition.
+- **v1.2 (2026-12-20):** the bottom play bar and the console overlay of the hand-coded editions (A01–A04 v1.4), in `ui.js`
+  (play/pause, clock, scrub, speeds ¼–16×, keys Space ←/→ F; console rows show the scene state:
+  τ, tick, road, wheel, body/rider bob, pack lag, seam bumps, poncho pose, gust, sway, layer offsets, swatches).
+  `?ui=0` hides both; the frame itself is unchanged (0 px different from v1.1 at t=0 and t=60).
+- **Out of scope:** sound and the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).

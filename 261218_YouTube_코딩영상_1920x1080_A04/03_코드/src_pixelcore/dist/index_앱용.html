@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-라이딩 (pixelcore판) v1.1 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+라이딩 (pixelcore판) v1.2 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,27 +29,64 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>라이딩 (pixelcore판) v1.1</title>
-<meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 384x216 도트를 화면에 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 픽셀 아트, 레트로 게임 화면, 루프 영상 같은 느낌의 코딩 아트입니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>라이딩 (pixelcore판) v1.2</title>
+<meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 384x216 도트를 화면에 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되고, 재생·배속·시간 막대로 조작하는 레트로 게임 화면 같은 코딩 아트입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
-  /* The renderer draws the low-res frame at the largest whole-number scale that fits the canvas, letterboxed,
-     at device-pixel resolution. The canvas only has to fill the window; no fonts, no external files. */
+  /* 위: 그림(엔진이 캔버스 안에서 가장 큰 정수 배로 그리고 남는 곳은 검게). 아래: 조작 막대와 콘솔 (직접 짠 판 A01–A04와 같은 모양).
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림만. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas {
-    display: block; width: 100vw; height: 100vh; outline: none;
-    image-rendering: pixelated; image-rendering: crisp-edges;
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+           image-rendering: pixelated; image-rendering: crisp-edges; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #17151c; border-top: 2px solid #2f2b38; border-bottom: 2px solid #2f2b38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #f3c39a; }
+  #bar button:focus-visible { outline: 2px solid #f3c39a; }
+  #clock { min-width: 40px; text-align: center; color: #f3c39a; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #f3c39a; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #6c6676; }          /* 주석 */
+  #con .k { color: #e6e2ea; }          /* 변수 이름 */
+  #con .v { color: #f3c39a; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #f3c39a; color: #0e0d12; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
   }
-  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+  #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="라이딩 pixelcore판 화면"></canvas>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="라이딩 그림"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <span id="clock">00:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
 <pre id="err"></pre>
 <script>
-  // WebGL2 missing or a startup error: say so on the page instead of a black screen.
+  // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다
   addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
   addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+  if (new URLSearchParams(location.search).get('ui') === '0') document.body.classList.add('bare');
 </script>
 <script type="module">
 var __defProp = Object.defineProperty;
@@ -62,7 +99,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/scale.js
+// engine/core/scale.js
 function createScale(w, h, unit) {
   w = Math.max(1, Math.round(+w || 0));
   h = Math.max(1, Math.round(+h || 0));
@@ -79,8 +116,8 @@ function createScale(w, h, unit) {
     px: (n, min = 1) => n === 0 ? 0 : Math.sign(n) * Math.max(min, Math.round(Math.abs(n) * k)),
     len: (n) => n * k,
     count: (n, min = 1) => Math.max(min, Math.round(n * area)),
-    fx: (f2) => Math.round(f2 * w),
-    fy: (f2) => Math.round(f2 * h)
+    fx: (f4) => Math.round(f4 * w),
+    fy: (f4) => Math.round(f4 * h)
   });
   if (CACHE.size > 64) CACHE.clear();
   CACHE.set(key, S);
@@ -147,7 +184,7 @@ function unitOf(w, h) {
 }
 var REF_SIDE, REF_AREA, CACHE, AMBIENT, E, WARNED, ofSize;
 var init_scale = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/core/scale.js"() {
+  "engine/core/scale.js"() {
     REF_SIDE = 360;
     REF_AREA = 640 * 360;
     CACHE = /* @__PURE__ */ new Map();
@@ -158,7 +195,7 @@ var init_scale = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/gl.js
+// engine/gfx/gl.js
 function createContext(canvas) {
   const gl = (
     /** @type {WebGL2RenderingContext|null} */
@@ -232,8 +269,8 @@ function trackMemory(gl) {
   wrap2("deleteRenderbuffer");
   return rec;
 }
-function texelBytes(gl, f2) {
-  switch (f2) {
+function texelBytes(gl, f4) {
+  switch (f4) {
     case gl.RGBA16F:
     case gl.RGBA16UI:
     case gl.RGBA16I:
@@ -261,8 +298,8 @@ function countMemory(gl, obj, bytes, kind) {
     k.bytes += bytes;
   } else m.kinds.set(kind, { n: 1, bytes });
 }
-function formatName(gl, f2) {
-  switch (f2) {
+function formatName(gl, f4) {
+  switch (f4) {
     case gl.RGBA8:
       return "RGBA8";
     case gl.RGBA16F:
@@ -284,7 +321,7 @@ function formatName(gl, f2) {
     case gl.RGB8:
       return "RGB8";
     default:
-      return "0x" + f2.toString(16);
+      return "0x" + f4.toString(16);
   }
 }
 function gpuMemory(gl) {
@@ -596,7 +633,7 @@ function createGpuTimer(gl, caps) {
 }
 var MEMORY, FULLSCREEN_VS, DEFINES;
 var init_gl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/gl.js"() {
+  "engine/gfx/gl.js"() {
     MEMORY = /* @__PURE__ */ new WeakMap();
     FULLSCREEN_VS = /* glsl */
     `#version 300 es
@@ -611,15 +648,15 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/material.js
+// engine/gfx/material.js
 function materialId(props) {
   if (typeof props === "number") {
     if (!(props >= 0 && props < MAT_MAX)) throw new RangeError(`materialId: id ${props} is outside 0..${MAT_MAX - 1}`);
     return props | 0;
   }
   if (!props) return 0;
-  const r = q01(props.receive, 1, 2), g = q01(props.gloss, 0, 1), t = q01(props.transl, 0, 1), f2 = q01(props.reflect, 0, 1);
-  const key = r + g * 64 + t * 64 * 32 + f2 * 64 * 32 * 32 + (props.unlit ? 64 * 32 * 32 * 32 : 0);
+  const r = q01(props.receive, 1, 2), g = q01(props.gloss, 0, 1), t = q01(props.transl, 0, 1), f4 = q01(props.reflect, 0, 1);
+  const key = r + g * 64 + t * 64 * 32 + f4 * 64 * 32 * 32 + (props.unlit ? 64 * 32 * 32 * 32 : 0);
   const have = IDS.get(key);
   if (have !== void 0) return have;
   if (count >= MAT_MAX) throw new RangeError(`materialId: more than ${MAT_MAX} distinct materials (light props are held in 1/16 steps: merge the ones that differ by less)`);
@@ -627,7 +664,7 @@ function materialId(props) {
   MATERIAL_TABLE[o] = r / Q;
   MATERIAL_TABLE[o + 1] = g / Q;
   MATERIAL_TABLE[o + 2] = t / Q;
-  MATERIAL_TABLE[o + 3] = f2 / Q;
+  MATERIAL_TABLE[o + 3] = f4 / Q;
   MATERIAL_TABLE[o + 4] = props.unlit ? 1 : 0;
   IDS.set(key, id);
   version++;
@@ -654,7 +691,7 @@ function materialBytes(out = new Uint8Array(MAT_MAX * 8)) {
 }
 var MAT_MAX, MAT_STRIDE, MAT_RECEIVE_SCALE, MATERIAL_TABLE, Q, IDS, count, version, q01, materialCount, materialVersion;
 var init_material = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/material.js"() {
+  "engine/gfx/material.js"() {
     MAT_MAX = 32;
     MAT_STRIDE = 8;
     MAT_RECEIVE_SCALE = 255 / 112;
@@ -673,7 +710,7 @@ var init_material = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/depth.js
+// engine/gfx/depth.js
 function createDepthModel(bands = DEFAULT_BANDS, over = {}) {
   const list = [];
   for (const name of Object.keys(bands)) {
@@ -763,7 +800,7 @@ function createDepthModel(bands = DEFAULT_BANDS, over = {}) {
 }
 var DEFAULT_BANDS, REQUIRED, fl, SKY_SNAP_Z, zToByte, byteToZ, DEPTH, Z, PARALLAX, PLAY_Z_MIN, PLAY_Z_MAX;
 var init_depth = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/depth.js"() {
+  "engine/gfx/depth.js"() {
     DEFAULT_BANDS = Object.freeze({
       NEAR: { z: 0.06, parallax: 1.25 },
       FORE: { z: 0.14, parallax: 1.1 },
@@ -791,10 +828,10 @@ var init_depth = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/common.glsl.js
+// engine/gfx/shaders/common.glsl.js
 var HEADER, DEPTH2, SRGB, BAYER, NOISE, THIN_LINE, SCROLL_CLASS, HOME_VIEW;
 var init_common_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/common.glsl.js"() {
+  "engine/gfx/shaders/common.glsl.js"() {
     HEADER = /* glsl */
     `#version 300 es
 precision highp float;
@@ -908,10 +945,10 @@ vec2 homeView(vec2 lp, vec2 par, vec2 range, out vec2 homeCam) {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/batch.glsl.js
+// engine/gfx/shaders/batch.glsl.js
 var T_RECT, T_RECT_ROT, T_LINE, T_CAPSULE, T_CIRCLE, T_ELLIPSE, T_QUAD, T_TRI, TYPES, BATCH_VS, BATCH_FS;
 var init_batch_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/batch.glsl.js"() {
+  "engine/gfx/shaders/batch.glsl.js"() {
     init_common_glsl();
     T_RECT = 0;
     T_RECT_ROT = 1;
@@ -1180,7 +1217,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/batch.js
+// engine/gfx/batch.js
 function makeStyle(s) {
   const o = { ...s };
   let m = 0;
@@ -1228,7 +1265,7 @@ function makeStyle(s) {
 }
 var DEFAULT_ZB, WORDS, STRIDE, F_OUTLINE, F_ASSIST, F_CHAIN, F_SWAPPED, THIN, LINE_STRIDE, pack, byte, zByteOf, emisByteOf, SCR, S_ZB, S_OCC, S_EMIS, S_SHADE, S_OUTLINE, S_SW, S_OW, S_OCCU, S_EGI, S_MAT, S_MW, EGI_STEPS, egiByte, egiOf, M_Z, M_OCC, M_EMIS, M_SHADE, M_OUTLINE, M_EGI, M_MAT, Batch;
 var init_batch = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/batch.js"() {
+  "engine/gfx/batch.js"() {
     init_material();
     init_gl();
     init_depth();
@@ -1440,50 +1477,50 @@ var init_batch = __esm({
           h = -h;
         }
         if (w === 0 || h === 0) return this;
-        const i = this._next(), f2 = this._f, u = this._u;
+        const i = this._next(), f4 = this._f, u = this._u;
         if (rot === 0) {
-          f2[i] = x;
-          f2[i + 1] = y;
-          f2[i + 2] = x + w;
-          f2[i + 3] = y + h;
-          f2[i + 4] = 0;
-          f2[i + 5] = 0;
-          f2[i + 6] = 0;
-          f2[i + 7] = 0;
+          f4[i] = x;
+          f4[i + 1] = y;
+          f4[i + 2] = x + w;
+          f4[i + 3] = y + h;
+          f4[i + 4] = 0;
+          f4[i + 5] = 0;
+          f4[i + 6] = 0;
+          f4[i + 7] = 0;
           u[i + 9] = (this._s[S_SW] | T_RECT << 16) >>> 0;
         } else {
-          f2[i] = x + w * 0.5;
-          f2[i + 1] = y + h * 0.5;
-          f2[i + 2] = w * 0.5;
-          f2[i + 3] = h * 0.5;
-          f2[i + 4] = Math.cos(rot);
-          f2[i + 5] = Math.sin(rot);
-          f2[i + 6] = 0;
-          f2[i + 7] = 0;
+          f4[i] = x + w * 0.5;
+          f4[i + 1] = y + h * 0.5;
+          f4[i + 2] = w * 0.5;
+          f4[i + 3] = h * 0.5;
+          f4[i + 4] = Math.cos(rot);
+          f4[i + 5] = Math.sin(rot);
+          f4[i + 6] = 0;
+          f4[i + 7] = 0;
           u[i + 9] = (this._s[S_SW] | T_RECT_ROT << 16) >>> 0;
         }
         u[i + 8] = pack(color, this._s[S_OCC]);
         u[i + 10] = this._s[S_OW];
-        f2[i + 11] = (w < h ? w : h) * 0.5;
+        f4[i + 11] = (w < h ? w : h) * 0.5;
         return this;
       }
       /** One pixel: the pixel containing (x, y). */
       pixel(x, y, color) {
-        const i = this._next(), f2 = this._f, u = this._u;
+        const i = this._next(), f4 = this._f, u = this._u;
         x = Math.floor(x);
         y = Math.floor(y);
-        f2[i] = x;
-        f2[i + 1] = y;
-        f2[i + 2] = x + 1;
-        f2[i + 3] = y + 1;
-        f2[i + 4] = 0;
-        f2[i + 5] = 0;
-        f2[i + 6] = 0;
-        f2[i + 7] = 0;
+        f4[i] = x;
+        f4[i + 1] = y;
+        f4[i + 2] = x + 1;
+        f4[i + 3] = y + 1;
+        f4[i + 4] = 0;
+        f4[i + 5] = 0;
+        f4[i + 6] = 0;
+        f4[i + 7] = 0;
         u[i + 8] = pack(color, this._s[S_OCC]);
         u[i + 9] = (this._s[S_SW] & ~F_OUTLINE | T_RECT << 16) >>> 0;
         u[i + 10] = this._s[S_MW];
-        f2[i + 11] = 0.5;
+        f4[i + 11] = 0.5;
         return this;
       }
       /**
@@ -1509,19 +1546,19 @@ var init_batch = __esm({
           y1 = t;
           swapped = F_SWAPPED;
         }
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = x0;
-        f2[i + 1] = y0;
-        f2[i + 2] = x1;
-        f2[i + 3] = y1;
-        f2[i + 4] = 0;
-        f2[i + 5] = 0;
-        f2[i + 6] = 0;
-        f2[i + 7] = 0;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = x0;
+        f4[i + 1] = y0;
+        f4[i + 2] = x1;
+        f4[i + 3] = y1;
+        f4[i + 4] = 0;
+        f4[i + 5] = 0;
+        f4[i + 6] = 0;
+        f4[i + 7] = 0;
         u[i + 8] = cw;
         u[i + 9] = (sw & ~(F_OUTLINE | F_ASSIST) | T_LINE << 16 | swapped) >>> 0;
         u[i + 10] = this._s[S_MW];
-        f2[i + 11] = 0.5;
+        f4[i + 11] = 0.5;
       }
       /** Tapered capsule (limb): disc r0 at (x0, y0) hulled with disc r1 at (x1, y1). */
       capsule(x0, y0, x1, y1, r0, r1, color) {
@@ -1546,19 +1583,19 @@ var init_batch = __esm({
           else this._circle(x1, y1, r1, cw, sw, ow);
           return;
         }
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = x0;
-        f2[i + 1] = y0;
-        f2[i + 2] = x1;
-        f2[i + 3] = y1;
-        f2[i + 4] = r0;
-        f2[i + 5] = r1;
-        f2[i + 6] = 0;
-        f2[i + 7] = 0;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = x0;
+        f4[i + 1] = y0;
+        f4[i + 2] = x1;
+        f4[i + 3] = y1;
+        f4[i + 4] = r0;
+        f4[i + 5] = r1;
+        f4[i + 6] = 0;
+        f4[i + 7] = 0;
         u[i + 8] = cw;
         u[i + 9] = (sw | T_CAPSULE << 16 | extra | (assist && (r0 < THIN || r1 < THIN) ? F_ASSIST : 0)) >>> 0;
         u[i + 10] = ow;
-        f2[i + 11] = rmax;
+        f4[i + 11] = rmax;
       }
       /** Filled circle. */
       circle(cx, cy, r, color) {
@@ -1567,37 +1604,37 @@ var init_batch = __esm({
         return this;
       }
       _circle(cx, cy, r, cw, sw, ow) {
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = cx;
-        f2[i + 1] = cy;
-        f2[i + 2] = r;
-        f2[i + 3] = 0;
-        f2[i + 4] = 0;
-        f2[i + 5] = 0;
-        f2[i + 6] = 0;
-        f2[i + 7] = 0;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = cx;
+        f4[i + 1] = cy;
+        f4[i + 2] = r;
+        f4[i + 3] = 0;
+        f4[i + 4] = 0;
+        f4[i + 5] = 0;
+        f4[i + 6] = 0;
+        f4[i + 7] = 0;
         u[i + 8] = cw;
         u[i + 9] = (sw | T_CIRCLE << 16) >>> 0;
         u[i + 10] = ow;
-        f2[i + 11] = r;
+        f4[i + 11] = r;
       }
       /** Filled ellipse with radii rx, ry rotated by rot (radians). */
       ellipse(cx, cy, rx, ry, rot, color) {
         if (rx < 0.5) rx = 0.5;
         if (ry < 0.5) ry = 0.5;
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = cx;
-        f2[i + 1] = cy;
-        f2[i + 2] = rx;
-        f2[i + 3] = ry;
-        f2[i + 4] = rot ? Math.cos(rot) : 1;
-        f2[i + 5] = rot ? Math.sin(rot) : 0;
-        f2[i + 6] = 0;
-        f2[i + 7] = 0;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = cx;
+        f4[i + 1] = cy;
+        f4[i + 2] = rx;
+        f4[i + 3] = ry;
+        f4[i + 4] = rot ? Math.cos(rot) : 1;
+        f4[i + 5] = rot ? Math.sin(rot) : 0;
+        f4[i + 6] = 0;
+        f4[i + 7] = 0;
         u[i + 8] = pack(color, this._s[S_OCC]);
         u[i + 9] = (this._s[S_SW] | T_ELLIPSE << 16) >>> 0;
         u[i + 10] = this._s[S_OW];
-        f2[i + 11] = rx < ry ? rx : ry;
+        f4[i + 11] = rx < ry ? rx : ry;
         return this;
       }
       /** Filled triangle (either winding). */
@@ -1626,34 +1663,34 @@ var init_batch = __esm({
       }
       /** @param {number} mask bit i set = edge i (v[i]→v[i+1]) is a silhouette edge; the inradius is read from SCR[1] */
       _poly3(x0, y0, x1, y1, x2, y2, cw, mask) {
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = x0;
-        f2[i + 1] = y0;
-        f2[i + 2] = x1;
-        f2[i + 3] = y1;
-        f2[i + 4] = x2;
-        f2[i + 5] = y2;
-        f2[i + 6] = x2;
-        f2[i + 7] = y2;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = x0;
+        f4[i + 1] = y0;
+        f4[i + 2] = x1;
+        f4[i + 3] = y1;
+        f4[i + 4] = x2;
+        f4[i + 5] = y2;
+        f4[i + 6] = x2;
+        f4[i + 7] = y2;
         u[i + 8] = cw;
         u[i + 9] = (this._s[S_SW] | T_TRI << 16 | mask << 24) >>> 0;
         u[i + 10] = this._s[S_OW];
-        f2[i + 11] = SCR[1];
+        f4[i + 11] = SCR[1];
       }
       _poly4(x0, y0, x1, y1, x2, y2, x3, y3, cw, mask) {
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = x0;
-        f2[i + 1] = y0;
-        f2[i + 2] = x1;
-        f2[i + 3] = y1;
-        f2[i + 4] = x2;
-        f2[i + 5] = y2;
-        f2[i + 6] = x3;
-        f2[i + 7] = y3;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = x0;
+        f4[i + 1] = y0;
+        f4[i + 2] = x1;
+        f4[i + 3] = y1;
+        f4[i + 4] = x2;
+        f4[i + 5] = y2;
+        f4[i + 6] = x3;
+        f4[i + 7] = y3;
         u[i + 8] = cw;
         u[i + 9] = (this._s[S_SW] | T_QUAD << 16 | mask << 24) >>> 0;
         u[i + 10] = this._s[S_OW];
-        f2[i + 11] = SCR[1];
+        f4[i + 11] = SCR[1];
       }
       /**
        * Copy a point list into the scratch buffer as flat x,y pairs.
@@ -1724,36 +1761,36 @@ var init_batch = __esm({
         while (k + 2 < n) {
           const mask = 6 | (k === 1 ? 1 : 0) | (k + 2 === n - 1 ? 8 : 0);
           const o = k * 2;
-          const i = this._next(), f2 = this._f, u = this._u;
-          f2[i] = s[0];
-          f2[i + 1] = s[1];
-          f2[i + 2] = s[o];
-          f2[i + 3] = s[o + 1];
-          f2[i + 4] = s[o + 2];
-          f2[i + 5] = s[o + 3];
-          f2[i + 6] = s[o + 4];
-          f2[i + 7] = s[o + 5];
+          const i = this._next(), f4 = this._f, u = this._u;
+          f4[i] = s[0];
+          f4[i + 1] = s[1];
+          f4[i + 2] = s[o];
+          f4[i + 3] = s[o + 1];
+          f4[i + 4] = s[o + 2];
+          f4[i + 5] = s[o + 3];
+          f4[i + 6] = s[o + 4];
+          f4[i + 7] = s[o + 5];
           u[i + 8] = cw;
           u[i + 9] = (sw | T_QUAD << 16 | mask << 24) >>> 0;
           u[i + 10] = ow;
-          f2[i + 11] = inr;
+          f4[i + 11] = inr;
           k += 2;
         }
         if (k + 1 < n) {
           const o = k * 2;
-          const i = this._next(), f2 = this._f, u = this._u;
-          f2[i] = s[0];
-          f2[i + 1] = s[1];
-          f2[i + 2] = s[o];
-          f2[i + 3] = s[o + 1];
-          f2[i + 4] = s[o + 2];
-          f2[i + 5] = s[o + 3];
-          f2[i + 6] = s[o + 2];
-          f2[i + 7] = s[o + 3];
+          const i = this._next(), f4 = this._f, u = this._u;
+          f4[i] = s[0];
+          f4[i + 1] = s[1];
+          f4[i + 2] = s[o];
+          f4[i + 3] = s[o + 1];
+          f4[i + 4] = s[o + 2];
+          f4[i + 5] = s[o + 3];
+          f4[i + 6] = s[o + 2];
+          f4[i + 7] = s[o + 3];
           u[i + 8] = cw;
           u[i + 9] = (sw | T_TRI << 16 | (6 | (k === 1 ? 1 : 0)) << 24) >>> 0;
           u[i + 10] = ow;
-          f2[i + 11] = inr;
+          f4[i + 11] = inr;
         }
         return this;
       }
@@ -1885,48 +1922,48 @@ var init_batch = __esm({
                 y1 = t;
                 swapped = F_SWAPPED;
               }
-              const i = this._next(), f2 = this._f, u = this._u;
-              f2[i] = x0;
-              f2[i + 1] = y0;
-              f2[i + 2] = x1;
-              f2[i + 3] = y1;
-              f2[i + 4] = 0;
-              f2[i + 5] = 0;
-              f2[i + 6] = 0;
-              f2[i + 7] = 0;
+              const i = this._next(), f4 = this._f, u = this._u;
+              f4[i] = x0;
+              f4[i + 1] = y0;
+              f4[i + 2] = x1;
+              f4[i + 3] = y1;
+              f4[i + 4] = 0;
+              f4[i + 5] = 0;
+              f4[i + 6] = 0;
+              f4[i + 7] = 0;
               u[i + 8] = cw;
               u[i + 9] = (thinSw | T_LINE << 16 | swapped) >>> 0;
               u[i + 10] = this._s[S_MW];
-              f2[i + 11] = 0.5;
+              f4[i + 11] = 0.5;
             }
           } else if (dx * dx + dy * dy <= dr * dr + 1e-6) {
-            const i = this._next(), f2 = this._f, u = this._u;
-            f2[i] = r0 >= r1 ? x0 : x1;
-            f2[i + 1] = r0 >= r1 ? y0 : y1;
-            f2[i + 2] = rmax;
-            f2[i + 3] = 0;
-            f2[i + 4] = 0;
-            f2[i + 5] = 0;
-            f2[i + 6] = 0;
-            f2[i + 7] = 0;
+            const i = this._next(), f4 = this._f, u = this._u;
+            f4[i] = r0 >= r1 ? x0 : x1;
+            f4[i + 1] = r0 >= r1 ? y0 : y1;
+            f4[i + 2] = rmax;
+            f4[i + 3] = 0;
+            f4[i + 4] = 0;
+            f4[i + 5] = 0;
+            f4[i + 6] = 0;
+            f4[i + 7] = 0;
             u[i + 8] = cw;
             u[i + 9] = (sw | T_CIRCLE << 16) >>> 0;
             u[i + 10] = this._s[S_MW];
-            f2[i + 11] = rmax;
+            f4[i + 11] = rmax;
           } else {
-            const i = this._next(), f2 = this._f, u = this._u;
-            f2[i] = x0;
-            f2[i + 1] = y0;
-            f2[i + 2] = x1;
-            f2[i + 3] = y1;
-            f2[i + 4] = r0;
-            f2[i + 5] = r1;
-            f2[i + 6] = 0;
-            f2[i + 7] = 0;
+            const i = this._next(), f4 = this._f, u = this._u;
+            f4[i] = x0;
+            f4[i + 1] = y0;
+            f4[i + 2] = x1;
+            f4[i + 3] = y1;
+            f4[i + 4] = r0;
+            f4[i + 5] = r1;
+            f4[i + 6] = 0;
+            f4[i + 7] = 0;
             u[i + 8] = cw;
             u[i + 9] = (sw | T_CAPSULE << 16 | extra | (assist && (r0 < THIN || r1 < THIN) ? F_ASSIST : 0)) >>> 0;
             u[i + 10] = this._s[S_MW];
-            f2[i + 11] = rmax;
+            f4[i + 11] = rmax;
           }
           r0 = r1;
         }
@@ -1972,47 +2009,47 @@ var init_batch = __esm({
               y1 = t;
               swapped = F_SWAPPED;
             }
-            const i = this._next(), f2 = this._f, u = this._u;
-            f2[i] = x0;
-            f2[i + 1] = y0;
-            f2[i + 2] = x1;
-            f2[i + 3] = y1;
-            f2[i + 4] = 0;
-            f2[i + 5] = 0;
-            f2[i + 6] = 0;
-            f2[i + 7] = 0;
+            const i = this._next(), f4 = this._f, u = this._u;
+            f4[i] = x0;
+            f4[i + 1] = y0;
+            f4[i + 2] = x1;
+            f4[i + 3] = y1;
+            f4[i + 4] = 0;
+            f4[i + 5] = 0;
+            f4[i + 6] = 0;
+            f4[i + 7] = 0;
             u[i + 8] = cw;
             u[i + 9] = (thinSw | T_LINE << 16 | swapped) >>> 0;
             u[i + 10] = this._s[S_MW];
-            f2[i + 11] = 0.5;
+            f4[i + 11] = 0.5;
           } else if (dx * dx + dy * dy <= 1e-6) {
-            const i = this._next(), f2 = this._f, u = this._u;
-            f2[i] = x0;
-            f2[i + 1] = y0;
-            f2[i + 2] = r;
-            f2[i + 3] = 0;
-            f2[i + 4] = 0;
-            f2[i + 5] = 0;
-            f2[i + 6] = 0;
-            f2[i + 7] = 0;
+            const i = this._next(), f4 = this._f, u = this._u;
+            f4[i] = x0;
+            f4[i + 1] = y0;
+            f4[i + 2] = r;
+            f4[i + 3] = 0;
+            f4[i + 4] = 0;
+            f4[i + 5] = 0;
+            f4[i + 6] = 0;
+            f4[i + 7] = 0;
             u[i + 8] = cw;
             u[i + 9] = (sw | T_CIRCLE << 16) >>> 0;
             u[i + 10] = ow;
-            f2[i + 11] = r;
+            f4[i + 11] = r;
           } else {
-            const i = this._next(), f2 = this._f, u = this._u;
-            f2[i] = x0;
-            f2[i + 1] = y0;
-            f2[i + 2] = x1;
-            f2[i + 3] = y1;
-            f2[i + 4] = r;
-            f2[i + 5] = r;
-            f2[i + 6] = 0;
-            f2[i + 7] = 0;
+            const i = this._next(), f4 = this._f, u = this._u;
+            f4[i] = x0;
+            f4[i + 1] = y0;
+            f4[i + 2] = x1;
+            f4[i + 3] = y1;
+            f4[i + 4] = r;
+            f4[i + 5] = r;
+            f4[i + 6] = 0;
+            f4[i + 7] = 0;
             u[i + 8] = cw;
             u[i + 9] = (sw | T_CAPSULE << 16) >>> 0;
             u[i + 10] = ow;
-            f2[i + 11] = r;
+            f4[i + 11] = r;
           }
         }
         return this;
@@ -2099,7 +2136,7 @@ var init_batch = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/palette.js
+// engine/gfx/palette.js
 function registerPalette(name, colors) {
   registry.set(name, colors);
   lutByName.delete(name);
@@ -2356,7 +2393,7 @@ function getPaletteLUT(palette) {
 }
 var srgbToLinear, LUT_SIZE, MAX_DITHER_DIST, DITHER_CHROMA_WEIGHT, DEAD_ZONE, registry, lutByName, lutByArray, lab, building, nextTask;
 var init_palette = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/palette.js"() {
+  "engine/gfx/palette.js"() {
     srgbToLinear = (c) => {
       const v = c / 255;
       return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -2383,7 +2420,7 @@ var init_palette = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/governor.js
+// engine/gfx/governor.js
 function createGovernor(host) {
   const s = {
     on: false,
@@ -2623,7 +2660,7 @@ function createGovernor(host) {
 }
 var TIERS, LONG_MS, GAP_MS, VERY_SLOW_MS, VERY_SPAN_MS, DIRE_SPAN_MS, DIRE_ONE_MS, HOLD_FRAMES, HOLD_MS;
 var init_governor = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/governor.js"() {
+  "engine/gfx/governor.js"() {
     TIERS = /** @type {Array<'low'|'med'|'high'>} */
     ["low", "med", "high"];
     LONG_MS = 250;
@@ -2637,10 +2674,10 @@ var init_governor = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/gbuffer.glsl.js
+// engine/gfx/shaders/gbuffer.glsl.js
 var SKY_FS, LAYER_VS, LAYER_FS;
 var init_gbuffer_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/gbuffer.glsl.js"() {
+  "engine/gfx/shaders/gbuffer.glsl.js"() {
     init_common_glsl();
     SKY_FS = /* glsl */
     `${HEADER}
@@ -2708,7 +2745,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/gbuffer.js
+// engine/gfx/passes/gbuffer.js
 function createGBufferPass(gl, caps, size) {
   const W2 = size.width, H2 = size.height;
   const D = size.depth || DEPTH;
@@ -2955,9 +2992,9 @@ function createGBufferPass(gl, caps, size) {
       const u = auxWords(l.aux, w * h);
       let filled = 0;
       for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-        const f2 = u ? cellFilled(u, w, c * CELL, r * CELL, Math.min(w, c * CELL + CELL), Math.min(h, r * CELL + CELL)) : 1;
-        cells[r * cols + c] = f2;
-        if (f2 & 1) filled++;
+        const f4 = u ? cellFilled(u, w, c * CELL, r * CELL, Math.min(w, c * CELL + CELL), Math.min(h, r * CELL + CELL)) : 1;
+        cells[r * cols + c] = f4;
+        if (f4 & 1) filled++;
       }
       const chunks = [];
       if (filled >= DENSE * cols * rows) {
@@ -3026,9 +3063,9 @@ function createGBufferPass(gl, caps, size) {
       for (let c = Math.floor(x0 / CELL); c <= Math.floor((x1 - 1) / CELL); c++) {
         const i = r * l.cols + c, had = l.cells[i] & 4;
         const cx = c * CELL, cy = r * CELL, cw = Math.min(l.w, cx + CELL) - cx, ch = Math.min(l.h, cy + CELL) - cy;
-        const f2 = u ? cellFilled(u, l.w, cx, cy, cx + cw, cy + ch) : 1;
-        l.cells[i] = f2 | had;
-        if (!had && f2 & 1) {
+        const f4 = u ? cellFilled(u, l.w, cx, cy, cx + cw, cy + ch) : 1;
+        l.cells[i] = f4 | had;
+        if (!had && f4 & 1) {
           const chunk = { tex: null, aux: null, cx, cy, cw, ch };
           uploadChunk(l, chunk, null);
           l.chunks.push(chunk);
@@ -3083,14 +3120,14 @@ function createGBufferPass(gl, caps, size) {
       const r0 = Math.max(0, Math.floor((-margin - oy) / CELL)), r1 = Math.min(l.rows - 1, Math.floor((H2 + margin - 1 - oy) / CELL));
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const k = r * l.cols + c;
-        let f2 = l.cells[k];
-        if (!(f2 & 1)) continue;
-        if (!(f2 & 8)) {
+        let f4 = l.cells[k];
+        if (!(f4 & 1)) continue;
+        if (!(f4 & 8)) {
           const s = l.src, u = s ? auxWords(s.aux, l.w * l.h) : null;
           const em = u ? cellEmissive(u, l.w, c * CELL, r * CELL, Math.min(l.w, c * CELL + CELL), Math.min(l.h, r * CELL + CELL)) : true;
-          f2 = l.cells[k] = f2 | 8 | (em ? 2 : 0);
+          f4 = l.cells[k] = f4 | 8 | (em ? 2 : 0);
         }
-        if (f2 & 2) return true;
+        if (f4 & 2) return true;
       }
     }
     return false;
@@ -3301,7 +3338,7 @@ function createGBufferPass(gl, caps, size) {
 }
 var MAX_CLS, CELL, PAD, CLEAR_ALBEDO, CLEAR_AUX, CLEAR_DEPTH, CLEAR_MAT, mod4, DENSE, EMIT_ZB_MAX;
 var init_gbuffer = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/gbuffer.js"() {
+  "engine/gfx/passes/gbuffer.js"() {
     init_gl();
     init_gbuffer_glsl();
     init_depth();
@@ -3318,10 +3355,10 @@ var init_gbuffer = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/extract.glsl.js
+// engine/gfx/shaders/extract.glsl.js
 var EXTRACT_FS, LIGHT_VS, LIGHT_FS;
 var init_extract_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/extract.glsl.js"() {
+  "engine/gfx/shaders/extract.glsl.js"() {
     init_common_glsl();
     EXTRACT_FS = /* glsl */
     `${HEADER}
@@ -3382,7 +3419,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/extract.js
+// engine/gfx/passes/extract.js
 function createExtractPass(gl, caps, size) {
   const W2 = size.width, H2 = size.height;
   const target = createTarget(gl, { width: W2, height: H2, attachments: [{ ...hdrFormat(gl, caps), filter: gl.NEAREST }] });
@@ -3450,9 +3487,9 @@ function createExtractPass(gl, caps, size) {
         let x = l.x + off, y = l.y + off, k = l.intensity * E2.lightGain * l.radius / a * (gs === void 0 ? 1 : gs);
         const cx = Math.min(W2 - 1 - a, Math.max(a + 1, x)), cy = Math.min(H2 - 1 - a, Math.max(a + 1, y));
         if (cx !== x || cy !== y) {
-          const f2 = 1 - Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)) / l.radius;
-          if (f2 <= 0) continue;
-          k *= f2 * f2;
+          const f4 = 1 - Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)) / l.radius;
+          if (f4 <= 0) continue;
+          k *= f4 * f4;
           x = cx;
           y = cy;
         }
@@ -3510,7 +3547,7 @@ function createExtractPass(gl, caps, size) {
 }
 var MAX_LIGHTS, LIGHT_FLOATS;
 var init_extract = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/extract.js"() {
+  "engine/gfx/passes/extract.js"() {
     init_gl();
     init_extract_glsl();
     MAX_LIGHTS = 256;
@@ -3518,10 +3555,10 @@ var init_extract = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/composite.glsl.js
+// engine/gfx/shaders/composite.glsl.js
 var MAX_POINTS, MAX_AREAS, COMPOSITE_FS;
 var init_composite_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/composite.glsl.js"() {
+  "engine/gfx/shaders/composite.glsl.js"() {
     init_common_glsl();
     init_material();
     MAX_POINTS = 16;
@@ -4188,7 +4225,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/composite.js
+// engine/gfx/passes/composite.js
 function createCompositePass(gl, caps, size) {
   const W2 = size.width, H2 = size.height;
   const fmt = { ...hdrFormat(gl, caps), filter: gl.NEAREST };
@@ -4752,7 +4789,7 @@ function createCompositePass(gl, caps, size) {
 }
 var COMPOSITE_MODE, POINT_BUDGET, POINT_FADE, POINT_EDGE, MAX_CAND, POINT_ARRIVE, MAX_TRACK, srgbToLin, linToSrgb, LIGHT_KIND, LIGHT_NAMES, DROP_W, IMPORTANT_KEY;
 var init_composite = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/composite.js"() {
+  "engine/gfx/passes/composite.js"() {
     init_gl();
     init_composite_glsl();
     init_gbuffer();
@@ -4773,10 +4810,10 @@ var init_composite = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/fx.glsl.js
+// engine/gfx/shaders/fx.glsl.js
 var FX_GLOW, FX_RECT, FX_LINE, FX_DISC, FX_TRI, FX_RING, FX_VEIL, FX_VEIL_RECT, FX_PLUME, FX_STREAK, FX_SHIMMER, FX_CAUSTIC, FX_MIRROR, FX_VS, FX_FS;
 var init_fx_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/fx.glsl.js"() {
+  "engine/gfx/shaders/fx.glsl.js"() {
     init_common_glsl();
     FX_GLOW = 0;
     FX_RECT = 1;
@@ -5180,10 +5217,10 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/fx.js
+// engine/gfx/passes/fx.js
 var FX_POINT_STRIDE, WORDS2, STRIDE2, packColor, FxBatch;
 var init_fx = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/fx.js"() {
+  "engine/gfx/passes/fx.js"() {
     init_gl();
     init_depth();
     init_fx_glsl();
@@ -5332,18 +5369,18 @@ var init_fx = __esm({
         if (!(w > 0) || !(h > 0) || !(alpha > 0)) return this;
         const m = this._ms, i = this._put(FX_MIRROR, x, y, x + w, y + h, srcY, tint, alpha, Math.floor(phase), m[6]);
         if (i < 0) return this;
-        const f2 = this._f;
-        f2[i + 10] = m[0];
-        f2[i + 11] = m[1];
-        f2[i + 12] = m[2];
-        f2[i + 13] = m[3];
-        f2[i + 14] = m[4];
-        f2[i + 15] = m[5];
-        f2[i + 16] = m[7];
-        f2[i + 17] = m[8];
-        f2[i + 18] = m[9];
-        f2[i + 19] = m[10];
-        f2[i + 20] = m[11];
+        const f4 = this._f;
+        f4[i + 10] = m[0];
+        f4[i + 11] = m[1];
+        f4[i + 12] = m[2];
+        f4[i + 13] = m[3];
+        f4[i + 14] = m[4];
+        f4[i + 15] = m[5];
+        f4[i + 16] = m[7];
+        f4[i + 17] = m[8];
+        f4[i + 18] = m[9];
+        f4[i + 19] = m[10];
+        f4[i + 20] = m[11];
         this._readsScene = true;
         return this;
       }
@@ -5396,11 +5433,11 @@ var init_fx = __esm({
         if (!(w > 0) || !(h > 0) || !(amp >= 0.5) || this.skipAir) return this;
         const i = this._put(FX_SHIMMER, x, y, x + w, y + h, amp, 0, 1, phase, this._hs[4]);
         if (i < 0) return this;
-        const f2 = this._f, hs = this._hs;
-        f2[i + 10] = hs[0];
-        f2[i + 11] = hs[1];
-        f2[i + 12] = hs[2];
-        f2[i + 13] = hs[3];
+        const f4 = this._f, hs = this._hs;
+        f4[i + 10] = hs[0];
+        f4[i + 11] = hs[1];
+        f4[i + 12] = hs[2];
+        f4[i + 13] = hs[3];
         this._readsScene = true;
         return this;
       }
@@ -5413,14 +5450,14 @@ var init_fx = __esm({
         if (!(w > 0) || !(h > 0) || !(alpha > 0)) return this;
         const c = this._cs, i = this._put(FX_CAUSTIC, x, y, x + w, y + h, c[2], color, alpha, phase, c[8]);
         if (i < 0) return this;
-        const f2 = this._f;
-        f2[i + 10] = c[0];
-        f2[i + 11] = c[1];
-        f2[i + 12] = c[3];
-        f2[i + 13] = c[4];
-        f2[i + 14] = c[5];
-        f2[i + 15] = c[6];
-        f2[i + 16] = c[7];
+        const f4 = this._f;
+        f4[i + 10] = c[0];
+        f4[i + 11] = c[1];
+        f4[i + 12] = c[3];
+        f4[i + 13] = c[4];
+        f4[i + 14] = c[5];
+        f4[i + 15] = c[6];
+        f4[i + 16] = c[7];
         return this;
       }
       /**
@@ -5481,13 +5518,13 @@ var init_fx = __esm({
           this._on = o && o.length >= 2 ? Math.max(1, zToByte(Math.min(o[0], o[1]))) * 256 + Math.max(1, zToByte(Math.max(o[0], o[1]))) : 0;
         }
         if (s.absorb !== void 0) this._clear = 1 - Math.max(0, Math.min(1, s.absorb));
-        let f2 = this._flags;
-        if (s.blend !== void 0) f2 = f2 & ~65280 | (s.blend === "add" ? 256 : s.blend === "mix" ? 512 : 0);
-        if (s.lit !== void 0) f2 = f2 & ~65536 | (s.lit ? 65536 : 0);
-        if (s.onMat !== void 0) f2 = f2 & ~131072 | (s.onMat ? 131072 : 0);
-        if (s.z !== void 0) f2 = f2 & 16777215 | (s.z > 0 ? zToByte(s.z) : 0) << 24;
+        let f4 = this._flags;
+        if (s.blend !== void 0) f4 = f4 & ~65280 | (s.blend === "add" ? 256 : s.blend === "mix" ? 512 : 0);
+        if (s.lit !== void 0) f4 = f4 & ~65536 | (s.lit ? 65536 : 0);
+        if (s.onMat !== void 0) f4 = f4 & ~131072 | (s.onMat ? 131072 : 0);
+        if (s.z !== void 0) f4 = f4 & 16777215 | (s.z > 0 ? zToByte(s.z) : 0) << 24;
         if (s.gain !== void 0) this._gain = s.gain;
-        this._flags = f2 >>> 0;
+        this._flags = f4 >>> 0;
         return this;
       }
       clear() {
@@ -5508,20 +5545,20 @@ var init_fx = __esm({
       }
       _put(type, a, b, c, d, lineR, color, alpha, e = 0, g = 0) {
         if (this._air && this.skipAir) return -1;
-        const i = this._next(), f2 = this._f, u = this._u;
-        f2[i] = a;
-        f2[i + 1] = b;
-        f2[i + 2] = c;
-        f2[i + 3] = d;
-        f2[i + 4] = lineR;
-        f2[i + 5] = this._gain;
-        f2[i + 6] = e;
-        f2[i + 7] = g;
+        const i = this._next(), f4 = this._f, u = this._u;
+        f4[i] = a;
+        f4[i + 1] = b;
+        f4[i + 2] = c;
+        f4[i + 3] = d;
+        f4[i + 4] = lineR;
+        f4[i + 5] = this._gain;
+        f4[i + 6] = e;
+        f4[i + 7] = g;
         u[i + 8] = packColor(color, alpha);
         u[i + 9] = (this._flags | type) >>> 0;
-        for (let k = 10; k < WORDS2; k++) f2[i + k] = 0;
-        f2[i + 22] = this._on;
-        f2[i + 24] = this._clear;
+        for (let k = 10; k < WORDS2; k++) f4[i + k] = 0;
+        f4[i + 22] = this._on;
+        f4[i + 24] = this._clear;
         if ((this._flags & 65280) === 512) this._readsScene = true;
         return i;
       }
@@ -5547,29 +5584,29 @@ var init_fx = __esm({
         if (!(alpha > 0) || !(r0 > 0 || r1 > 0)) return this;
         const i = this._veilRec(FX_PLUME, x0, y0, x1, y1, color, alpha, ox, oy);
         if (i >= 0) {
-          const f2 = this._f;
-          f2[i + 18] = r0;
-          f2[i + 19] = r1;
-          f2[i + 20] = bend;
-          f2[i + 21] = fade;
-          if (f2[i + 25] !== f2[i + 25]) f2[i + 25] = Math.atan2(x1 - x0, y1 - y0);
+          const f4 = this._f;
+          f4[i + 18] = r0;
+          f4[i + 19] = r1;
+          f4[i + 20] = bend;
+          f4[i + 21] = fade;
+          if (f4[i + 25] !== f4[i + 25]) f4[i + 25] = Math.atan2(x1 - x0, y1 - y0);
         }
         return this;
       }
       _veilRec(type, a, b, c, d, color, alpha, ox, oy) {
         const v = this._vs, i = this._put(type, a, b, c, d, v[8], color, alpha, ox, oy + v[10] * 997);
         if (i < 0) return i;
-        const f2 = this._f;
-        f2[i + 10] = v[0];
-        f2[i + 11] = v[1];
-        f2[i + 12] = v[2] + 16 * v[9];
-        f2[i + 13] = v[3];
-        f2[i + 14] = v[4];
-        f2[i + 15] = v[5];
-        f2[i + 16] = v[6];
-        f2[i + 17] = v[7];
-        f2[i + 23] = v[11];
-        f2[i + 25] = v[12] !== v[12] && type !== FX_PLUME ? 0 : v[12];
+        const f4 = this._f;
+        f4[i + 10] = v[0];
+        f4[i + 11] = v[1];
+        f4[i + 12] = v[2] + 16 * v[9];
+        f4[i + 13] = v[3];
+        f4[i + 14] = v[4];
+        f4[i + 15] = v[5];
+        f4[i + 16] = v[6];
+        f4[i + 17] = v[7];
+        f4[i + 23] = v[11];
+        f4[i + 25] = v[12] !== v[12] && type !== FX_PLUME ? 0 : v[12];
         return i;
       }
       _veil(type, x, y, rx, ry, color, alpha, ox, oy) {
@@ -5586,11 +5623,11 @@ var init_fx = __esm({
         if (!(alpha > 0) || !(len > 0) || !(halfW > 0)) return this;
         const i = this._put(FX_STREAK, x, y, len, halfW, this._ss[4], color, alpha, seed | 0, Math.floor(phase));
         if (i < 0) return this;
-        const f2 = this._f, s = this._ss;
-        f2[i + 10] = s[0];
-        f2[i + 11] = s[1];
-        f2[i + 12] = s[2];
-        f2[i + 13] = s[3];
+        const f4 = this._f, s = this._ss;
+        f4[i + 10] = s[0];
+        f4[i + 11] = s[1];
+        f4[i + 12] = s[2];
+        f4[i + 13] = s[3];
         return this;
       }
       /** Crisp filled triangle (world px). */
@@ -5718,31 +5755,31 @@ var init_fx = __esm({
         for (let k = 0, o = 0; k < n; k++, o += FX_POINT_STRIDE) {
           const al = buf[o + 4];
           if (!(al > 0)) continue;
-          const i = this._next(), f2 = this._f, u = this._u, sz = buf[o + 2];
+          const i = this._next(), f4 = this._f, u = this._u, sz = buf[o + 2];
           let type = FX_RECT;
           if (buf[o + 5] >= 0.5 && sz * 0.5 >= 0.75) {
             type = FX_DISC;
-            f2[i] = buf[o];
-            f2[i + 1] = buf[o + 1];
-            f2[i + 2] = sz * 0.5;
-            f2[i + 3] = 0;
+            f4[i] = buf[o];
+            f4[i + 1] = buf[o + 1];
+            f4[i + 2] = sz * 0.5;
+            f4[i + 3] = 0;
           } else {
             const sq = buf[o + 5] >= 0.5 || sz < 1 ? 1 : Math.round(sz), h = (sq - 1) * 0.5;
             const x0 = Math.floor(buf[o] - h), y0 = Math.floor(buf[o + 1] - h);
-            f2[i] = x0;
-            f2[i + 1] = y0;
-            f2[i + 2] = x0 + sq;
-            f2[i + 3] = y0 + sq;
+            f4[i] = x0;
+            f4[i + 1] = y0;
+            f4[i + 2] = x0 + sq;
+            f4[i + 3] = y0 + sq;
           }
-          f2[i + 4] = 0;
-          f2[i + 5] = gain;
-          f2[i + 6] = 0;
-          f2[i + 7] = 0;
+          f4[i + 4] = 0;
+          f4[i + 5] = gain;
+          f4[i + 6] = 0;
+          f4[i + 7] = 0;
           u[i + 8] = packColor(buf[o + 3] | 0, al);
           u[i + 9] = (flags | type) >>> 0;
-          for (let k2 = 10; k2 < WORDS2; k2++) f2[i + k2] = 0;
-          f2[i + 22] = this._on;
-          f2[i + 24] = this._clear;
+          for (let k2 = 10; k2 < WORDS2; k2++) f4[i + k2] = 0;
+          f4[i + 22] = this._on;
+          f4[i + 24] = this._clear;
           if ((flags & 65280) === 512) this._readsScene = true;
         }
         return this;
@@ -5911,10 +5948,10 @@ var init_fx = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/lut.glsl.js
+// engine/gfx/shaders/lut.glsl.js
 var GRADE_FS, DEBUG_VIEWS, LIGHT_VIEW_STOPS, LIGHT_VIEW_TOP, DEBUG_FS;
 var init_lut_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/lut.glsl.js"() {
+  "engine/gfx/shaders/lut.glsl.js"() {
     init_common_glsl();
     GRADE_FS = /* glsl */
     `${HEADER}
@@ -6097,7 +6134,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/lut.js
+// engine/gfx/passes/lut.js
 function createGradePass(gl, caps, size) {
   const W2 = size.width, H2 = size.height;
   const target = createTarget(gl, { width: W2, height: H2, attachments: [{ filter: gl.LINEAR }] });
@@ -6269,14 +6306,14 @@ function createGradePass(gl, caps, size) {
   };
 }
 var init_lut = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/lut.js"() {
+  "engine/gfx/passes/lut.js"() {
     init_gl();
     init_lut_glsl();
     init_palette();
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/lightenv.js
+// engine/gfx/lightenv.js
 function envPeriod(env, p) {
   const T2 = env && env.loop > 0 ? +env.loop : 0;
   return T2 > 0 && p > 0 ? T2 / Math.max(1, Math.round(T2 / p)) : p;
@@ -6291,7 +6328,7 @@ function ditherNotice(env) {
 }
 var LIGHT_ENV_FIELDS, envDrift, DITHER_MAX;
 var init_lightenv = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/lightenv.js"() {
+  "engine/gfx/lightenv.js"() {
     init_scale();
     LIGHT_ENV_FIELDS = Object.freeze([
       // palette + grade
@@ -6406,10 +6443,10 @@ var init_lightenv = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shaders/ui.glsl.js
+// engine/gfx/shaders/ui.glsl.js
 var UI_VS, UI_FS;
 var init_ui_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/shaders/ui.glsl.js"() {
+  "engine/gfx/shaders/ui.glsl.js"() {
     init_common_glsl();
     UI_VS = /* glsl */
     `#version 300 es
@@ -6455,10 +6492,10 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/uipass.js
+// engine/gfx/passes/uipass.js
 var WORDS3, STRIDE3, ATLAS_W, UiBatch;
 var init_uipass = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/uipass.js"() {
+  "engine/gfx/passes/uipass.js"() {
     init_gl();
     init_ui_glsl();
     WORDS3 = 13;
@@ -6515,19 +6552,19 @@ var init_uipass = __esm({
         return this.count++ * WORDS3;
       }
       _put(x, y, w, h, sx, sy, scale, color, alpha) {
-        const i = this._next(), f2 = this._f;
-        f2[i] = x;
-        f2[i + 1] = y;
-        f2[i + 2] = w;
-        f2[i + 3] = h;
-        f2[i + 4] = sx;
-        f2[i + 5] = sy;
-        f2[i + 6] = scale;
-        f2[i + 7] = 0;
-        f2[i + 8] = this._cx0;
-        f2[i + 9] = this._cy0;
-        f2[i + 10] = this._cx1;
-        f2[i + 11] = this._cy1;
+        const i = this._next(), f4 = this._f;
+        f4[i] = x;
+        f4[i + 1] = y;
+        f4[i + 2] = w;
+        f4[i + 3] = h;
+        f4[i + 4] = sx;
+        f4[i + 5] = sy;
+        f4[i + 6] = scale;
+        f4[i + 7] = 0;
+        f4[i + 8] = this._cx0;
+        f4[i + 9] = this._cy0;
+        f4[i + 10] = this._cx1;
+        f4[i + 11] = this._cy1;
         const a = alpha <= 0 ? 0 : alpha >= 1 ? 255 : alpha * 255 + 0.5 | 0;
         this._u[i + 12] = (color >> 16 & 255 | color & 65280 | (color & 255) << 16 | a << 24) >>> 0;
       }
@@ -6737,7 +6774,7 @@ var init_uipass = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/present.js
+// engine/gfx/passes/present.js
 function createPresentPass(gl, view, buf) {
   const prog = createProgram(gl, FULLSCREEN_VS, PRESENT_FS, "present");
   const L = prog.loc;
@@ -6816,8 +6853,8 @@ function createPresentPass(gl, view, buf) {
       layout.integer = integer;
       const zs = scale * zoom3[2];
       for (let i = 0; i < cls.count * 2; i++) {
-        const f2 = subpixel ? cls.frac[i] : 0;
-        frac[i] = integer ? Math.round(f2 * zs) / zs : f2;
+        const f4 = subpixel ? cls.frac[i] : 0;
+        frac[i] = integer ? Math.round(f4 * zs) / zs : f4;
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvasW, canvasH);
@@ -6851,7 +6888,7 @@ function createPresentPass(gl, view, buf) {
 }
 var PRESENT_FS;
 var init_present = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/present.js"() {
+  "engine/gfx/passes/present.js"() {
     init_gl();
     init_common_glsl();
     init_gbuffer();
@@ -6909,10 +6946,10 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/pixelbuf.js
+// engine/gfx/pixelbuf.js
 var OCC_CAST, OCC_COVER, PixelBuf;
 var init_pixelbuf = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/pixelbuf.js"() {
+  "engine/gfx/pixelbuf.js"() {
     init_depth();
     init_material();
     init_material();
@@ -7386,7 +7423,7 @@ var init_pixelbuf = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/sun.js
+// engine/gfx/passes/sun.js
 function markSlots(m, w, h, x0, y0, x1, y1, reach, zLo, zHi) {
   x0 = Math.max(0, x0 | 0);
   y0 = Math.max(0, y0 | 0);
@@ -7789,7 +7826,7 @@ function createSunPass(gl, caps, size) {
 }
 var STEPS, castStride, CAST_TAPS, RUN_TAPS, CASTER_THROW, objZByte, OBJ_ZB, f, FORM_LO, FORM_HI, SLOT_BYTE, SLOT_Z, slotReach, COVER_LO, CLOUD_THR, SLOT_GLSL, PARALLAX_GLSL, solidZ, MAP_DILATE_FS, DILATE_FS, sunFS, EMPTY, DEFAULT_SOAK, DEFAULT_NEAR, DEFAULT_DIR, DEFAULT_WIND, num;
 var init_sun = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/sun.js"() {
+  "engine/gfx/passes/sun.js"() {
     init_gl();
     init_depth();
     init_lightenv();
@@ -8172,7 +8209,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/gi-glsl.js
+// engine/gfx/passes/gi-glsl.js
 function header(isFloat) {
   return `#version 300 es
 precision highp float;
@@ -8201,7 +8238,7 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 }
 var DMAX, RANGE8, OUT_RANGE8, SKY_MAP_GLSL, PREP_FS, VOLWIDE_FS, SEED_FS, LOW_SEED_FS, HALF_DOWN_FS, HALF_UP_FS, LOW_EMIT_FS, JFA_FS, DIST_FS, PROBE_GLSL, LINK_FS, CASCADE_FS, FINAL_FS, LOW_MAX_LIGHTS, LOW_LIGHT_FS, LOW_FINAL_FS;
 var init_gi_glsl = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/gi-glsl.js"() {
+  "engine/gfx/passes/gi-glsl.js"() {
     DMAX = 63.75;
     RANGE8 = 64;
     OUT_RANGE8 = 16;
@@ -9100,7 +9137,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/gi.js
+// engine/gfx/passes/gi.js
 function createGIPass(gl, caps, size, opts = {}) {
   const W2 = Math.max(16, size.width | 0), H2 = Math.max(16, size.height | 0);
   const isFloat = !!caps.floatTargets;
@@ -10168,7 +10205,7 @@ function createGIPass(gl, caps, size, opts = {}) {
 }
 var UNITS, GI_TIERS, PAD2, JFA_STEPS, JFA_STEPS_31, JFA_STEPS_LOW, STATIC_SETTLE, TIME_JUMP, JUMP_ITERS, LOW_POOL, EDGE_FADE, MOVE_HOLD, FREE_AFTER, EMPTY2, ZERO4, mod;
 var init_gi = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/gi.js"() {
+  "engine/gfx/passes/gi.js"() {
     init_gl();
     init_gi_glsl();
     UNITS = {
@@ -10226,7 +10263,7 @@ var init_gi = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/gi-sky.js
+// engine/gfx/passes/gi-sky.js
 function createSkyMap(gl, caps, size, opts = {}) {
   const PAD4 = opts.pad ?? 1;
   const VW = size.width - 2 * PAD4, VH = size.height - 2 * PAD4;
@@ -10416,7 +10453,7 @@ function createSkyMap(gl, caps, size, opts = {}) {
 }
 var HEAD, ADD_FS, RESOLVE_FS;
 var init_gi_sky = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/gi-sky.js"() {
+  "engine/gfx/passes/gi-sky.js"() {
     init_gl();
     HEAD = `#version 300 es
 precision highp float;
@@ -10459,7 +10496,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/shafts.js
+// engine/gfx/passes/shafts.js
 function createShaftsPass(gl, caps, size) {
   const W2 = size.width, H2 = size.height;
   const UK = unitOf(
@@ -10892,7 +10929,7 @@ function createShaftsPass(gl, caps, size) {
 }
 var SAMPLES, KMAX, GAIN, HASH_GLSL, MASK_FS, marchFS, FRZ_ADD_FS, FRZ_MAX_FS, FRZ_END_FS, FRZ_GAP, DEFAULT_ORIGIN, DEFAULT_DIR2, DEFAULT_COLOR, num2;
 var init_shafts = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/shafts.js"() {
+  "engine/gfx/passes/shafts.js"() {
     init_gl();
     init_lightenv();
     init_scale();
@@ -11100,7 +11137,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/passes/bloom.js
+// engine/gfx/passes/bloom.js
 function createBloomPass(gl, caps, size) {
   const D = size.depth || DEPTH;
   const W2 = size.width, H2 = size.height;
@@ -11384,7 +11421,7 @@ function createBloomPass(gl, caps, size) {
 }
 var HEAD2, EXTRACT_FS2, DOWN_FS, DOWNBLUR_FS, COMBINE_FS, GLOW_LIGHTS, GLOW_FS, GLOW_AT, RESOLVE_FS2, QUANT_FS, HALO_GAIN, EMPTY3, num3;
 var init_bloom = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/passes/bloom.js"() {
+  "engine/gfx/passes/bloom.js"() {
     init_gl();
     init_common_glsl();
     init_gbuffer();
@@ -11582,7 +11619,7 @@ void main() {
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/renderer.js
+// engine/gfx/renderer.js
 var renderer_exports = {};
 __export(renderer_exports, {
   AMBIENT_CEILING: () => AMBIENT_CEILING,
@@ -11609,46 +11646,46 @@ function registerLightPass(slot, factory) {
   PASS_REGISTRY[slot] = factory;
 }
 function createResolvedEnv() {
-  const f2 = (n) => new Float32Array(n);
+  const f4 = (n) => new Float32Array(n);
   return {
     // frame
     camF: new Float64Array(2),
     // float camera (world px of the view's top-left)
     camI: new Int32Array(2),
     // floor(camera): world px of buffer pixel (1,1)
-    time: f2(1),
+    time: f4(1),
     // sky
-    skyTop: f2(3),
-    skyBottom: f2(3),
-    skyGlowColor: f2(3),
-    skyGlow: f2(3),
+    skyTop: f4(3),
+    skyBottom: f4(3),
+    skyGlowColor: f4(3),
+    skyGlow: f4(3),
     // x, y, radius — fractions of the view (radius: of its height)
     // shading
-    ambNear: f2(3),
-    ambFar: f2(3),
-    sunColor: f2(3),
-    sun: f2(4),
+    ambNear: f4(3),
+    ambFar: f4(3),
+    sunColor: f4(3),
+    sun: f4(4),
     // toLight.x, toLight.y, wrap, face (sun.face: key share of a camera-facing px)
-    gi: f2(4),
+    gi: f4(4),
     // intensity, depthFalloff, normal strength, direction-texture sign
-    light: f2(4),
+    light: f4(4),
     // fgLight, emissiveGain, bands, skyGain
-    fogNear: f2(3),
-    fogFar: f2(3),
-    fog: f2(4),
+    fogNear: f4(3),
+    fogFar: f4(3),
+    fog: f4(4),
     // density, start, heightFalloff, mist
-    fog2: f2(4),
+    fog2: f4(4),
     // height base y (world px; NaN = bottom of the view), 1/height range, 1/mist scale, mist speed
-    shaft: f2(3),
+    shaft: f4(3),
     // zNear, zFar, gain
-    gain: f2(2),
+    gain: f4(2),
     // scene extract: emissive gain on the play plane, behind it
     lightGain: 0.35,
     // grade
-    grade: f2(8),
+    grade: f4(8),
     // exposure, contrast, saturation, dither · env.dof: focus z, range, strength (0 = off), 1 / range
-    tint: f2(3),
-    opts: f2(4),
+    tint: f4(3),
+    opts: f4(4),
     // shoulder, palette mix, (snap mode — set by lut.js), bloom gain
     /** @type {any} */
     palette: null,
@@ -11664,91 +11701,91 @@ function createResolvedEnv() {
     /** @type {any} */
     darkEnv: null,
     // easing state of darkFar
-    farAmbNear: f2(3),
-    farAmbFar: f2(3),
-    farSun: f2(3),
+    farAmbNear: f4(3),
+    farAmbFar: f4(3),
+    farSun: f4(3),
     // ambient / sun colour for pixels behind the play plane
-    frame: f2(4),
+    frame: f4(4),
     // linear rgb of the framing band, a = its z (px nearer than it are flat; 0 = env.frame unset)
-    shaftCol: f2(4),
+    shaftCol: f4(4),
     // shaft colour × intensity × 0.4, a = beam contrast
-    shaftQ: f2(4),
+    shaftQ: f4(4),
     // shaft levels (0 = smooth), amount of the top level, far-sun well lo, hi
-    far: f2(4),
+    far: f4(4),
     // sun.farWell, lit clamp of non-emissives, mist fps, fog.form
-    far2: f2(4),
+    far2: f4(4),
     // sun.farShadow on, key share in full shade, ambient.form, fog.hue
-    misc: f2(4),
+    misc: f4(4),
     // shafts.sky (share of the haze over sky px), lights.penumbra, sun.farShadowAir, fog.keepShade
-    matK: f2(4),
+    matK: f4(4),
     // materials: unused, occlusion.fill, occlusion.key, luminance the gloss stops under (0 = none)
-    warm: f2(4),
+    warm: f4(4),
     // env.warmCap: clamp, knee, r/g ratio lo, hi (lo >= hi: off)
     // analytic point lights (env.lights; composite.js)
-    pt: f2(4),
+    pt: f4(4),
     // k (0 = term off), falloff and cutoff as fractions of the radius, budget (0 = default)
-    ptT: f2(3),
-    ptV: f2(3),
+    ptT: f4(3),
+    ptV: f4(3),
     // falloff thresholds on e^(-d/falloff)·vis and the value of each step
-    ptOpt: f2(4),
+    ptOpt: f4(4),
     // shadowMin, soakOwn px, soakOther px, free px
-    ptN: f2(2),
+    ptN: f4(2),
     // normal strength, march stride px
-    ptTint: f2(3),
+    ptTint: f4(3),
     // multiplies the light colour in the surface term
-    ptColor: f2(4),
+    ptColor: f4(4),
     // env.lights.color: one colour for every 'point' / 'spark' light, a = 1 when set
-    ptNear: f2(3),
+    ptNear: f4(3),
     // env.lights.tintNear: extra tint of the surface term next to the light
-    ptQ: f2(4),
+    ptQ: f4(4),
     // falloff levels (0 smooth, −1 three hard steps), fade end, spark light on its carrier, unused
-    spark: f2(4),
+    spark: f4(4),
     // lights of kind 'spark': k, reach × radius, share kept in a lit scene, unused
-    pool: f2(4),
+    pool: f4(4),
     // plain lights as pools in a dark scene: k × darkness, reach × radius, least intensity, own colour
-    ptDith: f2(4),
+    ptDith: f4(4),
     // point falloff dither width, flat levels of the spark, dither between those levels, unused
-    ptBreath: f2(2),
+    ptBreath: f4(2),
     // breath of the 'point' lights' analytic term: amplitude, clock (rad)
-    glowL: f2(2),
+    glowL: f4(2),
     // lights of kind 'glow': gain × intensity, reach × radius
-    ptW: f2(4),
+    ptW: f4(4),
     // wobble of a point light's falloff, of the spark's, pool normal strength (< 0: the lights'), 1 / noise cell px
-    poolQ: f2(4),
+    poolQ: f4(4),
     // pools of plain lights: flat levels (0 = smooth), dither between levels, wobble, unused
     ptArrive: -1,
     // env.lights.arrive: ticks a light that comes on takes to come in (−1 = composite.js default, 9)
-    actor: f2(4),
+    actor: f4(4),
     // least light an actor-band pixel (HERO … ACTOR) receives (env.actorLight), a = on
-    toe: f2(4),
+    toe: f4(4),
     // env.toe: the darkest a lit pixel gets (linear rgb), a = on
-    area: f2(4 * MAX_AREAS),
+    area: f4(4 * MAX_AREAS),
     areaCount: 0,
     // env.areas[]: world x, y of the glow's base, half width, height (px; a pool:
     // its centre, half width, half height) — up to MAX_AREAS (8)
-    areaCol: f2(4 * MAX_AREAS),
+    areaCol: f4(4 * MAX_AREAS),
     // per area: colour × gain × level (linear add at the core level), a = onMaterial share
-    areaK: f2(4 * MAX_AREAS),
+    areaK: f4(4 * MAX_AREAS),
     // per area: shape (0 column, 1 pool), falloff per background band, pool edge wobble, 1 / wobble cell px (0 = 1 / 9)
-    areaLv: f2(3),
+    areaLv: f4(3),
     // env.areaGlow.levels: share of the three levels
-    rim: f2(4),
+    rim: f4(4),
     // env.rim: whole-px step toward the light (x, y), width px, 1 = the foreground takes it too
-    rimCol: f2(4),
+    rimCol: f4(4),
     // rim colour × gain (linear, dimmed by the scene's constant darkness), a = 1 when on
-    rimK: f2(4),
+    rimK: f4(4),
     // share of the neighbour's emissive light, share of the area glow there, 1 + rim.solid (0 = no line), luminance cap (0 = none)
-    rimP: f2(4),
+    rimP: f4(4),
     // rim.plane: px wide on an edge facing the light along x / y (signed toward the light), least member thickness px (0 = off), unused
     playExt: Int32Array.of(-PLAY_FAR, -PLAY_FAR, PLAY_FAR, PLAY_FAR),
     // the play layers' extent, world px inclusive (x0, y0, x1, y1): the rim reads nothing beyond it as an edge (setLayers; no play layer = no limit)
-    fogL: f2(12),
+    fogL: f4(12),
     // fog.layers.bg1 / bg2 / bg3: flat fog colour × (1 − darkFar), a = 1 when set
-    fogLK: f2(12),
+    fogLK: f4(12),
     // per band: 0 the one curve / 1 own density / 2 own fog share, the value, unused × 2
-    post: f2(4),
+    post: f4(4),
     // lut.js: bloom quantum (0 = smooth), dither behind the play plane, unused ×2
-    land: f2(4),
+    land: f4(4),
     // lut.js: share of the bloom that lands on surfaces (env.bloom.land), gain on albedo, cap, unused
     // rigid background: see freezeLight() below and shaders/common.glsl.js HOME_VIEW
     /** @type {any} gbuffer.js scroll classes (set once the pass exists) */
@@ -11757,15 +11794,15 @@ function createResolvedEnv() {
     // > 0: skyGlow[0] is the glow's x at camera 0 and it scrolls with this parallax (env.well)
     skyGlowParY: 0,
     // the same for y when env.well.y is given
-    giFar: f2(4),
+    giFar: f4(4),
     // rgb = constant GI behind the play plane (gi.sky × gi.far × dark), a = 1 when in use
-    frz: f2(4),
+    frz: f4(4),
     // frozen light: 1 / atlas size (texels), on (1 = the composite reads it), unused
-    frzBand: f2(4 * MAX_CLS),
+    frzBand: f4(4 * MAX_CLS),
     // per scroll class: band y (texels), width, height, 1 when the class has a band
     frzOverlay: false,
     // env.shafts.overlay === 'far': every layer reads the far layer's band (known-bad mode)
-    frzBeam: f2(13),
+    frzBeam: f4(13),
     // ctx.shaftBeam of the freeze (home camera 0,0)
     /** @type {WebGLTexture|null} */
     frzTex: null,
@@ -11784,21 +11821,21 @@ function createResolvedEnv() {
       mean: 1,
       version: 0
     },
-    darkU: f2(4),
+    darkU: f4(4),
     // env.dark (what map value 255 stands for), darkAmbient, sky scale of the GI, 1 = map in use
-    giSkyL: f2(3),
+    giSkyL: f4(3),
     // env.gi.sky × that sky scale (the composite re-scales the skylight per pixel)
-    ambNear0: f2(3),
-    ambFar0: f2(3),
-    sunColor0: f2(3),
+    ambNear0: f4(3),
+    ambFar0: f4(3),
+    sunColor0: f4(3),
     // play-plane ambient / sun BEFORE env.dark (the shader dims per pixel)
-    skyLv: f2(4),
+    skyLv: f4(4),
     // sky.glow: flat levels (0 = off), dither between levels, radiusY (fraction of the view height; 0 = radius), ramp colours given (0/1)
-    skyRamp: f2(12),
+    skyRamp: f4(12),
     // sky.glow.ramp: linear colour of level 1 … 4
-    toe2: f2(4),
+    toe2: f4(4),
     // toeAlbedo gain, 1 / reference albedo luma, fog.emissiveCut, lower limit of the albedo term
-    ambL: f2(12)
+    ambL: f4(12)
     // ambient.bg1 / bg2 / bg3 × (1 − darkFar), a = 1 when set
   };
 }
@@ -12246,7 +12283,7 @@ function createRenderer(canvas, opts = {}) {
   const batch = new Batch();
   batch.defaultZ = D.Z.ACTOR;
   const fx = new FxBatch();
-  const ui = new UiBatch(W2, H2);
+  const ui2 = new UiBatch(W2, H2);
   let gbuffer;
   let extract;
   let composite;
@@ -12688,9 +12725,9 @@ function createRenderer(canvas, opts = {}) {
     if (frzSig !== -1 && env === frzEnvRef && frzEpoch === frzEpochSeen && (stats.frame & 15) !== 0) return false;
     frzEnvRef = env;
     frzEpochSeen = frzEpoch;
-    const sg = frozenSig();
-    if (sg === frzSig) return false;
-    frzSig = sg;
+    const sg2 = frozenSig();
+    if (sg2 === frzSig) return false;
+    frzSig = sg2;
     return true;
   }
   function runFreeze() {
@@ -12961,7 +12998,7 @@ function createRenderer(canvas, opts = {}) {
     null;
     batch.init(gl);
     fx.init(gl, bufSize);
-    ui.init(gl);
+    ui2.init(gl);
     createForeign(foreign.sun);
     createForeign(foreign.gi);
     createForeign(foreign.shafts);
@@ -13514,7 +13551,7 @@ function createRenderer(canvas, opts = {}) {
     /** blended primitives after lighting (world space) */
     fx,
     /** screen-space layer after the palette snap */
-    ui,
+    ui: ui2,
     /** @type {string} one of DEBUG_VIEW_NAMES */
     debugView: "final",
     stats,
@@ -13758,7 +13795,7 @@ function createRenderer(canvas, opts = {}) {
       ctx.dt = F[TIME] - F[LAST_TIME];
       batch.clear().resetStyle();
       fx.clear().resetStyle();
-      ui.clear();
+      ui2.clear();
       lightCount = 0;
       inFrame = true;
     },
@@ -13983,14 +14020,14 @@ function createRenderer(canvas, opts = {}) {
       draws++;
       passEnd(P_LUT);
       passBegin(P_UI);
-      if (ui.flush() > 0) draws++;
+      if (ui2.flush() > 0) draws++;
       passEnd(P_UI);
       passBegin(P_PRESENT);
       present.render(
         finalTex,
         viewHasUi(r.debugView) ? (
           /** @type {any} */
-          ui.target.tex[0]
+          ui2.target.tex[0]
         ) : null,
         gbuffer.classes,
         gl.drawingBufferWidth,
@@ -14010,8 +14047,8 @@ function createRenderer(canvas, opts = {}) {
       stats.drawCalls = draws;
       stats.batchInstances = batch.lastCount;
       stats.fxInstances = fx.lastCount;
-      stats.uiInstances = ui.lastCount;
-      stats.instances = batch.lastCount + fx.lastCount + ui.lastCount;
+      stats.uiInstances = ui2.lastCount;
+      stats.instances = batch.lastCount + fx.lastCount + ui2.lastCount;
       stats.lights = lightCount;
       stats.points = composite.pointStats.used;
       stats.pointCandidates = composite.pointStats.candidates;
@@ -14048,7 +14085,7 @@ function createRenderer(canvas, opts = {}) {
       if (!capTarget) capTarget = createTarget(gl, { width: W2, height: H2, attachments: [{}] });
       present.compose(src, viewHasUi(v) ? (
         /** @type {any} */
-        ui.target.tex[0]
+        ui2.target.tex[0]
       ) : null, gbuffer.classes, capTarget);
       gl.readPixels(0, 0, W2, H2, gl.RGBA, gl.UNSIGNED_BYTE, data);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -14460,7 +14497,7 @@ function createRenderer(canvas, opts = {}) {
       }
       batch.dispose();
       fx.dispose();
-      ui.dispose();
+      ui2.dispose();
       gbuffer.dispose();
       extract.dispose();
       composite.dispose();
@@ -14504,7 +14541,7 @@ function captureToDataURL(cap, scale = 1, canvas2d) {
 }
 var PAD3, PLAY_FAR, DEFAULT_WIDTH, DEFAULT_HEIGHT, GI_GUARD_DEFAULT, DEBUG_VIEW_NAMES, LIGHT_PASS_SLOTS, PASS_REGISTRY, PASS_NEUTRAL_WHITE, getLightPass, num4, set3, EMPTY4, AMBIENT_CEILING, AREA_GREY, WHITE3, RIM_SOLID, RIM_PLANE, lumaOf, warnedFarWell, PT_T, PT_V, GI_FAR, BLOOM_LAND, BLOOM_LAND_GAIN;
 var init_renderer = __esm({
-  "16bit-coding-art/261218_YouTube_\uCF54\uB529\uC601\uC0C1_1920x1080_A04/03_\uCF54\uB4DC/src_pixelcore/engine/gfx/renderer.js"() {
+  "engine/gfx/renderer.js"() {
     init_gl();
     init_batch();
     init_palette();
@@ -14597,7 +14634,7 @@ var init_renderer = __esm({
   }
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/loop.js
+// engine/core/loop.js
 var STEP = 1 / 60;
 var MAX_CATCHUP_STEPS = 5;
 function createLoop(opts) {
@@ -14721,10 +14758,10 @@ function createLoop(opts) {
   return loop;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/pixelcore.js
+// engine/pixelcore.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/rng.js
+// engine/core/rng.js
 function makeRng(seed) {
   let a = seed >>> 0;
   const next = () => {
@@ -14759,13 +14796,13 @@ function hashString(str) {
 }
 var createCellSample = () => ({ f1: 9, f2: 9, id: 0, dx: 0, dy: 0 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/period.js
+// engine/core/period.js
 var TAU = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/math.js
+// engine/core/math.js
 var TAU2 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/events.js
+// engine/core/events.js
 function createEvents() {
   const map = /* @__PURE__ */ new Map();
   let any = [];
@@ -14797,7 +14834,7 @@ function createEvents() {
     onAny(fn) {
       any = [...any, fn];
       return () => {
-        any = any.filter((f2) => f2 !== fn);
+        any = any.filter((f4) => f4 !== fn);
       };
     },
     emit(type, payload) {
@@ -14829,7 +14866,7 @@ function createEvents() {
   return bus;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/core/input.js
+// engine/core/input.js
 var BASE_ACTIONS = Object.freeze(["left", "right", "up", "down", "confirm", "cancel", "pause"]);
 var DIR_KEYS = {
   ArrowLeft: ["left"],
@@ -15374,7 +15411,7 @@ function createInput(opts = {}) {
   return input;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/pixelcore.js
+// engine/pixelcore.js
 init_renderer();
 init_depth();
 init_palette();
@@ -15383,11 +15420,11 @@ init_batch();
 init_governor();
 init_gl();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/arealight.js
+// engine/gfx/arealight.js
 init_scale();
 init_lightenv();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/shade.js
+// engine/gfx/shade.js
 init_depth();
 init_material();
 init_scale();
@@ -15397,11 +15434,11 @@ for (let i = 0; i < 256; i++) {
   s2l[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/arealight.js
+// engine/gfx/arealight.js
 var TAU3 = Math.PI * 2;
 var POS = new Float32Array(128);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/pixelcore.js
+// engine/pixelcore.js
 init_lightenv();
 init_composite();
 init_fx();
@@ -15411,7 +15448,7 @@ init_gi();
 init_shafts();
 init_bloom();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/grid.js
+// engine/world/grid.js
 var TILE = Object.freeze({
   EMPTY: 0,
   SOLID: 1,
@@ -15456,7 +15493,7 @@ var DEFAULT_LEGEND = Object.freeze({
   )
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/bake.js
+// engine/world/bake.js
 init_pixelbuf();
 init_scale();
 init_depth();
@@ -15464,7 +15501,7 @@ var BEHIND_Z = DEPTH.behind;
 var BACK_WALL_Z = DEPTH.Z.WALL - 0.04;
 var EDGE_SOLID = Object.freeze({ top: true, bottom: true, left: true, right: true });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/camera.js
+// engine/world/camera.js
 init_scale();
 var CAMERA_LENGTHS = Object.freeze([
   "FOCUS_OFFSET_Y",
@@ -15487,7 +15524,7 @@ var CAMERA_LENGTHS = Object.freeze([
   "SHAKE_MAX_Y"
 ]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/registry.js
+// engine/world/registry.js
 function createRegistry(name) {
   const map = /* @__PURE__ */ new Map();
   return {
@@ -15524,7 +15561,7 @@ function createRegistry(name) {
 }
 var entities = createRegistry("entity");
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/stack.js
+// engine/world/stack.js
 init_depth();
 init_gbuffer();
 var HAZE_DAY = Object.freeze({ floor: Object.freeze({ near: 0.1, far: 0.42 }), hue: 0.5, form: 0.5, keepShade: 0.5 });
@@ -15540,12 +15577,12 @@ var LIGHT_DAY = Object.freeze({
   shafts: Object.freeze({ enabled: true, intensity: 0.6, levels: 3, sky: 0.15, streak: Object.freeze({ contrast: 0.3 }) })
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/lanes.js
+// engine/world/lanes.js
 init_depth();
 var LANE_SCALES = Object.freeze([1, 0.75, 0.5]);
 var P2 = new Float32Array(2);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/world/blockout.js
+// engine/world/blockout.js
 init_scale();
 init_lightenv();
 init_palette();
@@ -15558,27 +15595,27 @@ var PLAN_FIELDS = Object.freeze(["wind", "wave", "ripple", "noise", "pulse", "di
 var PLAN_ROLES = Object.freeze(["mass", "opening", "accent", "light"]);
 var PLAN_EDGES = Object.freeze(["wobble", "chip", "scallop", "step"]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/cliff.js
+// engine/paint/cliff.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-shape.js
+// engine/paint/form-shape.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-frame.js
-init_scale();
-init_pixelbuf();
-
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/surface.js
-init_scale();
-
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-material.js
+// engine/paint/form-frame.js
 init_scale();
 init_pixelbuf();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/pattern.js
+// engine/paint/surface.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-material.js
+// engine/paint/form-material.js
+init_scale();
+init_pixelbuf();
+
+// engine/paint/pattern.js
+init_scale();
+
+// engine/paint/form-material.js
 var PATTERN_CELLS = Object.freeze({
   courses: Object.freeze([18, 8]),
   boards: Object.freeze([34, 5]),
@@ -15593,11 +15630,11 @@ var PATTERN_CELLS = Object.freeze({
 });
 var WEAR_O = Object.freeze({});
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-surface.js
+// engine/paint/form-surface.js
 init_depth();
 var SHADE_L = Object.freeze([-0.5, -1]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/surface.js
+// engine/paint/surface.js
 var LN = 6;
 var CS = 16;
 var cX = new Int32Array(CS).fill(2147483647);
@@ -15631,7 +15668,7 @@ var BAND_CUT = Object.freeze([
 ]);
 var BN_LIGHT = Object.freeze([-0.5, -1]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/form-frame.js
+// engine/paint/form-frame.js
 var D2R = Math.PI / 180;
 var BN_LIGHT2 = Object.freeze([-0.5, -1]);
 var C3 = Object.freeze([0.3, 0.72]);
@@ -15641,24 +15678,24 @@ var C6 = Object.freeze([0.11, 0.27, 0.45, 0.64, 0.83]);
 var HT = Object.freeze([0.4, 0.75]);
 var FACE = Object.freeze([-0.55, -0.6, 0, -0.8, 0.55, -0.6, -0.8, -0.15, 0.8, -0.15, 0, 0, -0.45, -0.2, 0.2, 0.4]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/cliff.js
+// engine/paint/cliff.js
 var FC_SIZE = Object.freeze([17, 28]);
 var FC_NONE = Object.freeze({});
 var FACE2 = Object.freeze([-0.55, -0.6, 0, -0.8, 0.55, -0.6, -0.8, -0.15, 0.8, -0.15, 0, 0, -0.45, -0.2, 0.2, 0.4]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/noise.js
+// engine/paint/noise.js
 init_scale();
 var CLUMP = createCellSample();
 var DEFAULT_BOUNDS = Object.freeze([4, 10, 19]);
 var TS_NONE = Object.freeze({});
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/hang.js
+// engine/paint/hang.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/scatter.js
+// engine/paint/scatter.js
 var SS_OUT = new Float32Array(3);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/plate.js
+// engine/paint/plate.js
 init_scale();
 var POLY_XS = new Float64Array(256);
 var FORM_A = new Uint16Array(0);
@@ -15666,10 +15703,10 @@ var FORM_B = new Uint16Array(0);
 var FORM_L = new Int32Array(0);
 var FORM_W = new Float32Array(0);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/backdrop.js
+// engine/paint/backdrop.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/dither.js
+// engine/paint/dither.js
 var BAYER4 = Object.freeze([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]);
 var BAYER8 = (() => {
   const m2 = [0, 2, 3, 1], out = new Float32Array(64);
@@ -15677,55 +15714,55 @@ var BAYER8 = (() => {
   return out;
 })();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/prop.js
+// engine/paint/prop.js
 init_pixelbuf();
 init_depth();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/compose-recipe.js
+// engine/paint/compose-recipe.js
 init_scale();
 init_pixelbuf();
 var RECIPE_KNOBS = Object.freeze({ wide: [0.84, 1.2], tall: [0.84, 1.2], lean: [-1, 1], sag: [0, 1], wear: [0, 1], tone: [-1, 1, "int"] });
 var NEUTRAL = Object.freeze({ wide: 1, tall: 1, lean: 0, sag: 0, wear: 0.5, tone: 0 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/compose-field.js
+// engine/paint/compose-field.js
 init_scale();
 init_pixelbuf();
 var THIN2 = Object.freeze([0.5, 1]);
 var SOFT_TILT = Object.freeze([0.6, -0.3]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/emissive.js
+// engine/paint/emissive.js
 init_scale();
 init_batch();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/shape.js
+// engine/paint/shape.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/air.js
+// engine/paint/air.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/gfx/reflect.js
+// engine/gfx/reflect.js
 init_scale();
 init_material();
 var BAYER42 = Uint8Array.of(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/calm.js
+// engine/paint/calm.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/clock.js
+// engine/paint/clock.js
 var BAYER43 = Object.freeze([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/frame.js
+// engine/paint/frame.js
 init_scale();
 var UNLIT = Object.freeze({ unlit: true });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/tree.js
+// engine/paint/tree.js
 init_scale();
 var RING_TILT = Object.freeze([0.45, 0.8]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/room.js
+// engine/paint/room.js
 var SURF = Object.freeze({ NONE: 0, BACK: 1, FLOOR: 2, CEIL: 3, LEFT: 4, RIGHT: 5 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/build.js
+// engine/paint/build.js
 init_scale();
 var ZERO2 = Object.freeze([0, 0]);
 var CANVAS_TILT = Object.freeze([0.35, 0.75]);
@@ -15737,7 +15774,7 @@ var ENV_TILT = Object.freeze([
   Object.freeze([0.82, 0.58, 0.3, 0.05, -0.4, -0.7])
 ]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/heapfloor.js
+// engine/paint/heapfloor.js
 init_scale();
 var TILT = Object.freeze([0.4, 0.75]);
 var ROUND = Object.freeze([0.35, 0.75]);
@@ -15754,19 +15791,19 @@ var CUM_TILT = Object.freeze([
   Object.freeze([0.82, 0.56, 0.28, 0, -0.44, -0.72])
 ]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/ink.js
+// engine/paint/ink.js
 init_scale();
 var UNLIT2 = Object.freeze({ unlit: true });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/paint/rimbake.js
+// engine/paint/rimbake.js
 init_scale();
 var OCC_DX = Int8Array.of(1, -1, 0, 0, 1, 1, -1, -1);
 var OCC_DY = Int8Array.of(0, 0, 1, -1, 1, -1, 1, -1);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/phys/tilemap.js
+// engine/phys/tilemap.js
 var { EMPTY: EMPTY5, SOLID, ONEWAY, LADDER, SLOPE_R, SLOPE_L, HAZARD, WATER, WATER_SURFACE, CRUMBLE, BREAKABLE } = TILE;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/phys/mover.js
+// engine/phys/mover.js
 init_scale();
 var PLATFORMER_FEEL = Object.freeze({
   /** Collision box. 1×2 tiles so the body fits 1-tile gaps; the drawn figure can be a few px taller. */
@@ -15892,13 +15929,13 @@ var FEEL_LENGTHS = Object.freeze([
   "SWIM_JUMP"
 ]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/phys/ride.js
+// engine/phys/ride.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/phys/verlet.js
+// engine/phys/verlet.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/phys/particles.js
+// engine/phys/particles.js
 var DEG = Math.PI / 180;
 var NO_STYLES = Object.freeze({});
 var FX_POINT_STRIDE2 = 6;
@@ -15906,45 +15943,45 @@ var PBUF_N = 256;
 var pbuf = new Float32Array(PBUF_N * FX_POINT_STRIDE2);
 var WARM_OUT = new Float32Array(1);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/core.js
+// engine/live/core.js
 init_scale();
 init_depth();
 init_batch();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/field.js
+// engine/live/field.js
 init_scale();
 var TAU4 = Math.PI * 2;
 var O2 = new Float32Array(2);
 var FIELD_KINDS = Object.freeze(["wind", "wave", "ripple", "noise", "pulse", "disturb"]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/core.js
+// engine/live/core.js
 var TAU5 = Math.PI * 2;
 var OUT = new Float32Array(2);
 var NO_STYLE = makeStyle({});
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/life.js
+// engine/live/life.js
 init_scale();
 var FX_RESET = Object.freeze({ blend: "alpha", lit: false, gain: 1, z: 0, air: false, on: null, absorb: 1 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/bridge.js
+// engine/live/bridge.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/foliage.js
+// engine/live/foliage.js
 init_batch();
 init_depth();
 init_scale();
 var TAU6 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/hang.js
+// engine/live/hang.js
 init_batch();
 init_depth();
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/lamps.js
+// engine/live/lamps.js
 init_scale();
 init_palette();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/spring.js
+// engine/anim/spring.js
 var TAU7 = Math.PI * 2;
 var SPRING = Object.freeze({
   /** squash & stretch: one visible overshoot */
@@ -15972,7 +16009,7 @@ var SPRING = Object.freeze({
 });
 var OUT2 = new Float64Array(2);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/lamps.js
+// engine/live/lamps.js
 init_batch();
 init_depth();
 var FLICKER = Object.freeze({
@@ -15991,10 +16028,10 @@ var FIXTURES = Object.freeze({
 });
 var TAU8 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/hang.js
+// engine/live/hang.js
 var TAU9 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/critters.js
+// engine/live/critters.js
 init_batch();
 init_depth();
 init_scale();
@@ -16030,18 +16067,18 @@ var POSES = {
   }
 };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/ambience.js
+// engine/live/ambience.js
 init_scale();
 var TAU11 = Math.PI * 2;
 var FX_LOOP = Object.freeze({ blend: "add", lit: false, gain: 1, z: 0, air: true, on: null, absorb: 1 });
 var FX_OFF = Object.freeze({ blend: "alpha", lit: false, gain: 1, z: 0, air: false, on: null, absorb: 1 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/movers.js
+// engine/live/movers.js
 init_batch();
 init_depth();
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/painted.js
+// engine/live/painted.js
 init_pixelbuf();
 init_depth();
 init_scale();
@@ -16050,19 +16087,19 @@ var DEG2 = Math.PI / 180;
 var O22 = new Float32Array(2);
 var TS = { n: 0, m: new Uint8Array(0), d: new Uint8Array(0), use: new Uint8Array(0), on: 0, src: new Int32Array(0), u: new Float32Array(0), v: new Float32Array(0), om: new Uint8Array(0), od: new Uint8Array(0) };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/movers.js
+// engine/live/movers.js
 var TAU13 = Math.PI * 2;
 var V0 = new Float64Array(8);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/live/rides.js
+// engine/live/rides.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/water.js
+// engine/fxkit/water.js
 init_batch();
 init_depth();
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/emitters.js
+// engine/fxkit/emitters.js
 init_scale();
 init_batch();
 init_depth();
@@ -16107,13 +16144,13 @@ var PUFFS = (
 );
 var PUFF_PRESETS = Object.freeze(Object.keys(PUFFS));
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/water.js
+// engine/fxkit/water.js
 var TAU15 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/collide.js
+// engine/fxkit/collide.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/plane.js
+// engine/fxkit/plane.js
 init_scale();
 init_batch();
 var KINDS = Object.freeze({
@@ -16124,7 +16161,7 @@ var KINDS = Object.freeze({
 var OUT3 = new Float32Array(2);
 var TAU16 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/fxkit/cells.js
+// engine/fxkit/cells.js
 init_depth();
 init_scale();
 var CELL2 = Object.freeze({ EMPTY: 0, SOLID: 1, SAND: 2, WATER: 3, SMOKE: 4, FIRE: 5 });
@@ -16133,11 +16170,11 @@ var INTO_SAND = 1 << EMPTY6 | 1 << WATER2 | 1 << SMOKE;
 var INTO_WATER = 1 << EMPTY6 | 1 << SMOKE;
 var INTO_SMOKE = 1 << EMPTY6;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/chain.js
+// engine/anim/chain.js
 init_scale();
 var WIND = new Float32Array(2);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/gait.js
+// engine/anim/gait.js
 init_scale();
 var GAITS = Object.freeze({
   /** left, right */
@@ -16163,7 +16200,7 @@ function createFootSample() {
   return { x: 0, y: 0, planted: true, swing: 0, stanceT: 0 };
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/creature.js
+// engine/anim/creature.js
 init_scale();
 var TAU17 = Math.PI * 2;
 var SAMPLES2 = 48;
@@ -16171,24 +16208,24 @@ var SX = new Float64Array(SAMPLES2 + 1);
 var SY = new Float64Array(SAMPLES2 + 1);
 var SL = new Float64Array(SAMPLES2 + 1);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/actors.js
+// engine/anim/actors.js
 init_scale();
 var TAU18 = Math.PI * 2;
 var FS = createFootSample();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/flight.js
+// engine/anim/flight.js
 init_scale();
 var TAU19 = Math.PI * 2;
 var createPathSample = () => ({ x: 0, y: 0, tx: 1, ty: 0, curv: 0 });
 var PS = createPathSample();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/gloss.js
+// engine/anim/gloss.js
 var NS = new Float64Array(3);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/shadow.js
+// engine/anim/shadow.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/sheet.js
+// engine/anim/sheet.js
 var VIEWS = Object.freeze({
   front: Math.PI / 2,
   threeQuarter: Math.PI / 4,
@@ -16227,10 +16264,10 @@ var actorFigure = (name) => FIGS.get(name);
 var actorSnapshot = (name) => SNAPS.get(name);
 var actorBoxes = () => BOXES;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/body.js
+// engine/anim/body.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/readable.js
+// engine/anim/readable.js
 init_scale();
 var FIGURE_MIN_H = Object.freeze({ hero: 24, actor: 14, subject: 40, crowd: 10, tiny: 6, closeup: 80 });
 var FACE_MIN_H = 24;
@@ -16705,28 +16742,28 @@ function checkActorsLit(img, o = {}) {
   return out;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/body.js
+// engine/anim/body.js
 init_batch();
 init_depth();
 var TAU20 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/plan.js
+// engine/anim/plan.js
 init_batch();
 init_depth();
 init_scale();
 var TAU21 = Math.PI * 2;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/keys.js
+// engine/anim/keys.js
 var SLOT = new Float64Array(2);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/cloth.js
+// engine/anim/cloth.js
 var TAU22 = Math.PI * 2;
 var NONE = Object.freeze({});
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/tiny.js
+// engine/anim/tiny.js
 var NONE2 = Object.freeze({});
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/states.js
+// engine/anim/states.js
 init_scale();
 init_batch();
 init_depth();
@@ -16736,7 +16773,7 @@ var G_OF = new Uint8Array([0, 1, 2, 3, 3, 3, 4, 5]);
 var BODY_STATES = Object.freeze(["idle", "travel", "air", "land", "slide", "wall", "climb", "sit", "swim"]);
 var BS = Object.freeze({ PHASE: 0, CLIMB: 1, AIRK: 2, LANDK: 3, SPEEDK: 4, TIME: 5, SWIM: 9, K: 10, STRIDE: 11, TURN: 12 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/bodyplan.js
+// engine/anim/bodyplan.js
 init_scale();
 var TAU24 = Math.PI * 2;
 var Q_PITCH = 8;
@@ -16748,11 +16785,11 @@ var Q_EAR = 13;
 var Q_SIZE = 14;
 var QUAD_POSE = Object.freeze({ FEET: 0, PITCH: Q_PITCH, LIFT: Q_LIFT, SY: Q_SY, TAIL: Q_TAIL, HEAD: Q_HEAD, EAR: Q_EAR, SIZE: Q_SIZE });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/anim/motion.js
+// engine/anim/motion.js
 var TAU25 = Math.PI * 2;
 var MOTION_EASES = Object.freeze(["sine", "linear", "hold", "bounce", "in", "out"]);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/ui/font.js
+// engine/ui/font.js
 var SYM = Object.freeze({
   left: "\u25C0",
   right: "\u25B6",
@@ -17138,33 +17175,33 @@ var FONT_UI = buildUiFont();
 var FONT_BOLD = buildBoldFont(FONT_UI);
 var FONT_TINY = buildTinyFont();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/ui/ui.js
+// engine/ui/ui.js
 init_scale();
 function uiUnit(src) {
   return Math.max(1, Math.round(scaleOf(src).k));
 }
 var SCALED = /* @__PURE__ */ new WeakMap();
-function scaleUi(ui, unit = uiUnit(ui)) {
+function scaleUi(ui2, unit = uiUnit(ui2)) {
   const u = Math.max(1, Math.round(unit));
-  if (u === 1) return ui;
-  let m = SCALED.get(ui);
-  if (!m) SCALED.set(ui, m = /* @__PURE__ */ new Map());
+  if (u === 1) return ui2;
+  let m = SCALED.get(ui2);
+  if (!m) SCALED.set(ui2, m = /* @__PURE__ */ new Map());
   let s = m.get(u);
   if (!s) {
     s = {
       unit: u,
-      base: ui,
+      base: ui2,
       get width() {
-        return Math.floor((ui.width ?? frameScale().w) / u);
+        return Math.floor((ui2.width ?? frameScale().w) / u);
       },
       get height() {
-        return Math.floor((ui.height ?? frameScale().h) / u);
+        return Math.floor((ui2.height ?? frameScale().h) / u);
       },
-      rect: (x, y, w, h, c, a) => ui.rect(x * u, y * u, w * u, h * u, c, a),
-      px: (x, y, c, a) => ui.rect(Math.round(x) * u, Math.round(y) * u, u, u, c, a),
-      bitmap: (bits, w, h, x, y, c, a, sc = 1) => ui.bitmap(bits, w, h, Math.round(x) * u, Math.round(y) * u, c, a, sc * u),
-      clip: (x, y, w, h) => ui.clip(x * u, y * u, w * u, h * u),
-      unclip: () => ui.unclip()
+      rect: (x, y, w, h, c, a) => ui2.rect(x * u, y * u, w * u, h * u, c, a),
+      px: (x, y, c, a) => ui2.rect(Math.round(x) * u, Math.round(y) * u, u, u, c, a),
+      bitmap: (bits, w, h, x, y, c, a, sc = 1) => ui2.bitmap(bits, w, h, Math.round(x) * u, Math.round(y) * u, c, a, sc * u),
+      clip: (x, y, w, h) => ui2.clip(x * u, y * u, w * u, h * u),
+      unclip: () => ui2.unclip()
     };
     m.set(u, s);
   }
@@ -17251,10 +17288,10 @@ var ICONS = Object.freeze({
   marker: makeIcon(".###./#####/##.##/#####/.###.")
 });
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/ui/uimock.js
+// engine/ui/uimock.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/mix.js
+// engine/audio/mix.js
 var open = /* @__PURE__ */ new WeakMap();
 function isOfflineContext(ctx) {
   return !!ctx && typeof /** @type {any} */
@@ -17278,7 +17315,7 @@ function plug(src, dest) {
   open.set(dest, a);
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/synth.js
+// engine/audio/synth.js
 var noiseCache = /* @__PURE__ */ new WeakMap();
 function noiseBuffer(ctx) {
   let b = noiseCache.get(ctx);
@@ -17306,18 +17343,18 @@ function tone(ctx, out, type, t, f0, f1, dur, peak, attack = 4e-3) {
   return o;
 }
 function noise(ctx, out, ftype, t, f0, f1, q, dur, peak, attack = 3e-3, offset = 0) {
-  const s = ctx.createBufferSource(), f2 = ctx.createBiquadFilter(), g = ctx.createGain();
+  const s = ctx.createBufferSource(), f4 = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noiseBuffer(ctx);
   s.loop = true;
-  f2.type = ftype;
-  f2.Q.value = q;
-  f2.frequency.setValueAtTime(Math.max(10, f0), t);
-  if (f1 !== f0) f2.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
+  f4.type = ftype;
+  f4.Q.value = q;
+  f4.frequency.setValueAtTime(Math.max(10, f0), t);
+  if (f1 !== f0) f4.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(8e-4, t + dur);
-  plug(s, f2);
-  plug(f2, g);
+  plug(s, f4);
+  plug(f4, g);
   plug(g, out);
   s.start(t, offset % 0.9);
   s.stop(t + dur + 0.02);
@@ -17557,16 +17594,16 @@ function startSynthLoop(ctx, dest, id, opts) {
   const [ftype, freq, q, level, hz, lfoHz, lfoDepth] = loopFor(id);
   const g = (opts && opts.gain !== void 0 ? opts.gain : 1) * level;
   const t = ctx.currentTime + 1e-3;
-  const s = ctx.createBufferSource(), f2 = ctx.createBiquadFilter(), out = ctx.createGain();
+  const s = ctx.createBufferSource(), f4 = ctx.createBiquadFilter(), out = ctx.createGain();
   s.buffer = noiseBuffer(ctx);
   s.loop = true;
-  f2.type = ftype;
-  f2.frequency.value = freq;
-  f2.Q.value = q;
+  f4.type = ftype;
+  f4.frequency.value = freq;
+  f4.Q.value = q;
   out.gain.setValueAtTime(0, t);
   out.gain.linearRampToValueAtTime(g, t + 0.08);
-  plug(s, f2);
-  plug(f2, out);
+  plug(s, f4);
+  plug(f4, out);
   plug(out, dest);
   s.start(t);
   let o = null;
@@ -17587,7 +17624,7 @@ function startSynthLoop(ctx, dest, id, opts) {
     lfo.frequency.value = lfoHz;
     lg.gain.value = lfoDepth;
     plug(lfo, lg);
-    lg.connect(f2.frequency);
+    lg.connect(f4.frequency);
     lfo.start(t);
   }
   let stopped = false;
@@ -17624,10 +17661,10 @@ function envGain(ctx, t, a, peak, len, rel) {
   g.gain.setTargetAtTime(0, Math.max(t + a, t + len), rel / 4);
   return g;
 }
-function osc(ctx, out, type, f2, t, stop, detune = 0) {
+function osc(ctx, out, type, f4, t, stop, detune = 0) {
   const o = ctx.createOscillator();
   o.type = type;
-  o.frequency.setValueAtTime(Math.max(1, f2), t);
+  o.frequency.setValueAtTime(Math.max(1, f4), t);
   if (detune) o.detune.setValueAtTime(detune, t);
   plug(o, out);
   o.start(t);
@@ -17636,45 +17673,45 @@ function osc(ctx, out, type, f2, t, stop, detune = 0) {
 }
 var V = {
   // plucked string: bright attack, a low-pass that closes as it decays
-  pluck: { len: 0.3, play(ctx, out, t, f2, len, g) {
+  pluck: { len: 0.3, play(ctx, out, t, f4, len, g) {
     const rel = 0.18, end = t + len + rel;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = 2;
-    lp.frequency.setValueAtTime(Math.min(16e3, f2 * 8), t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(80, f2 * 1.5), t + len + rel);
+    lp.frequency.setValueAtTime(Math.min(16e3, f4 * 8), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(80, f4 * 1.5), t + len + rel);
     const e = envGain(ctx, t, 4e-3, 0.16 * g, 0.02, len + rel);
     plug(lp, e);
     plug(e, out);
-    osc(ctx, lp, "sawtooth", f2, t, end + 0.05);
-    osc(ctx, lp, "triangle", f2 * 2, t, end + 0.05);
+    osc(ctx, lp, "sawtooth", f4, t, end + 0.05);
+    osc(ctx, lp, "triangle", f4 * 2, t, end + 0.05);
     return len + rel;
   } },
   // round bass: saw under a low low-pass, plus a sine an octave down
-  bass: { len: 0.28, play(ctx, out, t, f2, len, g) {
+  bass: { len: 0.28, play(ctx, out, t, f4, len, g) {
     const rel = 0.08, end = t + len + rel;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = 4;
-    lp.frequency.setValueAtTime(Math.min(4e3, f2 * 6), t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(60, f2 * 2), t + Math.min(0.2, len));
+    lp.frequency.setValueAtTime(Math.min(4e3, f4 * 6), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(60, f4 * 2), t + Math.min(0.2, len));
     const e = envGain(ctx, t, 6e-3, 0.22 * g, len, rel);
     plug(lp, e);
     plug(e, out);
-    osc(ctx, lp, "sawtooth", f2, t, end + 0.05);
-    osc(ctx, e, "sine", f2 / 2, t, end + 0.05);
+    osc(ctx, lp, "sawtooth", f4, t, end + 0.05);
+    osc(ctx, e, "sine", f4 / 2, t, end + 0.05);
     return len + rel;
   } },
   // square lead with a slow vibrato
-  lead: { len: 0.25, play(ctx, out, t, f2, len, g) {
+  lead: { len: 0.25, play(ctx, out, t, f4, len, g) {
     const rel = 0.06, end = t + len + rel;
     const e = envGain(ctx, t, 0.01, 0.09 * g, len, rel);
     plug(e, out);
-    const o = osc(ctx, e, "square", f2, t, end + 0.05);
+    const o = osc(ctx, e, "square", f4, t, end + 0.05);
     const l = ctx.createOscillator(), lg = ctx.createGain();
     l.frequency.value = 5.5;
     lg.gain.setValueAtTime(0, t);
-    lg.gain.linearRampToValueAtTime(f2 * 0.012, t + Math.min(0.3, len));
+    lg.gain.linearRampToValueAtTime(f4 * 0.012, t + Math.min(0.3, len));
     plug(l, lg);
     lg.connect(o.frequency);
     l.start(t);
@@ -17682,47 +17719,47 @@ var V = {
     return len + rel;
   } },
   // soft pad: two detuned saws, slow attack and release
-  pad: { len: 1.2, play(ctx, out, t, f2, len, g) {
+  pad: { len: 1.2, play(ctx, out, t, f4, len, g) {
     const rel = 0.6, end = t + len + rel;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = 0.7;
-    lp.frequency.value = Math.min(6e3, f2 * 3);
+    lp.frequency.value = Math.min(6e3, f4 * 3);
     const e = envGain(ctx, t, Math.min(0.35, len * 0.4), 0.07 * g, len, rel);
     plug(lp, e);
     plug(e, out);
-    osc(ctx, lp, "sawtooth", f2, t, end + 0.05, -7);
-    osc(ctx, lp, "sawtooth", f2, t, end + 0.05, 7);
+    osc(ctx, lp, "sawtooth", f4, t, end + 0.05, -7);
+    osc(ctx, lp, "sawtooth", f4, t, end + 0.05, 7);
     return len + rel;
   } },
   // bell: a sine plus an inharmonic partial, long decay
-  bell: { len: 0.1, play(ctx, out, t, f2, len, g) {
+  bell: { len: 0.1, play(ctx, out, t, f4, len, g) {
     const dec = 1.4 + len, end = t + dec;
     const e1 = envGain(ctx, t, 2e-3, 0.14 * g, 2e-3, dec);
     plug(e1, out);
     const e2 = envGain(ctx, t, 2e-3, 0.06 * g, 2e-3, dec * 0.4);
     plug(e2, out);
-    osc(ctx, e1, "sine", f2, t, end + 0.05);
-    osc(ctx, e2, "sine", f2 * 2.76, t, end + 0.05);
+    osc(ctx, e1, "sine", f4, t, end + 0.05);
+    osc(ctx, e2, "sine", f4 * 2.76, t, end + 0.05);
     return dec;
   } },
   // organ: octave-stacked sines, flat sustain
-  organ: { len: 0.4, play(ctx, out, t, f2, len, g) {
+  organ: { len: 0.4, play(ctx, out, t, f4, len, g) {
     const rel = 0.05, end = t + len + rel;
     const e = envGain(ctx, t, 0.01, 0.08 * g, len, rel);
     plug(e, out);
-    osc(ctx, e, "sine", f2, t, end + 0.05);
-    osc(ctx, e, "sine", f2 * 2, t, end + 0.05);
-    osc(ctx, e, "triangle", f2 / 2, t, end + 0.05);
+    osc(ctx, e, "sine", f4, t, end + 0.05);
+    osc(ctx, e, "sine", f4 * 2, t, end + 0.05);
+    osc(ctx, e, "triangle", f4 / 2, t, end + 0.05);
     return len + rel;
   } },
   // bowed string: a saw through a body resonance, slow bow attack, delayed vibrato, a little bow noise
-  bowed: { len: 0.6, play(ctx, out, t, f2, len, g) {
+  bowed: { len: 0.6, play(ctx, out, t, f4, len, g) {
     const rel = 0.16, end = t + len + rel;
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = 1.2;
-    lp.frequency.value = Math.min(9e3, f2 * 5);
+    lp.frequency.value = Math.min(9e3, f4 * 5);
     const body = ctx.createBiquadFilter();
     body.type = "peaking";
     body.frequency.value = 900;
@@ -17732,41 +17769,41 @@ var V = {
     plug(lp, body);
     plug(body, e);
     plug(e, out);
-    const o = osc(ctx, lp, "sawtooth", f2, t, end + 0.05), o2 = osc(ctx, lp, "sawtooth", f2, t, end + 0.05, 4);
+    const o = osc(ctx, lp, "sawtooth", f4, t, end + 0.05), o2 = osc(ctx, lp, "sawtooth", f4, t, end + 0.05, 4);
     const l = ctx.createOscillator(), lg = ctx.createGain();
     l.frequency.value = 5.2;
     lg.gain.setValueAtTime(0, t);
     lg.gain.setValueAtTime(0, t + Math.min(0.15, len * 0.5));
-    lg.gain.linearRampToValueAtTime(f2 * 9e-3, t + Math.min(0.4, len));
+    lg.gain.linearRampToValueAtTime(f4 * 9e-3, t + Math.min(0.4, len));
     plug(l, lg);
     lg.connect(o.frequency);
     lg.connect(o2.frequency);
     l.start(t);
     l.stop(end + 0.05);
-    noise(ctx, e, "bandpass", t, f2 * 3, f2 * 3, 1.5, len + rel * 0.5, 0.05, Math.min(0.08, len * 0.3));
+    noise(ctx, e, "bandpass", t, f4 * 3, f4 * 3, 1.5, len + rel * 0.5, 0.05, Math.min(0.08, len * 0.3));
     return len + rel;
   } },
   // drums: freq (if > 0) tunes the body
-  kick: { len: 0.25, play(ctx, out, t, f2, len, g) {
-    const f0 = f2 > 0 ? f2 : 140;
+  kick: { len: 0.25, play(ctx, out, t, f4, len, g) {
+    const f0 = f4 > 0 ? f4 : 140;
     tone(ctx, out, "sine", t, f0, f0 * 0.32, len, 0.75 * g, 2e-3);
     noise(ctx, out, "lowpass", t, 2400, 300, 0.7, 0.03, 0.2 * g, 1e-3);
     return len;
   } },
-  snare: { len: 0.16, play(ctx, out, t, f2, len, g) {
+  snare: { len: 0.16, play(ctx, out, t, f4, len, g) {
     noise(ctx, out, "bandpass", t, 2600, 1400, 0.8, len, 0.45 * g, 1e-3, 0.4);
-    tone(ctx, out, "triangle", t, f2 > 0 ? f2 : 200, (f2 > 0 ? f2 : 200) * 0.7, len * 0.6, 0.25 * g, 1e-3);
+    tone(ctx, out, "triangle", t, f4 > 0 ? f4 : 200, (f4 > 0 ? f4 : 200) * 0.7, len * 0.6, 0.25 * g, 1e-3);
     return len;
   } },
   // hand clap: three quick noise bursts a few ms apart, then a short room tail
-  clap: { len: 0.14, play(ctx, out, t, f2, len, g) {
-    const fc = f2 > 0 ? f2 : 1500;
+  clap: { len: 0.14, play(ctx, out, t, f4, len, g) {
+    const fc = f4 > 0 ? f4 : 1500;
     for (let k = 0; k < 3; k++) noise(ctx, out, "bandpass", t + k * 0.011, fc, fc, 1.1, 0.02, 0.38 * g, 1e-3, 0.13 * k);
     noise(ctx, out, "bandpass", t + 0.03, fc, fc * 0.7, 0.9, len, 0.2 * g, 2e-3, 0.5);
     return len + 0.03;
   } },
-  hat: { len: 0.05, play(ctx, out, t, f2, len, g) {
-    noise(ctx, out, "highpass", t, f2 > 0 ? f2 : 7e3, f2 > 0 ? f2 : 7e3, 0.9, len, 0.22 * g, 1e-3, 0.7);
+  hat: { len: 0.05, play(ctx, out, t, f4, len, g) {
+    noise(ctx, out, "highpass", t, f4 > 0 ? f4 : 7e3, f4 > 0 ? f4 : 7e3, 0.9, len, 0.22 * g, 1e-3, 0.7);
     return len;
   } }
 };
@@ -17777,7 +17814,7 @@ function playVoice(ctx, dest, voice, freq, o = {}) {
   return v.play(ctx, dest, t, freq, Math.max(0.01, o.len ?? v.len), o.gain ?? 1);
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/looper.js
+// engine/audio/looper.js
 var HALF_PI = Math.PI / 2;
 var LOOKAHEAD = 1.5;
 function eqFade(param, t, dur, from, to) {
@@ -17796,7 +17833,7 @@ function eqFade(param, t, dur, from, to) {
 function makeFader(param, initial) {
   let from = initial, to = initial, t0 = 0, dur = 0;
   param.value = initial;
-  const f2 = {
+  const f4 = {
     /** @param {number} t */
     valueAt(t) {
       if (dur <= 0 || t >= t0 + dur) return to;
@@ -17807,7 +17844,7 @@ function makeFader(param, initial) {
     },
     /** @param {number} target @param {number} t @param {number} d */
     fade(target, t, d) {
-      const v = f2.valueAt(t);
+      const v = f4.valueAt(t);
       param.cancelScheduledValues(t);
       eqFade(param, t, d, v, target);
       from = v;
@@ -17819,7 +17856,7 @@ function makeFader(param, initial) {
       return to;
     }
   };
-  return f2;
+  return f4;
 }
 function loopWindow(length, loop, o) {
   const E2 = loop && o.loopEnd && o.loopEnd > 0.1 && o.loopEnd < length ? o.loopEnd : length;
@@ -17942,7 +17979,7 @@ function createLooper(ctx, buffer, dest, o) {
   return looper;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/stream.js
+// engine/audio/stream.js
 var idle = /* @__PURE__ */ new WeakMap();
 var made = /* @__PURE__ */ new WeakMap();
 function acquire(ctx) {
@@ -17978,8 +18015,8 @@ function release(ctx, d) {
   free.push(d);
 }
 function deckStats(ctx) {
-  const f2 = idle.get(ctx);
-  return { made: made.get(ctx) || 0, idle: f2 ? f2.length : 0 };
+  const f4 = idle.get(ctx);
+  return { made: made.get(ctx) || 0, idle: f4 ? f4.length : 0 };
 }
 function createStreamLooper(ctx, url, dest, o) {
   const out = ctx.createGain();
@@ -18182,7 +18219,7 @@ function createStreamLooper(ctx, url, dest, o) {
   return looper;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/offline.js
+// engine/audio/offline.js
 var ONE_SHOTS = /* @__PURE__ */ new Set(["play", "stinger", "duck", "stopv", "note"]);
 async function renderAudioTrace(events, o) {
   const OAC = (
@@ -18410,13 +18447,13 @@ function audioLevels(buf) {
   return { peakDb: pk > 0 ? 20 * Math.log10(pk) : -Infinity, rmsDb: s > 0 ? 10 * Math.log10(s / n) : -Infinity };
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/score.js
+// engine/audio/score.js
 var TICK = 1 / 60;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/sequencer.js
+// engine/audio/sequencer.js
 var TICK2 = 1 / 60;
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/audio/audio.js
+// engine/audio/audio.js
 var BUSES = Object.freeze(["master", "music", "ambience", "sfx", "ui"]);
 var DEFAULT_VOLUMES = Object.freeze({ master: 1, music: 0.8, ambience: 0.8, sfx: 1, ui: 0.9 });
 var SFX_VOICES = 24;
@@ -18500,7 +18537,7 @@ function createAudio(opts = {}) {
     const e = { t: clock(), op, id };
     if (o) {
       const k = {};
-      for (const f2 of TRACE_KEYS) if (o[f2] !== void 0) k[f2] = o[f2];
+      for (const f4 of TRACE_KEYS) if (o[f4] !== void 0) k[f4] = o[f4];
       e.o = k;
     }
     if (h !== void 0) e.h = h;
@@ -19265,15 +19302,15 @@ function createAudio(opts = {}) {
     if (streams(d)) {
       s.last = now;
       s.starts++;
-      let sg = (d.gain !== void 0 ? d.gain : 1) * (o && o.gain !== void 0 ? o.gain : 1) * att;
+      let sg2 = (d.gain !== void 0 ? d.gain : 1) * (o && o.gain !== void 0 ? o.gain : 1) * att;
       let sr = o && o.pitch !== void 0 ? o.pitch : 1;
       if (d.pitchVar) sr *= 1 + (rng2() * 2 - 1) * d.pitchVar;
-      sg *= 1 + (rng2() * 2 - 1) * (d.gainVar !== void 0 ? d.gainVar : 0.05);
+      sg2 *= 1 + (rng2() * 2 - 1) * (d.gainVar !== void 0 ? d.gainVar : 0.05);
       playStreamed(
         id,
         /** @type {SfxDef} */
         d,
-        sg,
+        sg2,
         pan,
         sr,
         now
@@ -19805,9 +19842,9 @@ function createAudio(opts = {}) {
     },
     /** Cross-fade the music to `id` (null = silence). @param {string|null} id @param {{ fade?: number }} [o] */
     playMusic(id, o) {
-      const f2 = o && o.fade !== void 0 ? o.fade : 1.5;
-      if (tracing && !quiet) log("music", id, null, void 0, f2);
-      music.set(id, f2);
+      const f4 = o && o.fade !== void 0 ? o.fade : 1.5;
+      if (tracing && !quiet) log("music", id, null, void 0, f4);
+      music.set(id, f4);
     },
     /** @param {number} [fade] */
     stopMusic(fade = 1.5) {
@@ -19816,9 +19853,9 @@ function createAudio(opts = {}) {
     },
     /** @param {string|null} id @param {{ fade?: number }} [o] */
     playAmbience(id, o) {
-      const f2 = o && o.fade !== void 0 ? o.fade : 2;
-      if (tracing && !quiet) log("amb", id, null, void 0, f2);
-      ambience.set(id, f2);
+      const f4 = o && o.fade !== void 0 ? o.fade : 2;
+      if (tracing && !quiet) log("amb", id, null, void 0, f4);
+      ambience.set(id, f4);
     },
     /**
      * Switch to a scene of the manifest: cross-fade its music + ambience and make its sounds the decoded set
@@ -20151,7 +20188,7 @@ function parseManifest(m) {
   const sfx = m.sfx || {};
   for (const id of Object.keys(sfx)) {
     const d = sfx[id];
-    if (!d || !Array.isArray(d.files) || !d.files.length || !d.files.every((f2) => typeof f2 === "string" && f2)) {
+    if (!d || !Array.isArray(d.files) || !d.files.length || !d.files.every((f4) => typeof f4 === "string" && f4)) {
       errors.push(`sfx.${id}: needs "files": [non-empty strings]`);
       continue;
     }
@@ -20212,10 +20249,10 @@ function patternMatches(man, p, sets) {
   return !!man.sfx[p];
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/app/app.js
+// engine/app/app.js
 init_scale();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/app/debug.js
+// engine/app/debug.js
 var WAV_CHUNK = 1 << 20;
 var round1 = (v) => Math.round(v * 10) / 10;
 function plainData(v, depth = 0, seen = /* @__PURE__ */ new Set()) {
@@ -20423,7 +20460,7 @@ function installPageContract(app2, o = {}) {
 }
 var DBG = new Float32Array(2);
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/app/headless.js
+// engine/app/headless.js
 init_scale();
 function makeChain() {
   let chain;
@@ -20536,7 +20573,7 @@ function createNullRenderer(width = frameScale().w, height = frameScale().h) {
   });
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/app/app.js
+// engine/app/app.js
 function parseParams(search = "") {
   const raw = {};
   const s = search.startsWith("?") ? search.slice(1) : search;
@@ -20898,10 +20935,10 @@ ${rows}${b.warnings.length ? `
     }
     if (!app2.fx && renderer.fx && typeof renderer.fx.clear === "function") renderer.fx.clear();
     if (app2.hud && renderer.ui) {
-      const ui = app2.uiUnit > 1 ? scaleUi(renderer.ui, app2.uiUnit) : renderer.ui;
+      const ui2 = app2.uiUnit > 1 ? scaleUi(renderer.ui, app2.uiUnit) : renderer.ui;
       for (let i = lo; i < stack.length; i++) {
         const s = stack[i].scene;
-        if (s.drawUi) s.drawUi(ui, app2);
+        if (s.drawUi) s.drawUi(ui2, app2);
       }
     }
     if (fadeAlpha > 0 && renderer.ui) renderer.ui.rect(0, 0, width, height, fadeColor, fadeAlpha);
@@ -21151,10 +21188,10 @@ ${rows}${b.warnings.length ? `
   return app2;
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/engine/pixelcore.js
+// engine/pixelcore.js
 init_depth();
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/period.js
+// period.js
 var W = 384;
 var H = 216;
 var T = 180;
@@ -21177,9 +21214,9 @@ function hash(i, seed) {
   return (h >>> 0) / 4294967296;
 }
 function nP(x, per, seed) {
-  const i = Math.floor(x), f2 = x - i, v = (k) => hash(mod2(i + k, per), seed);
+  const i = Math.floor(x), f4 = x - i, v = (k) => hash(mod2(i + k, per), seed);
   const p0 = v(-1), p1 = v(0), p2 = v(1), p3 = v(2);
-  return clamp2(p1 + 0.5 * f2 * (p2 - p0 + f2 * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f2 * (3 * (p1 - p2) + p3 - p0))));
+  return clamp2(p1 + 0.5 * f4 * (p2 - p0 + f4 * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f4 * (3 * (p1 - p2) + p3 - p0))));
 }
 function rng(seed) {
   return () => {
@@ -21192,11 +21229,11 @@ function rng(seed) {
 var G = PER(1 / 12);
 var gustAt = (tau) => 0.7 + 0.65 * nP(fract(tau) * G, G, 31);
 var mix = (a, b, k) => {
-  const f2 = (s) => Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k);
-  return f2(16) << 16 | f2(8) << 8 | f2(0);
+  const f4 = (s) => Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k);
+  return f4(16) << 16 | f4(8) << 8 | f4(0);
 };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/world.js
+// world.js
 var ZB = { cloud: 0.955, sun: 0.962, far: 0.92, mid: 0.86, bank: 0.78, water: 0.72, reed: 0.66, road: 0.61 };
 var LP = { cloud: 583, far: 972, mid: 1750, bank: 1750 };
 var REP = { cloud: 1, far: 1, mid: 1, bank: 2 };
@@ -21367,12 +21404,12 @@ var SEGS = [[-1.3, -0.15, 0.05, 0.16], [0.4, 2.3, 0.12, 0.06], [2.75, 4.5, 0.08,
 function bakeBank() {
   const P = LP.bank, s = strip(P, 66, 42, ZB.bank), R2 = rng(91);
   const land = (u) => {
-    let f2 = 0;
+    let f4 = 0;
     for (const [a, b, l, r] of SEGS) {
       const d = mod2(u - Math.round(a * H), P), w = Math.round((b - a) * H);
-      if (d < w) f2 = Math.max(f2, Math.min(sstep(0, l * H, d), sstep(0, r * H, w - d)));
+      if (d < w) f4 = Math.max(f4, Math.min(sstep(0, l * H, d), sstep(0, r * H, w - d)));
     }
-    return f2;
+    return f4;
   };
   for (let x = 138; x <= 292; x++) {
     const u = x - CX, dp = mod2(x - 145, 28);
@@ -21385,9 +21422,9 @@ function bakeBank() {
     s.put(u, 99, 6581382, 0.4, 0.4);
   }
   for (let u = 0; u < P; u++) {
-    const f2 = land(u);
-    if (f2 <= 0) continue;
-    const N = Math.round(P / 9), top = SHORE - Math.round(1.5 + f2 * (6 + 3 * nP(u / P * N, N, 31)));
+    const f4 = land(u);
+    if (f4 <= 0) continue;
+    const N = Math.round(P / 9), top = SHORE - Math.round(1.5 + f4 * (6 + 3 * nP(u / P * N, N, 31)));
     for (let y = top; y < SHORE; y++) {
       const v = (y - top) / Math.max(1, SHORE - top), streak = hash(Math.floor((u + y * 5) / 9), 33 + y % 5);
       const c = v < 0.3 ? 11967100 : v < 0.62 ? streak > 0.5 ? 11046004 : 9601135 : y === SHORE - 1 ? 7038058 : streak > 0.6 ? 9601135 : 8155248;
@@ -21413,8 +21450,8 @@ function bakeBank() {
     const x0 = a * H, x1 = b * H;
     const list = [];
     for (let x = x0 + 5; x < x1 - 6; ) {
-      const f2 = land(Math.round(x)), big = nP((x - x0) / 34 + 5, 9999, Math.round(a * 10) + 60);
-      list.push({ x, r: 3 + 4.6 * big * f2 + 1.4 * R2(), h: (1 + 15 * big * big + 3 * R2()) * f2, t: Math.floor(R2() * 6), bare: R2() < 0.09 && f2 > 0.8, id: list.length + Math.round(a * 100) });
+      const f4 = land(Math.round(x)), big = nP((x - x0) / 34 + 5, 9999, Math.round(a * 10) + 60);
+      list.push({ x, r: 3 + 4.6 * big * f4 + 1.4 * R2(), h: (1 + 15 * big * big + 3 * R2()) * f4, t: Math.floor(R2() * 6), bare: R2() < 0.09 && f4 > 0.8, id: list.length + Math.round(a * 100) });
       x += 4 + 5 * R2();
       if (R2() < 0.07) x += 12 + 16 * R2();
     }
@@ -21632,14 +21669,14 @@ var TUFT = [];
 }
 var FPL = [14269586, 12097134, 9204312];
 var LEAF = [7756868, 9203280, 11570790, 12887676];
-function blade(pb, x, sg, L, r, lean) {
+function blade(pb, x, sg2, L, r, lean) {
   for (let k = 0; k <= L; k++) {
-    const t = k / L, xx = Math.round(x + sg * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = H + 2 - k;
-    pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: -0.2 });
+    const t = k / L, xx = Math.round(x + sg2 * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = H + 2 - k;
+    pb.brush({ nx: sg2 < 0 ? -0.6 : 0.3, ny: -0.2 });
     pb.put(xx, y, t > 0.6 ? LEAF[2] : LEAF[1]);
     if (t < 0.55) pb.put(xx + 1, y, LEAF[0]);
     else {
-      const t2 = Math.min(1, t + 1 / L), nx2 = Math.round(x + sg * r * Math.pow(t2, 1.6) + 0.45 * lean * t2);
+      const t2 = Math.min(1, t + 1 / L), nx2 = Math.round(x + sg2 * r * Math.pow(t2, 1.6) + 0.45 * lean * t2);
       if (nx2 !== xx) pb.put(nx2, y, LEAF[2]);
     }
   }
@@ -21653,11 +21690,11 @@ function drawForeReeds(pb, tau) {
     if (x > W + 40) continue;
     const g = gAt(s.x), lean = (-1.6 - 2.6 * g + 0.9 * Math.sin(TAU26 * (w.f2 + s.ph))) * s.h / 22;
     for (let q = 0; q < s.n; q++) {
-      const u = hash(s.id * 8 + q, 71), sg = q % 2 ? 1 : -1, L = Math.min(23, Math.round(s.h * (0.55 + 0.45 * u))), r = 2 + 6 * hash(s.id * 8 + q, 72);
+      const u = hash(s.id * 8 + q, 71), sg2 = q % 2 ? 1 : -1, L = Math.min(23, Math.round(s.h * (0.55 + 0.45 * u))), r = 2 + 6 * hash(s.id * 8 + q, 72);
       const bx = x + (q - (s.n - 1) / 2) * 2.2;
       for (let k = 0; k <= L; k++) {
-        const t = k / L, xx = Math.round(bx + sg * r * Math.pow(t, 1.7) + lean * t * t), y = H + 1 - k;
-        pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: t > 0.8 ? -0.4 : 0 });
+        const t = k / L, xx = Math.round(bx + sg2 * r * Math.pow(t, 1.7) + lean * t * t), y = H + 1 - k;
+        pb.brush({ nx: sg2 < 0 ? -0.6 : 0.3, ny: t > 0.8 ? -0.4 : 0 });
         pb.put(xx, y, t > 0.72 ? LEAF[3 - q % 2] : t > 0.3 ? LEAF[1] : LEAF[0]);
         if (t < 0.7) pb.put(xx + 1, y, t < 0.35 ? LEAF[0] : LEAF[1]);
       }
@@ -21723,8 +21760,20 @@ function createWorld() {
     }
   };
 }
+function layerOffsets(tau) {
+  return {
+    cloud: layerOff("cloud", tau),
+    far: layerOff("far", tau),
+    mid: layerOff("mid", tau),
+    bank: layerOff("bank", tau),
+    reed: Math.floor(fract(tau * GN) * GT + 0.5) % GT,
+    road: Math.floor(fract(tau) * PTOT),
+    fore: Math.floor(fract(tau * FN) * FT + 0.5) % FT
+  };
+}
+var SWATCH = { sky: SKY[7], reed: GRASS[2] };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/art.js
+// art.js
 var ART = {
   x0: 76,
   y0: 46,
@@ -21909,7 +21958,7 @@ var ART = {
   ]
 };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/bike.js
+// bike.js
 var AL = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/!#$%&()*,-:;<=>?@[]^_{|}~";
 var RGB = ART.pal.map((h) => parseInt(h, 16));
 var SC = 1.5;
@@ -22236,7 +22285,7 @@ function createBike() {
   }
   const GX0 = 130, GX1 = 212, GY0 = 112, GY1 = 152, GW = GX1 - GX0, seenGap = new Uint8Array(GW * (GY1 - GY0));
   let poseKey = -1;
-  const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0] };
+  const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0], body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
   function poncho(pose) {
     if (pose === poseKey) return;
     poseKey = pose;
@@ -22433,6 +22482,20 @@ function createBike() {
     }
     return b / (PTOT / T);
   };
+  const seamInfo = (D, xw) => {
+    let b = Infinity, k = 0;
+    SEAMS.forEach((s, j) => {
+      const e = ((D - (s - xw)) % PTOT + PTOT) % PTOT;
+      if (e < b) {
+        b = e;
+        k = j;
+      }
+    });
+    return [b / (PTOT / T), k];
+  };
+  const gc = /* @__PURE__ */ new Map();
+  for (let i = 0; i < BODY2.col.length; i++) if (BODY2.g[i] === 2 && BODY2.col[i] >= 0) gc.set(BODY2.col[i], (gc.get(BODY2.col[i]) || 0) + 1);
+  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 8165994, cloth: CLOTH[1], pack: PACKC[1] };
   const heave = (tau) => {
     const D = fract(tau) * PTOT;
     return 0.55 * Math.sin(TAU26 * KB * tau) * (0.4 + 0.8 * nP(fract(tau) * per4, per4, 62)) + 0.8 * kick(since(D, FW[0] - W / 2)) + 0.8 * kick(since(D, RW[0] - W / 2));
@@ -22441,6 +22504,7 @@ function createBike() {
     play,
     stat,
     poncho,
+    swatch,
     get mask() {
       return mask;
     },
@@ -22464,7 +22528,12 @@ function createBike() {
       Z2(Z_RIDER);
       blit(LIMB, riderDy);
       for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (under[y * PWD + x]) put(x + PX0, y + PY0 - riderDy, 1908001);
-      poncho(Math.floor(fract(tau) * POSES2 + 1e-6) % POSES2);
+      const pose = Math.floor(fract(tau) * POSES2 + 1e-6) % POSES2, Dw = fract(tau) * PTOT;
+      poncho(pose);
+      stat.body = bodyDy;
+      stat.rider = riderDy;
+      stat.pose = pose;
+      stat.bump = { f: seamInfo(Dw, FW[0] - W / 2), r: seamInfo(Dw, RW[0] - W / 2) };
       const mt = (
         /** @type {Uint8Array} */
         play.mat
@@ -22541,7 +22610,7 @@ function createBike() {
   };
 }
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/light.js
+// light.js
 var FILL = [0.5, 0.545, 0.66];
 var ENV = {
   palette: null,
@@ -22571,7 +22640,7 @@ var ENV = {
   lights: { dither: 0, breath: 0 }
 };
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/palette.js
+// palette.js
 var COLORS = [
   1447453,
   1907746,
@@ -22811,21 +22880,185 @@ var COLORS = [
   16777181
 ];
 
-// 16bit-coding-art/261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/main.js
+// ui.js
+var pad2 = (n) => String(n).padStart(2, "0");
+var mmss = (tick) => {
+  const s = Math.floor(tick / 60);
+  return pad2(Math.floor(s / 60)) + ":" + pad2(s % 60);
+};
+var f2 = (x) => (x < 0 ? "" : " ") + x.toFixed(2);
+var f3 = (x) => (x < 0 ? "" : " ") + x.toFixed(3);
+var sg = (x) => (x > 0 ? "+" : x < 0 ? "\u2212" : "\xB1") + Math.abs(x);
+var hex = (c) => "#" + (c & 16777215).toString(16).padStart(6, "0").toUpperCase();
+var linHex = (lin) => "#" + lin.map((v) => {
+  const c = v <= 31308e-7 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  return Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0");
+}).join("").toUpperCase();
+var esc = (x) => String(x).replace(/[&<>"']/g, (ch) => (
+  /** @type {Record<string, string>} */
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+));
+function createUI({ app: app2, ctl: ctl2, bike: bike2, colors }) {
+  const $ = (id) => (
+    /** @type {HTMLElement} */
+    document.getElementById(id)
+  );
+  const playBtn = $("play"), clock = $("clock"), scrub = (
+    /** @type {HTMLInputElement} */
+    $("scrub")
+  ), con = $("con");
+  const TOTAL = mmss(TICKS);
+  const SUN2 = linHex(ENV.sun.color);
+  const paused = () => !!app2.loop.paused;
+  function setPlaying(play) {
+    if (play && paused()) {
+      app2.releaseTime();
+      app2.loop.pause(false);
+    } else if (!play && !paused()) app2.loop.pause(true);
+    playBtn.textContent = play ? "\u275A\u275A" : "\u25B6";
+  }
+  playBtn.onclick = () => setPlaying(paused());
+  document.querySelectorAll("[data-s]").forEach((b) => {
+    b.onclick = () => {
+      ctl2.speed = parseFloat(
+        /** @type {HTMLElement} */
+        b.dataset.s || "1"
+      );
+      document.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b));
+    };
+  });
+  const seekTick = (t) => {
+    ctl2.tick = (Math.round(t) % TICKS + TICKS) % TICKS;
+    app2.loop.step(0);
+  };
+  scrub.addEventListener("input", () => {
+    ctl2.hold = true;
+    seekTick(Number(scrub.value) / 1e3 * TICKS);
+  });
+  scrub.addEventListener("change", () => {
+    ctl2.hold = false;
+  });
+  addEventListener("keydown", (ev) => {
+    if (ev.target === scrub && ev.code.startsWith("Arrow")) return;
+    if (ev.code === "Space") {
+      ev.preventDefault();
+      setPlaying(paused());
+    } else if (ev.code === "ArrowRight") seekTick(ctl2.tick + 60);
+    else if (ev.code === "ArrowLeft") seekTick(ctl2.tick - 60);
+    else if (ev.key === "f" || ev.key === "F") {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {
+      });
+      else document.exitFullscreen?.();
+    }
+  });
+  const ROWS = [
+    ["\u03C4", "tick / 10800", (s) => f3(s.tau), "\uB8E8\uD504 \uC704\uC0C1 (0 \u2192 1, \uC774\uC74C\uB9E4 \uC5C6\uC74C)"],
+    ["tick", "round(t\xB760) mod 10800", (s) => String(s.tick).padStart(5, " "), "\uBAA8\uB4E0 \uC6C0\uC9C1\uC784\uC740 tick \uD558\uB098\uC758 \uD568\uC218"],
+    ["road", `D = round(\u03C4\xB7${PTOT})`, (s) => `${String(s.off.road).padStart(5, " ")}dot \xB7 ${PTOT / T}dot/s`, "\uB3C4\uB85C \uD750\uB984 (\uBC14\uD034 \uB2FF\uB294 \uC904, \uC6D0\uADFC\uC73C\uB85C \uC904\uB9C8\uB2E4 \uB2E4\uB984)"],
+    ["wheel", `\u03B8 = 2\u03C0\xB7fract(${REV}\u03C4)`, (s) => `${String(Math.round(fract(REV * s.tau) * 360) % 360).padStart(3, " ")}\xB0 \xB7 ${(REV / T).toFixed(2)}rps`, "\uBC14\uD034 \uD68C\uC804 (\uBBF8\uB044\uB7FC \uC5C6\uC74C, \uBC14\uD034\uC0B4 10\uAC1C)"],
+    ["body", "round(.55 sin 2\u03C0\xB7288\u03C4\xB7n + .8\xB7kick)", (s) => `${sg(s.st.body)}dot`, "\uCC28\uCCB4 \uCD9C\uB801\uC784 (\uC5D4\uC9C4 \uB5A8\uB9BC + \uC774\uC74C\uB9E4)"],
+    ["rider", "body(t \u2212 0.09s)", (s) => `${sg(s.st.rider)}dot`, "\uB77C\uC774\uB354\uB294 \uD55C \uBC15\uC790 \uB2A6\uAC8C"],
+    ["pack", "torso + .6\xB7(torso(t \u2212 .40s) \u2212 torso)", (s) => `${sg(s.st.pack[0])}, ${sg(s.st.pack[1])}dot`, "\uBC30\uB0AD\uC740 \uBAB8\uD1B5\uBCF4\uB2E4 \uBC18 \uBC15\uC790 \uB2A6\uAC8C (\uAC00\uB85C, \uC138\uB85C: \uBAB8\uD1B5 \uAE30\uC900)"],
+    ["bump", "e^(\u22127\u0394)\xB7sin 2\u03C0(3.2\u0394)", (s) => `\uC55E ${s.st.bump.f[0].toFixed(1)}s \xB7 \uB4A4 ${s.st.bump.r[0].toFixed(1)}s`, "\uC774\uC74C\uB9E4 \uB118\uC740 \uB4A4 \uC9C0\uB09C \uC2DC\uAC04"],
+    ["flap", `pose = \u230A\u03C4\xB7${POSES2}\u230B`, (s) => `#${String(s.st.pose).padStart(4, "0")}/${POSES2}`, "\uD310\uCD08 \uC790\uC138 (\uCD08\uB2F9 15\uC7A5, \uB5A8\uC5B4\uC9C4 \uB3C4\uD2B8 0)"],
+    ["gust", ".70 + .65\xB7n(\u03C4\xB715)", (s) => f2(s.w.g), "\uB3CC\uD48D (\uD310\uCD08\xB7\uC5B5\uC0C8\uAC00 \uAC19\uC774 \uBC1B\uB294\uB2E4)"],
+    ["sway", "sin 2\u03C0(fract(63\u03C4))", (s) => f2(Math.sin(TAU26 * s.w.wave)), "\uC5B5\uC0C8 \uBB3C\uACB0"],
+    ["layer", "\uAD6C\uB984 .015 \xB7 \uBA3C\uC0B0 .025 \xB7 \uC0B0 .045 \xB7 \uB451 .09", (s) => `${s.off.cloud}\xB7${s.off.far}\xB7${s.off.mid}\xB7${s.off.bank}`, "\uCE35\uB9C8\uB2E4 \uC9C0\uB098\uAC04 \uB3C4\uD2B8 (\uC815\uC218, \uBC18\uC62C\uB9BC)"],
+    ["near", "\uC5B5\uC0C8 .66 \xB7 \uB3C4\uB85C 1 \xB7 \uC55E\uC5B5\uC0C8 1.5", (s) => `${s.off.reed}\xB7${s.off.road}\xB7${s.off.fore}`, "\uAC00\uAE4C\uC6B4 \uCE35 (\uB3C4\uD2B8)"],
+    ["sun", `key (${ENV.sun.dir.join(", ")})\xB7${ENV.sun.intensity}`, () => "SW" + SUN2, "\uB178\uC744 \uD574 \uD558\uB098 + \uD558\uB298 \uCC44\uC6C0\uBE5B (\uADF8\uB298\uC740 \uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
+    ["green", "body.albedo (\uAC00\uC7A5 \uB9CE\uC740 \uCD08\uB85D)", () => "SW" + hex(bike2.swatch.green), "\uCD08\uB85D \uCEE4\uBE0C\uD615 \uCC28\uCCB4 (\uD53D\uC140 \uC544\uD2B8, \uBE5B \uBC1B\uAE30 \uC804)"],
+    ["poncho", "cloth.albedo", () => "SW" + hex(bike2.swatch.cloth), "\uAC80\uC740 \uD310\uCD08\uC6B0\uC758 (\uBE5B \uBC1B\uAE30 \uC804)"],
+    ["sky", "SKY[7] (\uC9C0\uD3C9\uC120 \uC704)", () => "SW" + hex(SWATCH.sky), "\uB178\uC744"]
+  ];
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "tick", "road", "wheel", "body", "rider", "pack", "bump", "flap", "gust", "sway", "layer", "near"]);
+  con.innerHTML = `<span class="c">// riding.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 3 (\uB4A4 \uD48D\uACBD\xB7\uC624\uD1A0\uBC14\uC774\xB7\uC55E \uC5B5\uC0C8) \xB7 \uBC14\uD034 ${REV}\uBC14\uD034/\uB8E8\uD504 \xB7 \uC774\uC74C\uB9E4 ${SEAMS.length} \xB7 <span id="cfps">0</span>fps</span>
+<div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: 384\xD7216 \uB3C4\uD2B8 \xD75 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>
+<span class="c">// \uAE38 \uAE30\uB85D</span>
+<span id="log"></span>`;
+  const valEls = ROWS.map((_, i) => $("v" + i));
+  const cntEl = $("cnt"), ctimeEl = $("ctime"), fpsEl = $("cfps"), logEl = $("log");
+  const prev = [], logLines = [];
+  let imgCount = 1, lastConsole = -1e9, dirty = true, lastTick = -1, lastF = -1, lastR = -1, lastGust = 0;
+  const flash = (el) => {
+    el.classList.remove("chg");
+    void el.offsetWidth;
+    el.classList.add("chg");
+  };
+  function painted() {
+    imgCount++;
+    dirty = true;
+  }
+  function frame(now) {
+    const tick = ctl2.tick, tau = tick / TICKS, st = bike2.stat;
+    if (tick !== lastTick) {
+      lastTick = tick;
+      if (!ctl2.hold) scrub.value = String(Math.round(tau * 1e3));
+      clock.textContent = mmss(tick);
+      const w = windAt(tau), ev = [];
+      if (st.bump.f[1] !== lastF && st.bump.f[0] < 0.2) {
+        if (lastF >= 0) ev.push(`\uB35C\uCEF9 \u2014 \uC55E\uBC14\uD034\uAC00 \uC774\uC74C\uB9E4 #${st.bump.f[1] + 1}\uC744 \uB118\uC74C`);
+        lastF = st.bump.f[1];
+      }
+      if (st.bump.r[1] !== lastR && st.bump.r[0] < 0.2) {
+        if (lastR >= 0) ev.push("\uB35C\uCEF9 \u2014 \uB4B7\uBC14\uD034");
+        lastR = st.bump.r[1];
+      }
+      if (w.g > 1.15 && lastGust <= 1.15) ev.push("\uD718\uC789 \u2014 \uB3CC\uD48D, \uD310\uCD08\uC640 \uC5B5\uC0C8\uAC00 \uD06C\uAC8C \uB215\uB294\uB2E4");
+      lastGust = w.g;
+      if (ev.length && !paused() && !ctl2.hold) {
+        ev.forEach((e) => logLines.push(`[${mmss(tick)}] ${e}`));
+        while (logLines.length > 4) logLines.shift();
+        logEl.textContent = logLines.join("\n");
+        flash(logEl);
+      }
+    }
+    playBtn.textContent = paused() ? "\u25B6" : "\u275A\u275A";
+    if (!dirty || now - lastConsole < 80) return;
+    dirty = false;
+    lastConsole = now;
+    cntEl.textContent = String(imgCount).padStart(6, "0");
+    ctimeEl.textContent = mmss(tick);
+    const fps = Math.round(app2.fps || 0);
+    fpsEl.textContent = paused() || fps < 1 ? "\u2013" : String(fps);
+    const s = { tau, tick, st, w: windAt(tau), off: layerOffsets(tau) };
+    ROWS.forEach((r, i) => {
+      const v = r[2](s);
+      if (v === prev[i]) return;
+      prev[i] = v;
+      const el = valEls[i];
+      if (v.startsWith("SW")) {
+        const h = v.slice(2);
+        el.innerHTML = `<span class="sw" style="background:${h}"></span> ${h}`;
+      } else el.textContent = v;
+      if (!NO_FLASH.has(r[0])) flash(el);
+    });
+  }
+  const loop = (now) => {
+    frame(now);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  return { painted };
+}
+
+// main.js
 setFrame(W, H);
 registerPalette("riding", COLORS);
 var ENV2 = withUrlEnv({ ...ENV, palette: new URLSearchParams(location.search).has("nosnap") ? null : "riding" });
 var world = createWorld();
 var bike = createBike();
+var ctl = { tick: 0, speed: 1, hold: false };
+var ui = null;
 var scene = (app2) => {
-  let tick = 0, drawn = -1;
+  let drawn = -1, acc = 0;
   const paint = () => {
-    if (drawn === tick) return false;
-    const tau = tick / TICKS;
+    if (drawn === ctl.tick) return false;
+    const tau = ctl.tick / TICKS;
     world.draw(tau);
     bike.draw(tau);
     bike.shadow(world.back);
-    drawn = tick;
+    drawn = ctl.tick;
+    if (ui) ui.painted();
     return true;
   };
   return {
@@ -22837,11 +23070,16 @@ var scene = (app2) => {
       app2.setLayers([world.back.toLayer("back", 0.8, [0.5, 0.5]), bike.play.toLayer("play", 0.4, [1, 1]), world.fore.toLayer("fore", 0.24, [1.1, 1.1])]);
     },
     update() {
-      tick = (tick + 1) % TICKS;
+      if (ctl.hold) return;
+      acc += ctl.speed;
+      const n = Math.floor(acc + 1e-9);
+      acc -= n;
+      ctl.tick = (ctl.tick + n) % TICKS;
     },
     /** @param {number} t */
     time(t) {
-      tick = (Math.round(t * 60) % TICKS + TICKS) % TICKS;
+      ctl.tick = (Math.round(t * 60) % TICKS + TICKS) % TICKS;
+      acc = 0;
     },
     /** @param {any} r */
     render(r) {
@@ -22850,7 +23088,7 @@ var scene = (app2) => {
       r.updateLayerRect("play", 100, 60, 180, 140);
       r.updateLayerRect("fore", 0, 130, W, H - 130);
     },
-    inspect: () => ({ warnings: [], loop: T, tick, poncho: { ...bike.stat } }),
+    inspect: () => ({ warnings: [], loop: T, tick: ctl.tick, poncho: { ...bike.stat } }),
     boxes: () => [{ name: "rider", x: 118, y: 76, w: 100, h: 104 }, { name: "bike", x: 113, y: 100, w: 148, h: 95 }]
   };
 };
@@ -22858,8 +23096,8 @@ var app = await createApp({ canvas: (
   /** @type {HTMLCanvasElement} */
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main" });
+ui = createUI({ app, ctl, bike, colors: COLORS.length });
 app.start();
-
 </script>
 </body>
 </html>

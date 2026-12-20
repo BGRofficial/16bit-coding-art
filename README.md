@@ -10,7 +10,7 @@
 | A01 | 운해 — 카르스트 봉우리 위의 하루 (배경음악·바람 소리) | [`261214_YouTube_코딩영상_1920x1080_A01`](261214_YouTube_코딩영상_1920x1080_A01) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A01/03_코드/src/index.html) |
 | A02 | 말티재 — 열두굽이 고갯길의 한낮 | [`261214_YouTube_코딩영상_1920x1080_A02`](261214_YouTube_코딩영상_1920x1080_A02) | [`03_코드/src/index.html`](261214_YouTube_코딩영상_1920x1080_A02/03_코드/src/index.html) |
 | A03 | 모닥불 — 절벽 위 밤하늘 아래 화로대 불멍, 가끔 별똥별 (3분 루프) | [`261216_YouTube_코딩영상_1920x1080_A03`](261216_YouTube_코딩영상_1920x1080_A03) | [`03_코드/src/index.html`](261216_YouTube_코딩영상_1920x1080_A03/03_코드/src/index.html) |
-| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프, pixelcore로 다시 만든 판 v1.1. 전에 직접 짠 v1.4는 `03_코드/98_history`) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src_pixelcore/dist/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/dist/index.html) |
+| A04 | 라이딩 — 노을 강변 길을 달리는 오토바이와 펄럭이는 판초우의 (3분 루프, pixelcore로 다시 만든 판 v1.2. 전에 직접 짠 v1.4는 `03_코드/98_history`) | [`261218_YouTube_코딩영상_1920x1080_A04`](261218_YouTube_코딩영상_1920x1080_A04) | [`03_코드/src_pixelcore/dist/index.html`](261218_YouTube_코딩영상_1920x1080_A04/03_코드/src_pixelcore/dist/index.html) |
 
 ## 맥북에 내려받기
 
@@ -46,6 +46,7 @@ python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩
 - 기본 크기: 480x270 도트 → 1920x1080 (도트 1개 = 4픽셀). A01–A04와 같은 5픽셀 도트를 원하면 384x216
 - 작품마다 엔진 사본(`engine/`, 라이선스 `engine/LICENSE`)이 들어 있어 도구를 업데이트해도 끝난 작품은 그대로입니다
 - pixelcore 도구(Claude 스킬)는 맥 작업 폴더의 `.claude/skills/pixelcore/`에 있고 이 저장소에는 없습니다
+- 페이지에는 직접 짠 작품(A01–A04)과 같은 아래 조작 막대(재생·시각·위치·빠르기)와 콘솔을 넣습니다. 본보기는 A04 라이딩의 `03_코드/src_pixelcore/ui.js`·`index.html`이고, 주소에 `?ui=0`을 붙이면 그림만 보입니다
 - 예외: A04 라이딩은 직접 짠 판 옆에 나란히 만들었다가 지금 판이 된 것이라 `03_코드/src_pixelcore/`에 있습니다
 
 ## 작품 폴더 구조

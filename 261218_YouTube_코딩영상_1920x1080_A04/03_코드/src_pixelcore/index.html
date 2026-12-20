@@ -1,27 +1,64 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>라이딩 (pixelcore판) v1.1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>라이딩 (pixelcore판) v1.2</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
-  /* The renderer draws the low-res frame at the largest whole-number scale that fits the canvas, letterboxed,
-     at device-pixel resolution. The canvas only has to fill the window; no fonts, no external files. */
+  /* 위: 그림(엔진이 캔버스 안에서 가장 큰 정수 배로 그리고 남는 곳은 검게). 아래: 조작 막대와 콘솔 (직접 짠 판 A01–A04와 같은 모양).
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림만. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  canvas {
-    display: block; width: 100vw; height: 100vh; outline: none;
-    image-rendering: pixelated; image-rendering: crisp-edges;
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+           image-rendering: pixelated; image-rendering: crisp-edges; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #17151c; border-top: 2px solid #2f2b38; border-bottom: 2px solid #2f2b38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #f3c39a; }
+  #bar button:focus-visible { outline: 2px solid #f3c39a; }
+  #clock { min-width: 40px; text-align: center; color: #f3c39a; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #f3c39a; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #6c6676; }          /* 주석 */
+  #con .k { color: #e6e2ea; }          /* 변수 이름 */
+  #con .v { color: #f3c39a; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #f3c39a; color: #0e0d12; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
   }
-  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+  #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="pixelcore view"></canvas>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="라이딩 그림"></canvas></div>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <span id="clock">00:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
 <pre id="err"></pre>
 <script>
-  // WebGL2 missing or a startup error: say so on the page instead of a black screen.
+  // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다
   addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
   addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+  if (new URLSearchParams(location.search).get('ui') === '0') document.body.classList.add('bare');
 </script>
 <script type="module" src="main.js"></script>
 </body>

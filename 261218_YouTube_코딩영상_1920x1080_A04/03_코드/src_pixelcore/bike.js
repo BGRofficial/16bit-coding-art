@@ -226,7 +226,7 @@ export function createBike() {
     under[y * PWD + x] = ok ? 1 : 0;
   }
   const GX0 = 130, GX1 = 212, GY0 = 112, GY1 = 152, GW = GX1 - GX0, seenGap = new Uint8Array(GW * (GY1 - GY0));
-  let poseKey = -1; const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0] };
+  let poseKey = -1; const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0], body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
 
   /** 판초 자세 하나: 테두리를 옮겨 안을 채운다 → 언제나 한 덩어리 @param {number} pose */
   function poncho(pose) {
@@ -330,9 +330,15 @@ export function createBike() {
   const KB = PER(1.6), per4 = PER(0.2), per5 = PER(0.25);
   const kick = (/** @type {number} */ dt) => (dt < 0.7 ? Math.exp(-7 * dt) * Math.sin(TAU * 3.2 * dt + 0.6) * 1.9 : 0);
   const since = (/** @type {number} */ D, /** @type {number} */ xw) => { let b = Infinity; for (const s of SEAMS) { const e = (((D - (s - xw)) % PTOT) + PTOT) % PTOT; if (e < b) b = e; } return b / (PTOT / T); };
+  /** 콘솔용: 바퀴가 가장 최근에 넘은 이음매와 그 뒤 지난 초 @param {number} D @param {number} xw @returns {[number, number]} */
+  const seamInfo = (D, xw) => { let b = Infinity, k = 0; SEAMS.forEach((s, j) => { const e = (((D - (s - xw)) % PTOT) + PTOT) % PTOT; if (e < b) { b = e; k = j; } }); return [b / (PTOT / T), k]; };
+  // 차체 초록 견본: 차체에서 가장 많이 쓴 초록 (재질 색)
+  /** @type {Map<number, number>} */ const gc = new Map();
+  for (let i = 0; i < BODY.col.length; i++) if (BODY.g[i] === 2 && BODY.col[i] >= 0) gc.set(BODY.col[i], (gc.get(BODY.col[i]) || 0) + 1);
+  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0x7c9a6a, cloth: CLOTH[1], pack: PACKC[1] };
   const heave = (/** @type {number} */ tau) => { const D = fract(tau) * PTOT; return 0.55 * Math.sin(TAU * KB * tau) * (0.4 + 0.8 * nP(fract(tau) * per4, per4, 62)) + 0.8 * kick(since(D, FW[0] - W / 2)) + 0.8 * kick(since(D, RW[0] - W / 2)); };
 
-  return { play, stat, poncho, get mask() { return mask; }, ponchoSize: [PWD, PHT], under, pack: PACK,
+  return { play, stat, poncho, swatch, get mask() { return mask; }, ponchoSize: [PWD, PHT], under, pack: PACK,
     /** @param {number} tau */
     draw(tau) {
       const b = heave(tau), lag = heave(fract(tau - 0.09 / T) + (tau < 0.09 / T ? 0 : 0)), bodyDy = Math.round(b), riderDy = Math.round(0.9 * lag + 0.35 * Math.sin(TAU * KB * tau - 0.9));
@@ -343,7 +349,9 @@ export function createBike() {
       Z(Z_BODY); blit(BODY, bodyDy); fittings(bodyDy);
       Z(Z_RIDER); blit(LIMB, riderDy);
       for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (under[y * PWD + x]) put(x + PX0, y + PY0 - riderDy, 0x1d1d21);
-      poncho(Math.floor(fract(tau) * POSES + 1e-6) % POSES);
+      const pose = Math.floor(fract(tau) * POSES + 1e-6) % POSES, Dw = fract(tau) * PTOT;
+      poncho(pose);
+      stat.body = bodyDy; stat.rider = riderDy; stat.pose = pose; stat.bump = { f: seamInfo(Dw, FW[0] - W / 2), r: seamInfo(Dw, RW[0] - W / 2) };
       // 판초가 닿는 자리의 그늘: 자락 바로 아래 2도트
       const mt = /** @type {Uint8Array} */ (play.mat);
       for (let y = 1; y < PHT - 3; y++) for (let x = 0; x < PWD; x++) if (mask[y * PWD + x] && !mask[(y + 1) * PWD + x]) for (let d = 1; d <= 2; d++) { const i = (y + PY0 - riderDy + d) * W + x + PX0; if (play.aux[i * 4]) mt[i * 2 + 1] = d === 1 ? 200 : 110; }
