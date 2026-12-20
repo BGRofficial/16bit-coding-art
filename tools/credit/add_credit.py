@@ -4,7 +4,7 @@
 ?ui=0(그림만)에서는 숨겨지므로 영상·캡처 화면은 바뀌지 않는다.
 
 사용:  python3 tools/credit/add_credit.py <index.html> [더 많은 파일 ...]
-       (파일을 그 자리에서 고친다. 이미 띠가 있는 파일은 건너뛴다)
+       (파일을 그 자리에서 고친다. 이미 띠가 있는 파일은 띠 그리는 코드만 지금 credit_band.js로 바꾼다)
 """
 import sys
 from pathlib import Path
@@ -18,11 +18,23 @@ CSS = """  /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_b
   body.bare #credit { display: none; }
 """
 TAG = '<canvas id="credit" role="img" aria-label="© server_7095"></canvas>'
+START = '<script>\n// 저작권 띠:'                    # 넣은 띠 코드의 시작 (바꿀 때 찾는 표시)
+
+
+def update_credit(s: str) -> str:
+    """이미 띠가 있는 페이지: 자리·CSS는 그대로 두고 그리는 코드만 바꾼다."""
+    if s.count(START) != 1:
+        raise ValueError('띠 코드 자리를 하나로 찾지 못함')
+    i = s.index(START) + len('<script>\n')
+    j = s.index('</script>', i)
+    if s[i:j] == JS:
+        raise ValueError('이미 지금 띠 코드')
+    return s[:i] + JS + s[j:]
 
 
 def add_credit(s: str) -> str:
     if 'id="credit"' in s:
-        raise ValueError('이미 띠가 있음')
+        return update_credit(s)
     if s.count('</style>\n</head>') != 1 or s.count('</body>') != 1:
         raise ValueError('</style></head> 또는 </body>를 하나로 찾지 못함')
     if '<div id="stage">' in s:                        # 막대·콘솔이 있는 페이지: #stage 바로 아래
@@ -46,7 +58,8 @@ if __name__ == '__main__':
     for name in sys.argv[1:]:
         p = Path(name)
         try:
-            p.write_text(add_credit(p.read_text(encoding='utf-8')), encoding='utf-8')
-            print('띠 넣음:', p)
+            old = p.read_text(encoding='utf-8')
+            p.write_text(add_credit(old), encoding='utf-8')
+            print('띠 코드 바꿈:' if 'id="credit"' in old else '띠 넣음:', p)
         except ValueError as e:
             print('건너뜀:', p, '-', e)
