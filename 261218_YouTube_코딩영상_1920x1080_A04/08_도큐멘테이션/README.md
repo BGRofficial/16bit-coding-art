@@ -1,5 +1,9 @@
 # 라이딩 — 실행 방법
 
+> **2026-12-20부터 이 문서는 히스토리입니다.** A04의 지금 판은 pixelcore판입니다 → [`README_pixelcore.md`](README_pixelcore.md).
+> 아래는 전에 직접 짠 판 v1.4 설명입니다. 그 코드는 `../03_코드/98_history/index_v1.4_라이딩_891d745.html`, 캡처는 `../07_출력물/캡처/v1.4/`로 옮겼습니다.
+> 본문의 `../03_코드/src/index.html`과 `../07_출력물/캡처/` 경로는 옮기기 전 기준이고, 앱 미리보기 페이지는 이제 pixelcore판을 보여 줍니다.
+
 `../03_코드/src/index.html`을 브라우저(크롬·사파리)로 열면 바로 실행됩니다. 설치할 것은 없습니다.
 앱 미리보기 페이지: https://claude.ai/artifact/8VAWYDW6HfpazE9V5PodFm
 
