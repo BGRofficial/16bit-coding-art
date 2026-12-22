@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>크리스마스 카드 v-1.5</title>
+<style>
+  /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
+     트리를 누르면 사라진다(card.js). 배경음은 왼쪽 아래 반투명 음표 아이콘(#snd)으로 켜고 끈다 — 인트로가 끝난 뒤 나타남 */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); }
+  #stage { position: relative; flex: 1 1 auto; min-height: 96px; overflow: hidden; background: #000; }
+  #view { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+          image-rendering: pixelated; image-rendering: crisp-edges; }
+  body.intro #view { visibility: hidden; }            /* 인트로 동안 아래 그림은 숨김 (트리를 누르면 보임) */
+  #intro { position: absolute; left: 0; top: 0; z-index: 2; display: block; outline: none; touch-action: manipulation;
+           image-rendering: pixelated; image-rendering: crisp-edges; -webkit-tap-highlight-color: transparent; }
+  /* 배경음 음표: 도트 12×11을 정수 배(휴대폰 2배, 큰 화면 3배)로. 누르는 자리는 44px 이상 */
+  #snd { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); bottom: 6px; width: 44px; height: 44px; padding: 8px;
+         box-sizing: border-box; border: 0; background: none; cursor: pointer; opacity: .45; transition: opacity .6s;
+         -webkit-tap-highlight-color: transparent; }
+  #snd svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; overflow: visible; }
+  #snd .slash { display: none; }
+  #snd.off { opacity: .3; }
+  #snd.off .slash { display: inline; }
+  #snd:hover, #snd:focus-visible { opacity: .9; }
+  #snd:focus-visible { outline: 2px solid #ffd76a; outline-offset: -2px; }
+  #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
+  @keyframes sndwait { 50% { opacity: .12; } }
+  #snd.missing { display: none; }
+  body:not(.opened) #snd { opacity: 0; pointer-events: none; transition: none; }   /* 인트로가 다 사라진 뒤(opened) 0.6초에 걸쳐 나타남 */
+  @media (min-width: 1100px) and (min-height: 700px) { #snd { width: 56px; height: 56px; padding: 7px; left: calc(10px + env(safe-area-inset-left)); bottom: 10px; } }
+  @media (prefers-reduced-motion: reduce) { #snd.wait { animation: none; opacity: .9; } }
+  #err { position: fixed; left: 8px; top: 8px; z-index: 9; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  /* 저작권 띠: 그림 아래 검은 띠 (아래 스크립트가 도트로 그림, ?ui=0에선 숨김) */
+  #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
+            background: #000; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: auto; }
+  body.bare #credit { display: none; }
+</style>
+</head>
+<body class="card intro">
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas>
+  <canvas id="intro" role="button" tabindex="0" aria-label="크리스마스 카드: 트리를 누르면 열립니다 (Enter)"></canvas>
+  <button id="snd" type="button" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 1h8v1h-8zM5 2h8v1h-8zM5 3h1v1h-1zM12 3h1v1h-1zM5 4h1v1h-1zM12 4h1v1h-1zM5 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM12 6h1v1h-1zM5 7h1v1h-1zM12 7h1v1h-1zM2 8h4v1h-4zM9 8h4v1h-4zM1 9h5v1h-5zM8 9h5v1h-5zM1 10h5v1h-5zM8 10h5v1h-5zM2 11h3v1h-3zM9 11h3v1h-3z"/><path class="slash" fill="#000" fill-opacity=".55" d="M0 -1h1v1h-1zM1 0h1v1h-1zM2 1h1v1h-1zM3 2h1v1h-1zM4 3h1v1h-1zM5 4h1v1h-1zM6 5h1v1h-1zM7 6h1v1h-1zM8 7h1v1h-1zM9 8h1v1h-1zM10 9h1v1h-1zM11 10h1v1h-1zM12 11h1v1h-1zM13 12h1v1h-1z"/><path fill="#fff" d="M4 0h8v1h-8zM4 1h8v1h-8zM4 2h1v1h-1zM11 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM1 7h4v1h-4zM8 7h4v1h-4zM0 8h5v1h-5zM7 8h5v1h-5zM0 9h5v1h-5zM7 9h5v1h-5zM1 10h3v1h-3zM8 10h3v1h-3z"/><path class="slash" fill="#fff" d="M-1 -1h1v1h-1zM0 0h1v1h-1zM1 1h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1zM4 4h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1zM8 8h1v1h-1zM9 9h1v1h-1zM10 10h1v1h-1zM11 11h1v1h-1zM12 12h1v1h-1z"/></svg></button>
+</div>
+<canvas id="credit" role="img" aria-label="© server_7095"></canvas>
+<pre id="err"></pre>
+<!-- 배경음: 곡 "December Hearth" 반복 한 바퀴(173.614초 = 그림 3바퀴) + 장면 소리(방 공기·창밖 겨울바람·먼 벽난로 타닥)를 미리 섞은 파일 (기본 판과 같음) -->
+<audio id="bgm" src="../../06_사운드/크리스마스트리_BGM_겨울방믹스_December_Hearth.m4a" loop preload="auto"></audio>
+<script>
+  // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다
+  addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
+  addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+  if (new URLSearchParams(location.search).get('ui') === '0') document.body.classList.add('bare');
+</script>
+<script type="module" src="card.js"></script>
+<script>
+// 저작권 띠: 그림 아래의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로
+// 멈추지 않고 일정한 속도로 왼쪽으로 흐른다. 글자는 직접 그린 5×7 도트 글꼴(외부 글꼴 없음).
+// ?ui=0(그림만)에서는 숨긴다. 움직임 줄이기 설정이면 멈춘 채로 둔다.
+(() => {
+  const cv = document.getElementById('credit');
+  if (!cv) return;
+  const root = document.documentElement;
+  if (new URLSearchParams(location.search).get('ui') === '0') {
+    cv.style.display = 'none'; root.style.setProperty('--crh', '0px'); return;
+  }
+  const GLYPH = {             // 8줄: 0–6 글자, 7 밑줄 자리
+    s: ['.....', '.....', '.####', '#....', '.###.', '....#', '####.', '.....'],
+    e: ['.....', '.....', '.###.', '#...#', '#####', '#....', '.###.', '.....'],
+    r: ['.....', '.....', '#.##.', '##..#', '#....', '#....', '#....', '.....'],
+    v: ['.....', '.....', '#...#', '#...#', '#...#', '.#.#.', '..#..', '.....'],
+    _: ['.....', '.....', '.....', '.....', '.....', '.....', '.....', '#####'],
+    7: ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...', '.....'],
+    0: ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.', '.....'],
+    9: ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..', '.....'],
+    5: ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.', '.....'],
+  };
+  const COPY = ['..###..', '.#...#.', '#.###.#', '#.#...#', '#.###.#', '.#...#.', '..###..'];
+  const TEXT = 'server_7095';
+  const H = 13, TOP = 2, GAP = 20;                       // 띠 높이(도트), 글자 위 여백, 한 덩어리 뒤 빈칸
+  const STEP = 1280;                                     // 반응형: 띠 너비 1280px마다 글씨 1배씩 (반올림, 최소 1배)
+                                                         // → 1920px 미만 1배(도트 1개 = 1px, 띠 13px), 1920–3199px 2배, 3200px 이상 3배
+  const C_TEXT = '#e9e4da', C_COPY = '#8a909a', C_SHADOW = '#262a31';
+  const textW = TEXT.length * 6 - 1, copyW = COPY[0].length;
+  const ITEM = copyW + 5 + textW + GAP;                  // 한 칸 = © + 사이 + 글자 + 빈칸 (도트)
+
+  // 한 칸을 작은 캔버스에 도트로 한 번만 그려 둔다 (그림자 1도트 → 글자)
+  const item = document.createElement('canvas');
+  item.width = ITEM; item.height = H;
+  const ic = item.getContext('2d');
+  const plot = (rows, x0, y0, color) => {
+    ic.fillStyle = color;
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') ic.fillRect(x0 + x, y0 + y, 1, 1); });
+  };
+  const paint = (dx, dy, cText, cCopy) => {
+    plot(COPY, dx, TOP + dy, cCopy);
+    for (let i = 0; i < TEXT.length; i++) plot(GLYPH[TEXT[i]], dx + copyW + 5 + i * 6, TOP + dy, cText);
+  };
+  paint(1, 1, C_SHADOW, C_SHADOW);
+  paint(0, 0, C_TEXT, C_COPY);
+
+  const PERIOD = 4;                                     // 한 칸(97도트)이 4초에 지나감 = 초당 24.25도트, 멈춤 없음
+  const SPEED = ITEM / PERIOD;                          // 도트/초 (배율이 커지면 화면 속도도 같은 비율로 커짐)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const ctx = cv.getContext('2d');
+  let k = 1, last = -1;
+
+  function size() {                                       // 도트 1개 = 기기 픽셀 k개 (정수) → 어느 화면에서도 또렷
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(1, Math.round(cv.clientWidth / STEP));   // 글씨는 가장 작게, 아주 넓은 화면에서만 키움
+    k = Math.max(1, Math.round(scale * dpr));
+    const cssH = (H * k / dpr) + 'px';
+    if (cv.style.height !== cssH) { cv.style.height = cssH; root.style.setProperty('--crh', cssH); }
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+    if (cv.width !== w || cv.height !== H * k) { cv.width = w; cv.height = H * k; }
+    last = -1;
+  }
+  function draw(off) {                                    // off: 밀린 양(기기 픽셀, 0..ITEM*k-1)
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const step = ITEM * k;
+    for (let x = -off; x < cv.width; x += step) ctx.drawImage(item, 0, 0, ITEM, H, x, 0, step, H * k);
+  }
+  function offsetAt(sec) {                                // 기기 픽셀 단위로 움직여 고해상도 화면에서도 부드럽게.
+    const n = ITEM * k;                                   // 한 칸만큼 가면 처음과 똑같은 그림 → 이음매 없이 반복
+    return Math.round(((sec % PERIOD) / PERIOD) * n) % n;
+  }
+  let raf = 0;
+  function frame(now) {
+    const off = reduce.matches ? 0 : offsetAt(now / 1000);
+    if (off !== last) { draw(off); last = off; }
+    raf = reduce.matches ? 0 : requestAnimationFrame(frame);
+  }
+  function restart() { size(); if (!raf) raf = requestAnimationFrame(frame); }
+  new ResizeObserver(restart).observe(cv);
+  addEventListener('resize', restart);
+  reduce.addEventListener?.('change', restart);
+  restart();
+  window.__credit = { ITEM, H, PERIOD, SPEED, offsetAt, scale: () => k / (window.devicePixelRatio || 1), draw: (o) => { draw(o); last = o; } };   // 시험용 훅
+})();
+</script>
+</body>
+</html>

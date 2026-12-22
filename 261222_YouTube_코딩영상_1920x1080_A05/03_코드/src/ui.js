@@ -6,6 +6,7 @@
 //   1배속으로 재생하는 동안에는 그림 시계가 소리 시각을 따라간다(소리 한 바퀴 = 그림 3바퀴, 크게 어긋나면 바로, 조금이면 0.25초쯤에 걸쳐).
 //   사람이 그림을 옮기면(스크러버를 놓을 때·화살표·속도를 1배로 되돌릴 때) 소리를 그 자리로 옮긴다. ¼~16배에서는 소리는 1배로 그냥 흐른다.
 // (배경음 블록은 tools/bgm/bgm_player.js 공통 블록 v2를 이 장면 시계(ctl.sec)에 맞춰 옮긴 것)
+// mode 'card'(카드판 card.html): 막대·콘솔 없이 배경음만. ♪ 버튼은 왼쪽 아래 음표 아이콘이라 글자 대신 class(on·off·wait·missing)로 상태를 보인다.
 import { T, BGM_SAMPLES, BGM_LOOPS, BLINKS, FADE, fract, chanA, tierLevel } from './period.js';
 import { TIERS, BALLS, BULB, GLINT, SWATCH, DECO, CANE_C } from './tree.js';
 import { SPRING } from './orn.js';
@@ -23,10 +24,12 @@ const esc = (/** @type {any} */ x) => String(x).replace(/[&<>"']/g, (ch) => /** 
 const wrapHalf = (/** @type {number} */ x) => x - Math.round(x);   // -0.5 ~ 0.5
 
 /**
- * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number, swing: any }} o
+ * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number, swing: any, mode?: 'full' | 'card' }} o
  *   ctl: 장면의 시계 (sec 0 … T초) · speed 배속 · hold 막대를 끄는 동안 멈춤 · swing: 끌어서 튕기는 볼 (orn.js)
+ *   mode: 'full' 막대·콘솔·배경음 (index.html) · 'card' 배경음 음표 아이콘만 (card.html)
  */
-export function createUI({ app, ctl, baked, lights, colors, swing }) {
+export function createUI({ app, ctl, baked, lights, colors, swing, mode = 'full' }) {
+  const card = mode === 'card';
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   const playBtn = $('play'), clock = $('clock'), scrub = /** @type {HTMLInputElement} */ ($('scrub')), con = $('con');
   const bgm = /** @type {HTMLAudioElement} */ ($('bgm')), sndBtn = /** @type {HTMLButtonElement} */ ($('snd'));
@@ -42,21 +45,23 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
   function setPlaying(play) {
     if (play && paused()) { app.releaseTime(); app.loop.pause(false); }   // ?t= 로 멈춰 있었어도 그 자리에서 이어서
     else if (!play && !paused()) app.loop.pause(true);
-    playBtn.textContent = play ? '❚❚' : '▶';
+    if (!card) playBtn.textContent = play ? '❚❚' : '▶';
     syncBgm();
   }
-  playBtn.onclick = () => setPlaying(paused());
-  document.querySelectorAll('[data-s]').forEach((b) => {
-    /** @type {HTMLElement} */ (b).onclick = () => {
-      const was = ctl.speed;
-      ctl.speed = parseFloat(/** @type {HTMLElement} */ (b).dataset.s || '1');
-      document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b));
-      if (ctl.speed === 1 && was !== 1) bgmSeek();   // 1배로 돌아오면 소리를 지금 그림 자리로
-    };
-  });
   const seekSec = (/** @type {number} */ s) => { ctl.sec = ((s % T) + T) % T; app.loop.step(0); bgmSeek(); };
-  scrub.addEventListener('input', () => { ctl.hold = true; ctl.sec = Number(scrub.value) / 1000 * T; app.loop.step(0); });
-  scrub.addEventListener('change', () => { ctl.hold = false; bgmSeek(); });
+  if (!card) {
+    playBtn.onclick = () => setPlaying(paused());
+    document.querySelectorAll('[data-s]').forEach((b) => {
+      /** @type {HTMLElement} */ (b).onclick = () => {
+        const was = ctl.speed;
+        ctl.speed = parseFloat(/** @type {HTMLElement} */ (b).dataset.s || '1');
+        document.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b));
+        if (ctl.speed === 1 && was !== 1) bgmSeek();   // 1배로 돌아오면 소리를 지금 그림 자리로
+      };
+    });
+    scrub.addEventListener('input', () => { ctl.hold = true; ctl.sec = Number(scrub.value) / 1000 * T; app.loop.step(0); });
+    scrub.addEventListener('change', () => { ctl.hold = false; bgmSeek(); });
+  }
   addEventListener('keydown', (ev) => {
     if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
     if (ev.code === 'Space') { ev.preventDefault(); setPlaying(paused()); }
@@ -74,6 +79,16 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
   let bgmBlocked = false;                   // 자동재생이 막혀 첫 입력을 기다리는 중
   let bgmMissing = false;                   // 소리 파일을 못 찾음
   function showBgm() {
+    if (card) {                             // 음표 아이콘: 켬(on, 소리 나는 중) · 끔(off, 사선) · 대기(wait, 깜빡) · 없음(missing)
+      sndBtn.classList.toggle('on', bgmOn && !bgm.paused);
+      sndBtn.classList.toggle('off', !bgmOn || bgmMissing);
+      sndBtn.classList.toggle('wait', bgmOn && bgmBlocked && !bgmMissing);
+      sndBtn.classList.toggle('missing', bgmMissing);
+      sndBtn.setAttribute('aria-pressed', String(bgmOn));
+      sndBtn.setAttribute('aria-label', bgmMissing ? '배경음 파일 없음' : bgmBlocked ? '배경음 대기 중: 화면을 한 번 누르면 시작 (M)' : bgmOn ? '배경음 끄기 (M)' : '배경음 켜기 (M)');
+      sndBtn.title = /** @type {string} */ (sndBtn.getAttribute('aria-label'));
+      return;
+    }
     sndBtn.textContent = bgmMissing ? '♪없음' : !bgmOn ? '♪끔' : bgmBlocked ? '♪대기' : '♪켬';
     sndBtn.classList.toggle('on', bgmOn && !bgm.paused);
     sndBtn.classList.toggle('wait', bgmOn && bgmBlocked && !bgmMissing);
@@ -143,12 +158,12 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
     ['needle', 'NEEDLE[4]',                             () => 'SW' + hex(SWATCH.needle),                                        '솔잎 (병솔 모양 가지, 빛 받기 전)'],
   ];
   const NO_FLASH = new Set(['τ', 'blink', 'A', 'B', 'lamps', 'sound', 'swing']);
-  con.innerHTML =
+  if (!card) con.innerHTML =
     `<span class="c">// xmas.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 4 (뒤 어둠·뒤 가지·앞 가지·볼과 걸린 가지) · 전선 ${TIERS}줄 · 전구 ${baked.bulbs.length} · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
     `</div><span class="c">// 출력: 640×360 도트 ×3 → 1920×1080 · ${colors}색 팔레트 (pixelcore가 도트마다 빛을 계산한 뒤 가장 가까운 색으로)</span>`;
-  const valEls = ROWS.map((_, i) => $('v' + i));
+  const valEls = card ? [] : ROWS.map((_, i) => $('v' + i));
   const cntEl = $('cnt'), ctimeEl = $('ctime'), fpsEl = $('cfps');
   /** @type {string[]} */ const prev = [];
   // 첫 그림은 이 파일이 붙기 전에 이미 그려졌다 → 1부터
@@ -161,6 +176,7 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
   function frame(/** @type {number} */ now) {
     const dt = Math.min(0.1, Math.max(0, (now - (lastNow || now)) / 1000)); lastNow = now;
     follow(dt);
+    if (card) return;                       // 카드판: 막대·콘솔 없음
     const sec = ctl.sec, tau = sec / T;
     if (sec !== lastSec) {
       lastSec = sec;
@@ -192,5 +208,5 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
   const loop = (/** @type {number} */ now) => { frame(now); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   syncBgm();
-  return { painted };
+  return { painted, setPlaying };
 }

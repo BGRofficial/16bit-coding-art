@@ -4,6 +4,7 @@
 // 그림은 처음에 한 번 굽고, 매 틱엔 전구의 빛 세기(emissive)만 바꾼다(createEmitterSwitch). 전구 빛이 볼·솔잎에 비치는 것은 엔진이 계산한다.
 // v1.4: 볼을 끌었다 놓으면 볼과 걸린 가지가 튕긴다(orn.js). 볼·걸린 가지·그 가지의 눈송이는 따로 'orn' 층에 있고 움직일 때만 다시 찍는다.
 // v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
+// 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, T, fract, tierLevel } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
@@ -15,6 +16,7 @@ import { COLORS } from './palette.js';
 setFrame(W, H);
 if (COLORS.length) registerPalette('xmas', COLORS);
 const q = new URLSearchParams(location.search);
+const CARD = document.body.classList.contains('card');
 const ENV = withUrlEnv({ ...BASE, palette: COLORS.length && !q.has('nosnap') ? 'xmas' : null });
 // 솔방울·캔디케인 자리의 씨앗 (v1.5): 기본은 고른 값(DECO.seed). ?deco=<수>로 다른 무작위 배치, ?deco=random이면 열 때마다 새로
 const qDeco = q.get('deco');
@@ -50,7 +52,7 @@ for (let i = 0; i < TIERS; i++) {
 
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다. 배경음이 1배속으로 재생 중이면 소리 시각을 따라간다(ui.js)
 export const ctl = { sec: 0, speed: 1, hold: false };
-/** @type {{ painted: () => void } | null} */ let ui = null;
+/** @type {{ painted: () => void, setPlaying: (play: boolean) => void } | null} */ let ui = null;
 
 /** @param {any} app */
 const scene = (app) => {
@@ -102,7 +104,8 @@ const clock = q.has('cap') ? { raf: (/** @type {(t: number) => void} */ f) => se
 /** @type {any} */ let swing = null;
 const app = await createApp({ canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('view')), width: W, height: H, seed: 1, scenes: { main: scene }, initial: 'main', clock });
 swing = createSwing({ app, baked, view, layer: 'orn' });
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing });
+if (CARD) app.loop.pause(true);   // 카드판: 인트로 동안 멈춤 (createUI가 배경음을 바로 틀지 않게 그 전에). 트리를 누르면 card.js가 ui.setPlaying(true) + app.start()
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, mode: CARD ? 'card' : 'full' });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing };
-app.start();
+/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui };
+if (!CARD) app.start();

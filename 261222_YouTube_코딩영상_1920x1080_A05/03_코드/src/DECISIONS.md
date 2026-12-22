@@ -69,3 +69,14 @@
   goes dark-olive when off) · a branch (reads as a pine brush, not hair) · the right half (v1.4: branches like the rest, no bokeh) · a pulled bauble (the branch bends, nothing tears, the
   shadow follows) · a pinecone (reads as overlapping scales, not stripes) · a candy cane (red stays red after the snap).
 - **Out of scope:** falling snow, a camera move, the photo's exact branches.
+- **Card edition (v-1.5, `card.html` → `card.js` → `card_intro.js` + `main.js`):** a second entry, not a fork of the code.
+  `<body class="card">` makes main.js pause the loop before createUI (so the audio does not try to autoplay) and skip
+  app.start(); ui.js `mode: 'card'` drops the bar and console and shows the sound state as classes on a pixel note icon.
+  The intro is a plain 2D canvas (no engine): one dot = k device pixels, k = round(min(H/216, W/131)), redrawn at ≤ 30 fps.
+  Paper = value-noise height + short fibres, lit from the upper right (normal · L), a soft spot and a vignette, revealed
+  by a delay field from the upper right; 17 warm tones dithered with a 4×4 Bayer matrix. Gold text = hand-drawn 12-row
+  serif caps; the tree = the user's icon reduced to 90 rows (cells ≥ 50 % opaque; thin garland gaps kept when the
+  neighbourhood is mostly tree). Text then icon fade in over 0.5 s each (alpha over the paper, not dither, as asked);
+  a click on the tree box starts the audio inside the gesture (never blocked), unpauses and starts the app, fades text
+  then icon out (0.5 s each), then the canvas opacity (0.5 s), then removes the canvas. Card version `CARD_VERSION`
+  bumps only when these three files change.
