@@ -457,6 +457,139 @@ function paintGlints(pb, bulbs, balls = BALLS) {
 }
 
 // =====================================================================================================
+// 솔방울 4개 · 캔디케인 5개 (v1.5, 사용자 "장식을 추가하고 싶어. 파인콘이라는 솔방울 장식 4개와 캔디케인 5개를 랜덤으로 배치해줘").
+// 자리는 씨앗(DECO.seed)으로 정한 무작위: 앞 가지(손으로 놓은 13개) 줄기 위의 한 점을 골라 거기에 걸고, 볼·눈송이·전구 알을 가리지 않으며
+// 서로 떨어지게(중심 사이 ≥ 72도트) 될 때까지 다시 뽑고, 그런 후보 12개 중 다른 장식과 가장 먼 곳을 고른다(한쪽에 몰리지 않게).
+// 씨앗이 같으면 늘 같은 자리(루프·캡처가 매번 같게).
+// 볼이 걸린 가지(SWING)에 걸리면 그 볼을 끌 때 가지와 같이 내려간다(orn 층), 아니면 play에 굽는다.
+// 깊이: 눈송이와 같은 줄(볼보다 뒤, 솔잎·전구보다 앞), 볼 그늘은 받지 않는다
+export const DECO = { seed: 99, cones: 4, canes: 5, gap: 72, tries: 12 };
+const CONE_C = [0x1e1009, 0x3a2111, 0x55321a, 0x6e4323, 0x8c5a2e, 0xa8743e];   // 솔방울: 틈 → 비늘 몸 → 비늘 끝(밝음)
+const CONE_FROST = 0xd8dccf;                                                    // 비늘 끝에 앉은 서리(하얀 끝)
+export const CANE_C = { white: 0xeee6da, red: 0xc0242b, edge: 0x8e1a20 };
+const MAT_CONE = { receive: 1, gloss: 0 }, MAT_CANE = { receive: 0.9, gloss: 0.35 };
+const ZB_DECO = ZB.flake;
+
+/** 솔방울 하나 (꼭지가 위, 끝이 아래로 매달림). 비늘은 줄마다 반 칸씩 엇갈려 겹친다: 비늘마다 둥근 아래 끝이 밝고,
+ * 그 밑과 옆 비늘 사이는 어두운 틈. 위쪽은 윗줄 비늘 그늘이라 조금 어둡다
+ * @param {PixelBuf} pb @param {{x:number,y:number,len:number,wid:number,frost:boolean,thread:number}} c (x, y) = 몸 맨 위 가운데 */
+function paintCone(pb, c) {
+  const L = c.len, R = c.wid / 2, rh = 5 * L / 38, per = 4;                     // rh: 비늘 줄 높이, per: 보이는 반 둘레의 비늘 수
+  // 반폭: 꼭지 둘레는 둥글고, 위에서 30 %쯤이 가장 넓고, 끝으로 갈수록 가늘어진다
+  const wAt = (/** @type {number} */ v) => Math.pow(Math.sin(Math.PI * clamp(v * 0.9 + 0.06, 0, 1)), 0.62) * (1.1 - 0.55 * v);
+  let wmax = 0; for (let v = 0; v <= 1; v += 0.01) wmax = Math.max(wmax, wAt(v));
+  pb.brush({ occ: OCC_CAST, mat: MAT_CONE, emis: 0, ao: 0 });
+  for (let y = Math.floor(c.y); y <= c.y + L; y++) {
+    const v = (y + 0.5 - c.y) / L, w = wAt(v) * R / wmax;
+    if (w < 0.6) continue;
+    const slope = v < 0.3 ? -0.5 * (0.3 - v) / 0.3 : 0.55 * (v - 0.3) / 0.7;     // 몸 윤곽: 위는 위를, 아래는 아래를 봄
+    for (let x = Math.floor(c.x - w); x <= c.x + w; x++) {
+      const dx = x + 0.5 - c.x; if (Math.abs(dx) > w) continue;
+      const u = dx / w, th = Math.asin(clamp(u, -1, 1));
+      const rf = (y + 0.5 - c.y) / rh, r = Math.floor(rf), f = rf - r;          // 줄 번호, 줄 안 위치(0 위 → 1 아래)
+      const kk = (th + (r % 2 ? Math.PI / per / 2 : 0)) / (Math.PI / per), g = kk - Math.floor(kk), a = Math.abs(g - 0.5) * 2;   // a: 비늘 가운데 0 → 옆 1
+      const fb = 0.92 - 0.5 * a * a;                                            // 비늘 둥근 아래 끝선
+      let col, ny;
+      if (f > fb || (a > 0.82 && f > 0.25)) { col = CONE_C[0]; ny = 0.2; }      // 아래·옆 틈
+      else if (f > fb - 0.34) {                                                 // 비늘 끝 (밝음, 아래·바깥을 봄)
+        col = a < 0.45 ? CONE_C[5] : CONE_C[4]; ny = 0.45;
+        if (c.frost && a < 0.4 && f > fb - 0.2 && hash(r * 13 + Math.floor(kk), 77) > 0.45) col = CONE_FROST;
+      } else { col = f < 0.3 ? CONE_C[2] : CONE_C[3]; ny = -0.3; }              // 비늘 몸 (윗줄 그늘 → 아래로 밝아짐)
+      if (Math.abs(u) > 0.88 && col !== CONE_C[0]) col = mix(col, CONE_C[1], 0.55);   // 옆 가장자리 어둡게(둥근 몸)
+      const nz = Math.sqrt(Math.max(0, 1 - u * u));
+      dot(pb, x, y, col, u * 0.9, clamp(ny * 0.6 + slope, -1, 1), ZB_DECO - 0.004 * nz);
+    }
+  }
+  // 꼭지 (짧은 줄기) + 금실
+  pb.brush({ occ: 0, mat: MAT_CAP });
+  const sx = Math.round(c.x);
+  dot(pb, sx, Math.round(c.y) - 1, CONE_C[2], 0, -0.6, ZB_DECO - 0.002); dot(pb, sx, Math.round(c.y) - 2, CONE_C[3], 0, -0.6, ZB_DECO - 0.002);
+  for (let s = 3; s < c.thread + 2; s++) dot(pb, sx + Math.round(Math.sin(s * 0.2) * 0.6), Math.round(c.y) - s, 0xb89a52, 0.5, 0, ZB_DECO + 0.002);
+  pb.brush({ mat: null, occ: 0 });
+}
+
+/** @typedef {{x:number,y:number,len:number,rc:number,hw:number,dir:number,tilt:number}} Cane (x, y) = 갈고리 맨 위 안쪽(가지에 닿는 곳), len 막대, rc 갈고리 반지름, hw 반굵기, dir 갈고리 쪽(±1), tilt 기울기 */
+/** 캔디케인 가운데 선(0.25도트 간격): 갈고리 끝(짧은 꼬리) → 반원 → 긴 막대 @param {Cane} c @returns {number[][]} */
+function canePath(c) {
+  // 갈고리 위가 (x, y)에 오게, 그 점을 축으로 tilt만큼 기운다
+  const pts = [], cx = c.x, cy = c.y + c.rc - c.hw + 0.5, d = c.dir, tail = c.rc * 0.9;
+  for (let s = tail; s > 0; s -= 0.25) pts.push([cx + d * c.rc, cy + s]);                       // 꼬리 (아래 → 위)
+  for (let t = Math.PI; t >= 0; t -= 0.25 / c.rc) pts.push([cx - d * c.rc * Math.cos(t), cy - c.rc * Math.sin(t)]);   // 반원
+  for (let s = 0; s <= c.len; s += 0.25) pts.push([cx - d * c.rc, cy + s]);                    // 막대 (위 → 아래)
+  const ca = Math.cos(c.tilt), sa = Math.sin(c.tilt);
+  return pts.map(([x, y]) => [c.x + (x - c.x) * ca - (y - c.y) * sa, c.y + (x - c.x) * sa + (y - c.y) * ca]);
+}
+/** 캔디케인 하나: J자(갈고리가 가지 줄기에 걸림), 빨강·흰 줄이 비스듬히 감김. 단면은 둥근 막대(면 방향이 가로로 돌아감)
+ * @param {PixelBuf} pb @param {Cane} c */
+function paintCane(pb, c) {
+  const P = canePath(c);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  pb.brush({ occ: OCC_CAST, mat: MAT_CANE, emis: 0, ao: 0 });
+  for (let y = Math.floor(y0 - c.hw - 1); y <= y1 + c.hw + 1; y++) for (let x = Math.floor(x0 - c.hw - 1); x <= x1 + c.hw + 1; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    let best = 1e9, bi = 0;
+    for (let i = 0; i < P.length; i++) { const e = (P[i][0] - px) ** 2 + (P[i][1] - py) ** 2; if (e < best) { best = e; bi = i; } }
+    const dist = Math.sqrt(best);
+    if (dist > c.hw) continue;
+    const a = P[Math.max(0, bi - 1)], b = P[Math.min(P.length - 1, bi + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const tx = (b[0] - a[0]) / tl, ty = (b[1] - a[1]) / tl, ax = -ty, ay = tx;  // 막대 단면 방향
+    const across = (px - P[bi][0]) * ax + (py - P[bi][1]) * ay, q = across / c.hw;   // -1 … 1
+    const ph = ((bi * 0.25 + across * 1.3) % 7 + 7) % 7;                         // 줄무늬: 7도트마다 빨강 3 · 흰 4, 단면을 따라 비스듬히
+    let col = ph < 3 ? CANE_C.red : CANE_C.white;
+    if (Math.abs(q) > 0.85 && col === CANE_C.red) col = CANE_C.edge;
+    dot(pb, x, y, col, ax * q * 0.95, ay * q * 0.95, ZB_DECO - 0.004 * Math.sqrt(Math.max(0, 1 - q * q)));
+  }
+  pb.brush({ mat: null, occ: 0 });
+}
+
+/**
+ * 자리 뽑기 (씨앗 고정 무작위). 앞 가지 줄기 위 한 점 → 솔방울은 그 아래로 실(5~18도트), 캔디케인은 갈고리를 그 점에 건다
+ * @param {{x:number,y:number,w:number,h:number}[]} bulbs
+ * @returns {{ kind: 'cone'|'cane', branch: number, hx: number, hy: number, c: any, box: number[], mx: number, my: number, far: number, swing?: string }[]}
+ */
+export function placeDeco(bulbs) {
+  const R = rng(DECO.seed), front = BRANCHES.filter((b) => b.layer !== 'mid');
+  /** @type {('cone'|'cane')[]} */ const kinds = [];
+  for (let i = 0; i < DECO.cones; i++) kinds.push('cone');
+  for (let i = 0; i < DECO.canes; i++) kinds.push('cane');
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const out = /** @type {any[]} */ ([]);
+  for (const kind of kinds) {
+    const cand = /** @type {any[]} */ ([]);
+    for (let tries = 0; tries < 4000; tries++) {
+      const br = front[Math.floor(R() * front.length)], P = walk(br.pts, 1), p = P[Math.floor((0.08 + 0.84 * R()) * (P.length - 1))];
+      const hx = Math.round(p.x), hy = Math.round(p.y);
+      let c, box;
+      if (kind === 'cone') {
+        const len = 34 + 8 * R(), wid = len * (0.58 + 0.08 * R()), thread = 5 + Math.round(13 * R());
+        c = { x: hx, y: hy + thread, len, wid, frost: R() < 0.5, thread };
+        box = [hx - wid / 2 - 1, hy, hx + wid / 2 + 1, hy + thread + len + 1];
+      } else {
+        c = { x: hx, y: hy, len: 40 + 12 * R(), rc: 6.5 + 1.5 * R(), hw: 3, dir: R() < 0.5 ? -1 : 1, tilt: (R() - 0.5) * 0.3 };
+        const P2 = canePath(c); box = [1e9, 1e9, -1e9, -1e9];
+        for (const [x, y] of P2) { box[0] = Math.min(box[0], x - 3); box[1] = Math.min(box[1], y - 3); box[2] = Math.max(box[2], x + 3); box[3] = Math.max(box[3], y + 3); }
+      }
+      const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, rad = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
+      if (box[0] < 6 || box[1] < 4 || box[2] > W - 6 || box[3] > H - 4) continue;                         // 화면 안에 다 보이게
+      if (bulbs.some((u) => u.x - 1 <= box[2] && u.x + u.w + 1 >= box[0] && u.y - 1 <= box[3] && u.y + u.h + 1 >= box[1])) continue;   // 전구 알을 가리지 않게
+      if (BALLS.some((b) => Math.abs(b.x - mx) < (box[2] - box[0]) / 2 + 5 && box[1] < b.y - b.r * 0.8 && box[3] > b.y - b.r - b.hook - 8)) continue;   // 볼 걸이 철사도
+      if (BALLS.some((b) => Math.hypot(mx - b.x, my - b.y) < b.r + rad * 0.8 + 6)) continue;            // 볼과 겹치지 않게
+      if (FLAKES.some((f) => Math.hypot(mx - f.x, my - f.y) < f.r + rad * 0.8 + 6)) continue;           // 눈송이와도
+      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < DECO.gap)) continue;                       // 서로 떨어지게
+      // 되는 자리 후보 DECO.tries개 중에서 이미 놓인 장식(볼·눈송이·앞서 놓은 것)과 가장 먼 곳 → 한쪽에 몰리지 않게
+      // (화면 가장자리도 밀어내는 쪽으로 친다: 안 그러면 '가장 먼 곳'이 늘 왼쪽·오른쪽 끝이 된다)
+      const far = Math.min(...out.map((o) => Math.hypot(mx - o.mx, my - o.my)), ...BALLS.map((b) => Math.hypot(mx - b.x, my - b.y) - b.r), ...FLAKES.map((f) => Math.hypot(mx - f.x, my - f.y) - f.r),
+        2 * mx, 2 * (W - mx), 2 * my, 2 * (H - my));
+      cand.push({ kind, branch: br.seed, hx, hy, c, box, mx, my, far });
+      if (cand.length >= DECO.tries) break;
+    }
+    if (cand.length) out.push(cand.reduce((a, b) => (b.far > a.far ? b : a)));
+  }
+  return out;
+}
+
+// =====================================================================================================
 // 끌어서 튕기는 장식 (v1.4, 사용자 "볼 오너먼트를 터치한 채 아래로 끌었다 놓으면 볼과 그걸 건 나무줄기가 탄성으로 튀어 오르게").
 // 볼마다 걸린 가지를 정했다(볼 걸이 끝이 닿는 줄기). 볼·뚜껑·걸이·볼 반사, 그 볼이 걸린 가지, 그 가지에 걸린 눈송이는 play에 굽지 않고
 // 따로 그려 두었다가(위아래 여백 있는 긴 버퍼 → 도트 목록) orn 층에 지금 자리로 찍는다(stampOrn, 움직임은 orn.js).
@@ -622,6 +755,16 @@ export function bakeTree() {
     }
   });
   OY = 0;
+  // 솔방울·캔디케인 (v1.5): 볼이 걸린 가지에 걸린 것은 그 볼과 함께 움직이게(긴 버퍼 → rigid), 나머지는 play에
+  const deco = placeDeco(bulbs);
+  for (const d of deco) {
+    const sw = SWING.findIndex((w) => w.branch === d.branch);
+    const paint = d.kind === 'cone' ? paintCone : paintCane;
+    if (sw < 0) { paint(play, d.c); continue; }
+    OY = PAD.top; const pb = tallBuf(); paint(pb, d.c); OY = 0;
+    elems.push(toElem(pb, sw, 'rigid', bend(SWING[sw], d.hx), []));
+    d.swing = SWING[sw].ball;
+  }
   const still = /** @type {any[]} */ ([]);
   const moved = new Set(SWING.flatMap((w) => w.flakes ?? []));
   FLAKES.forEach((f, fi) => { if (!moved.has(fi)) paintFlake(play, f, bulbs, still); });
@@ -635,5 +778,5 @@ export function bakeTree() {
   const orn = new PixelBuf(W, H); orn.needMat();
   stampOrn(orn, elems, D0, new Array(TIERS).fill(6), { x0: 0, y0: 0, x1: W, y1: H });
   let open = 0; for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open++;
-  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
+  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, deco, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.4 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.4</title>
+<title>크리스마스 트리 v1.5</title>
 <meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -80,7 +80,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -21814,6 +21814,154 @@ function paintGlints(pb, bulbs, balls = BALLS) {
   pb.brush({ emis: 0, occ: 0, mat: null });
   return out;
 }
+var DECO = { seed: 99, cones: 4, canes: 5, gap: 72, tries: 12 };
+var CONE_C = [1970185, 3809553, 5583386, 7226147, 9198126, 11039806];
+var CONE_FROST = 14212303;
+var CANE_C = { white: 15656666, red: 12592171, edge: 9312800 };
+var MAT_CONE = { receive: 1, gloss: 0 };
+var MAT_CANE = { receive: 0.9, gloss: 0.35 };
+var ZB_DECO = ZB.flake;
+function paintCone(pb, c) {
+  const L = c.len, R2 = c.wid / 2, rh = 5 * L / 38, per = 4;
+  const wAt = (v) => Math.pow(Math.sin(Math.PI * clamp2(v * 0.9 + 0.06, 0, 1)), 0.62) * (1.1 - 0.55 * v);
+  let wmax = 0;
+  for (let v = 0; v <= 1; v += 0.01) wmax = Math.max(wmax, wAt(v));
+  pb.brush({ occ: OCC_CAST, mat: MAT_CONE, emis: 0, ao: 0 });
+  for (let y = Math.floor(c.y); y <= c.y + L; y++) {
+    const v = (y + 0.5 - c.y) / L, w = wAt(v) * R2 / wmax;
+    if (w < 0.6) continue;
+    const slope = v < 0.3 ? -0.5 * (0.3 - v) / 0.3 : 0.55 * (v - 0.3) / 0.7;
+    for (let x = Math.floor(c.x - w); x <= c.x + w; x++) {
+      const dx = x + 0.5 - c.x;
+      if (Math.abs(dx) > w) continue;
+      const u = dx / w, th = Math.asin(clamp2(u, -1, 1));
+      const rf = (y + 0.5 - c.y) / rh, r = Math.floor(rf), f4 = rf - r;
+      const kk = (th + (r % 2 ? Math.PI / per / 2 : 0)) / (Math.PI / per), g = kk - Math.floor(kk), a = Math.abs(g - 0.5) * 2;
+      const fb = 0.92 - 0.5 * a * a;
+      let col, ny;
+      if (f4 > fb || a > 0.82 && f4 > 0.25) {
+        col = CONE_C[0];
+        ny = 0.2;
+      } else if (f4 > fb - 0.34) {
+        col = a < 0.45 ? CONE_C[5] : CONE_C[4];
+        ny = 0.45;
+        if (c.frost && a < 0.4 && f4 > fb - 0.2 && hash(r * 13 + Math.floor(kk), 77) > 0.45) col = CONE_FROST;
+      } else {
+        col = f4 < 0.3 ? CONE_C[2] : CONE_C[3];
+        ny = -0.3;
+      }
+      if (Math.abs(u) > 0.88 && col !== CONE_C[0]) col = mix(col, CONE_C[1], 0.55);
+      const nz = Math.sqrt(Math.max(0, 1 - u * u));
+      dot(pb, x, y, col, u * 0.9, clamp2(ny * 0.6 + slope, -1, 1), ZB_DECO - 4e-3 * nz);
+    }
+  }
+  pb.brush({ occ: 0, mat: MAT_CAP });
+  const sx = Math.round(c.x);
+  dot(pb, sx, Math.round(c.y) - 1, CONE_C[2], 0, -0.6, ZB_DECO - 2e-3);
+  dot(pb, sx, Math.round(c.y) - 2, CONE_C[3], 0, -0.6, ZB_DECO - 2e-3);
+  for (let s = 3; s < c.thread + 2; s++) dot(pb, sx + Math.round(Math.sin(s * 0.2) * 0.6), Math.round(c.y) - s, 12098130, 0.5, 0, ZB_DECO + 2e-3);
+  pb.brush({ mat: null, occ: 0 });
+}
+function canePath(c) {
+  const pts = [], cx = c.x, cy = c.y + c.rc - c.hw + 0.5, d = c.dir, tail = c.rc * 0.9;
+  for (let s = tail; s > 0; s -= 0.25) pts.push([cx + d * c.rc, cy + s]);
+  for (let t = Math.PI; t >= 0; t -= 0.25 / c.rc) pts.push([cx - d * c.rc * Math.cos(t), cy - c.rc * Math.sin(t)]);
+  for (let s = 0; s <= c.len; s += 0.25) pts.push([cx - d * c.rc, cy + s]);
+  const ca = Math.cos(c.tilt), sa = Math.sin(c.tilt);
+  return pts.map(([x, y]) => [c.x + (x - c.x) * ca - (y - c.y) * sa, c.y + (x - c.x) * sa + (y - c.y) * ca]);
+}
+function paintCane(pb, c) {
+  const P = canePath(c);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [x, y] of P) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  pb.brush({ occ: OCC_CAST, mat: MAT_CANE, emis: 0, ao: 0 });
+  for (let y = Math.floor(y0 - c.hw - 1); y <= y1 + c.hw + 1; y++) for (let x = Math.floor(x0 - c.hw - 1); x <= x1 + c.hw + 1; x++) {
+    const px = x + 0.5, py = y + 0.5;
+    let best = 1e9, bi = 0;
+    for (let i = 0; i < P.length; i++) {
+      const e = (P[i][0] - px) ** 2 + (P[i][1] - py) ** 2;
+      if (e < best) {
+        best = e;
+        bi = i;
+      }
+    }
+    const dist = Math.sqrt(best);
+    if (dist > c.hw) continue;
+    const a = P[Math.max(0, bi - 1)], b = P[Math.min(P.length - 1, bi + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const tx = (b[0] - a[0]) / tl, ty = (b[1] - a[1]) / tl, ax = -ty, ay = tx;
+    const across = (px - P[bi][0]) * ax + (py - P[bi][1]) * ay, q2 = across / c.hw;
+    const ph = ((bi * 0.25 + across * 1.3) % 7 + 7) % 7;
+    let col = ph < 3 ? CANE_C.red : CANE_C.white;
+    if (Math.abs(q2) > 0.85 && col === CANE_C.red) col = CANE_C.edge;
+    dot(pb, x, y, col, ax * q2 * 0.95, ay * q2 * 0.95, ZB_DECO - 4e-3 * Math.sqrt(Math.max(0, 1 - q2 * q2)));
+  }
+  pb.brush({ mat: null, occ: 0 });
+}
+function placeDeco(bulbs) {
+  const R2 = rng(DECO.seed), front = BRANCHES.filter((b) => b.layer !== "mid");
+  const kinds = [];
+  for (let i = 0; i < DECO.cones; i++) kinds.push("cone");
+  for (let i = 0; i < DECO.canes; i++) kinds.push("cane");
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(R2() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const out = (
+    /** @type {any[]} */
+    []
+  );
+  for (const kind of kinds) {
+    const cand = (
+      /** @type {any[]} */
+      []
+    );
+    for (let tries = 0; tries < 4e3; tries++) {
+      const br = front[Math.floor(R2() * front.length)], P = walk(br.pts, 1), p = P[Math.floor((0.08 + 0.84 * R2()) * (P.length - 1))];
+      const hx = Math.round(p.x), hy = Math.round(p.y);
+      let c, box;
+      if (kind === "cone") {
+        const len = 34 + 8 * R2(), wid = len * (0.58 + 0.08 * R2()), thread = 5 + Math.round(13 * R2());
+        c = { x: hx, y: hy + thread, len, wid, frost: R2() < 0.5, thread };
+        box = [hx - wid / 2 - 1, hy, hx + wid / 2 + 1, hy + thread + len + 1];
+      } else {
+        c = { x: hx, y: hy, len: 40 + 12 * R2(), rc: 6.5 + 1.5 * R2(), hw: 3, dir: R2() < 0.5 ? -1 : 1, tilt: (R2() - 0.5) * 0.3 };
+        const P22 = canePath(c);
+        box = [1e9, 1e9, -1e9, -1e9];
+        for (const [x, y] of P22) {
+          box[0] = Math.min(box[0], x - 3);
+          box[1] = Math.min(box[1], y - 3);
+          box[2] = Math.max(box[2], x + 3);
+          box[3] = Math.max(box[3], y + 3);
+        }
+      }
+      const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, rad = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
+      if (box[0] < 6 || box[1] < 4 || box[2] > W - 6 || box[3] > H - 4) continue;
+      if (bulbs.some((u) => u.x - 1 <= box[2] && u.x + u.w + 1 >= box[0] && u.y - 1 <= box[3] && u.y + u.h + 1 >= box[1])) continue;
+      if (BALLS.some((b) => Math.abs(b.x - mx) < (box[2] - box[0]) / 2 + 5 && box[1] < b.y - b.r * 0.8 && box[3] > b.y - b.r - b.hook - 8)) continue;
+      if (BALLS.some((b) => Math.hypot(mx - b.x, my - b.y) < b.r + rad * 0.8 + 6)) continue;
+      if (FLAKES.some((f4) => Math.hypot(mx - f4.x, my - f4.y) < f4.r + rad * 0.8 + 6)) continue;
+      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < DECO.gap)) continue;
+      const far = Math.min(
+        ...out.map((o) => Math.hypot(mx - o.mx, my - o.my)),
+        ...BALLS.map((b) => Math.hypot(mx - b.x, my - b.y) - b.r),
+        ...FLAKES.map((f4) => Math.hypot(mx - f4.x, my - f4.y) - f4.r),
+        2 * mx,
+        2 * (W - mx),
+        2 * my,
+        2 * (H - my)
+      );
+      cand.push({ kind, branch: br.seed, hx, hy, c, box, mx, my, far });
+      if (cand.length >= DECO.tries) break;
+    }
+    if (cand.length) out.push(cand.reduce((a, b) => b.far > a.far ? b : a));
+  }
+  return out;
+}
 var SWING = [
   { ball: "gold", branch: 2, pin: -40, flakes: [0] },
   // 왼쪽 위 가지(밑동은 화면 왼쪽 밖) + 같은 가지에 걸린 눈송이
@@ -22021,6 +22169,21 @@ function bakeTree() {
     }
   });
   OY = 0;
+  const deco = placeDeco(bulbs);
+  for (const d of deco) {
+    const sw = SWING.findIndex((w) => w.branch === d.branch);
+    const paint = d.kind === "cone" ? paintCone : paintCane;
+    if (sw < 0) {
+      paint(play, d.c);
+      continue;
+    }
+    OY = PAD4.top;
+    const pb = tallBuf();
+    paint(pb, d.c);
+    OY = 0;
+    elems.push(toElem(pb, sw, "rigid", bend(SWING[sw], d.hx), []));
+    d.swing = SWING[sw].ball;
+  }
   const still = (
     /** @type {any[]} */
     []
@@ -22050,7 +22213,7 @@ function bakeTree() {
   stampOrn(orn, elems, D0, new Array(TIERS2).fill(6), { x0: 0, y0: 0, x1: W, y1: H });
   let open2 = 0;
   for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open2++;
-  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open2 / (W * H) } };
+  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, deco, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open2 / (W * H) } };
 }
 
 // orn.js
@@ -22376,10 +22539,12 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: 
     ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774 (\uBCFC\uC774 \uC6C0\uC9C1\uC774\uBA74 \uAC19\uC774 \uB530\uB77C\uAC10)"],
     ["lamps", `${lights}\uC810 \xD7 0.55\xB7k`, (s) => `A ${(0.55 * s.a).toFixed(2)} \xB7 B ${(0.55 * (1 - s.a)).toFixed(2)}`, "\uC904\uB9C8\uB2E4 \uC810 \uC870\uBA85 3\uAC1C: \uBCFC\xB7\uC194\uC78E\uC5D0 \uB178\uB780 \uBE5B (\uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
     ["swing", `D\u2033 = \u2212\u03C9\xB2D \u2212 2\u03B6\u03C9D\u2032`, () => swing3.state().D.map((d) => String(Math.round(d) || 0).padStart(3, " ")).join(""), `\uBCFC 4\uAC1C\uAC00 \uB0B4\uB824\uAC04 \uB3C4\uD2B8 (\uAE08\xB7\uAD6C\uB9AC\xB7\uC0F4\uD398\uC778\xB7\uC8FC\uD669). \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 ${SPRING2.hz}Hz\xB7\u03B6 ${SPRING2.zeta}\uB85C \uD295\uAE40, \uAC78\uB9B0 \uAC00\uC9C0\uB3C4 \uAC19\uC774 \uD728`],
+    ["deco", `rng(${DECO.seed}) \u2192 \uC55E \uAC00\uC9C0 \uC704 \uD55C \uC810`, () => `\uC194\uBC29\uC6B8 ${baked2.deco.filter((d) => d.kind === "cone").length} \xB7 \uCE94\uB514\uCF00\uC778 ${baked2.deco.filter((d) => d.kind === "cane").length}`, `\uC904\uAE30\uC5D0 \uBB34\uC791\uC704\uB85C \uAC78\uAE30 (\uC528\uC557 \uACE0\uC815\uC774\uB77C \uB9E4\uBC88 \uAC19\uC740 \uC790\uB9AC, \uBCFC\uC774 \uAC78\uB9B0 \uAC00\uC9C0\uC758 ${baked2.deco.filter((d) => d.swing).length}\uAC1C\uB294 \uBCFC\uC744 \uB04C\uBA74 \uAC19\uC774 \uC6C0\uC9C1\uC784)`],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`],
     ["bulb", "BULB.body", () => "SW" + hex(BULB.body), `\uB178\uB780 \uC804\uAD6C (\uC18D ${hex(BULB.core)}, \uBE5B ${BULB.emisBody}\u2013${BULB.emisCore}/255)`],
     ["lamp", "LAMP_COLOR", () => "SW" + hex(LAMP_COLOR), `\uC804\uAD6C\uAC00 \uC8FC\uBCC0\uC5D0 \uB0B4\uB9AC\uB294 \uBE5B (\uBC18\uC0AC\uC810 ${GLINT.emisFar}\u2013${GLINT.emisNear})`],
     ["gold", "BALLS[0].base", () => "SW" + hex(BALLS[0].base), "\uAE08 \uBCFC (\uBE5B \uBC1B\uAE30 \uC804)"],
+    ["cane", "CANE_C.red", () => "SW" + hex(CANE_C.red), `\uCE94\uB514\uCF00\uC778 \uBE68\uAC15 (\uD770 \uC904 ${hex(CANE_C.white)}, 7\uB3C4\uD2B8\uB9C8\uB2E4 \uBE68\uAC15 3\xB7\uD770 4)`],
     ["needle", "NEEDLE[4]", () => "SW" + hex(SWATCH.needle), "\uC194\uC78E (\uBCD1\uC194 \uBAA8\uC591 \uAC00\uC9C0, \uBE5B \uBC1B\uAE30 \uC804)"]
   ];
   const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "blink", "A", "B", "lamps", "sound", "swing"]);
@@ -22443,260 +22608,260 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: 
 
 // palette.js
 var COLORS = [
-  263939,
-  461572,
-  593669,
-  1771778,
-  790790,
+  721921,
+  329731,
+  461828,
+  1246978,
+  659462,
+  1772035,
+  856839,
   1184264,
-  922631,
-  2231299,
   1054217,
-  857863,
-  1185801,
+  2231812,
+  923655,
   1382157,
-  2625284,
-  1055753,
-  1317643,
+  1251850,
   2233863,
+  2756869,
+  1121545,
   1710604,
-  1449485,
-  3084804,
-  1646091,
-  1253386,
-  1777426,
-  2039308,
-  1646862,
-  1451020,
-  1778198,
-  3479046,
-  2825480,
-  2171408,
-  1844239,
-  1909785,
-  1648399,
-  2564878,
-  2041368,
-  1976081,
-  3938566,
+  1449228,
+  1646605,
+  1974030,
+  1384972,
+  3282181,
+  1777941,
+  2825224,
+  1843983,
+  4326918,
+  2236943,
+  1909784,
+  1648398,
+  1975825,
+  3742215,
+  2172697,
   3285258,
   2369298,
   2173202,
-  2173465,
-  1911824,
-  2435356,
-  2828306,
-  2305043,
-  2632466,
-  4332808,
-  2305562,
-  2698268,
+  1911568,
+  2762513,
+  2173722,
+  2698002,
+  2305299,
+  2566940,
+  4267529,
+  5310728,
   3745292,
-  2109459,
-  2567956,
-  3026195,
-  4727049,
-  2634262,
-  3092501,
+  2109458,
+  3025939,
+  2437145,
+  2633747,
+  2306836,
   3026973,
-  2372628,
-  2568990,
-  4205326,
+  3158037,
+  4727563,
+  2634522,
+  4205070,
   2897173,
-  5121035,
-  3355671,
-  2570262,
+  2570006,
+  3355927,
+  5187085,
   2832413,
-  3094550,
-  4665103,
-  5515020,
-  3422241,
-  2767896,
-  3619097,
-  3161115,
-  5843726,
-  3031066,
-  5059601,
-  3424026,
-  3882523,
+  6491147,
+  4599311,
+  3160344,
+  2767640,
+  3553310,
+  5646348,
+  3685145,
+  2965273,
+  4993809,
+  3358235,
+  5647889,
   3228444,
-  6237455,
-  3752732,
-  5650193,
-  3426076,
-  6696975,
-  3622945,
+  6237198,
+  7540750,
+  3818011,
+  5453842,
+  4538400,
+  3426077,
+  6238996,
+  3687967,
   4866352,
-  5651734,
-  4146972,
-  3623711,
-  4867111,
-  7090960,
-  4017185,
-  6437905,
+  4147228,
+  5717526,
+  6175250,
+  6828817,
+  3689247,
+  4998955,
+  8655889,
+  4214049,
   5391922,
-  5130540,
-  3952673,
-  6177561,
-  4541982,
-  7550738,
-  4346406,
-  4281378,
-  5851957,
-  6637338,
-  7944723,
-  4871458,
-  7357716,
-  4544553,
-  4610596,
-  6639134,
+  4018209,
+  7354388,
+  6243353,
+  6897684,
+  4608547,
+  4281636,
+  5851958,
+  7879187,
+  6703387,
+  4610085,
+  9771029,
+  7554072,
+  8860199,
   8338709,
-  6311992,
-  7097628,
-  5004330,
-  8732694,
+  6377785,
+  7163421,
+  4938793,
+  8210203,
+  8732950,
   6444593,
   5593170,
-  5005093,
-  6837563,
-  7557662,
+  5005349,
+  10689304,
+  6903356,
   9126679,
+  7688991,
   5333549,
-  8474136,
-  5399848,
-  8932138,
+  8408603,
+  10302242,
+  5531178,
   9520664,
-  8017697,
-  7298113,
-  5662769,
-  5794091,
-  9914650,
-  7822902,
-  9522985,
-  6710851,
-  8543266,
-  6057515,
-  6057525,
-  10308634,
-  7889734,
-  6320687,
-  10245162,
-  10702619,
-  9003557,
-  9722907,
-  7236962,
-  10115641,
-  8415562,
-  6583865,
-  8808508,
-  11096605,
-  6715440,
-  7631435,
-  9529126,
-  10901801,
-  11490590,
-  9006926,
-  7109944,
-  10250788,
-  11362083,
-  11950110,
-  9858862,
-  11362359,
-  8091755,
-  8420432,
-  7504697,
-  9532752,
-  12409631,
-  12018744,
-  10450222,
-  12150055,
-  11170340,
-  12934944,
-  9993047,
-  7965243,
-  8946272,
-  10517062,
-  8880753,
-  12806441,
-  11041843,
-  9275221,
-  13591328,
-  10519131,
-  8557118,
-  9669495,
-  13528876,
-  11698739,
-  11437125,
-  14182434,
-  9801571,
-  11044702,
-  9280578,
-  11439459,
-  14251310,
-  11963211,
-  14970146,
-  12356152,
-  10524023,
-  10524769,
-  11899493,
-  15038764,
-  12686159,
-  13078841,
-  12359529,
-  11247223,
-  10136135,
-  15695664,
-  11445349,
-  11248526,
-  13343310,
-  12754286,
-  13932858,
-  11905144,
-  13214322,
-  13869136,
-  13608245,
-  12562282,
-  13674357,
-  12103576,
-  14394962,
-  12693639,
+  9129254,
+  7363646,
+  11673114,
+  8280609,
+  9980186,
+  5860147,
+  6776390,
+  5991723,
+  9328160,
+  7889474,
+  10374170,
+  10048296,
+  8806693,
+  6320691,
+  11876387,
+  12788254,
+  10833948,
+  10050105,
+  11487272,
+  8480840,
+  7499101,
+  6649647,
+  10117155,
+  9398055,
+  6846777,
+  7697228,
+  11359261,
+  11033652,
+  9006668,
+  11099427,
+  13707553,
+  9858348,
+  11884575,
+  12863273,
+  7241783,
+  8157289,
+  10840870,
+  9467217,
+  12475423,
+  8552018,
+  11887416,
+  8879201,
+  14821666,
+  12084263,
+  10450224,
+  7767866,
+  14174507,
+  9993045,
+  9011824,
+  13197600,
+  11825708,
+  10976309,
+  12937769,
+  8359997,
+  9341272,
+  10518873,
+  9799786,
+  14441779,
+  13985313,
+  11633203,
+  15552046,
+  9735545,
+  11044959,
+  11568711,
+  13007407,
+  13791533,
+  13921372,
+  10064481,
+  9149249,
+  10523252,
+  12290617,
+  14970148,
+  11570787,
+  14839901,
+  12291920,
+  14841901,
+  12031079,
+  13013049,
+  10919271,
+  11246457,
+  15888220,
+  10070343,
+  14714418,
+  13014862,
+  15629872,
+  12556908,
+  15957345,
+  13867322,
+  12035198,
+  11445905,
+  11839598,
+  13672015,
+  13148785,
+  13542452,
+  16550757,
+  14263633,
+  12758407,
+  13740149,
   15049790,
-  12563582,
-  14134392,
-  14986579,
-  12892319,
-  14594426,
-  13351564,
-  13483135,
+  16225404,
+  12890987,
+  12629119,
+  14528312,
+  12629405,
+  14266233,
+  14986323,
+  13481870,
   15118958,
-  13680493,
-  15970628,
-  15054460,
+  14923388,
   15382107,
-  13549988,
-  14009745,
-  15515e3,
-  14272388,
-  14207658,
-  16303177,
-  16172411,
-  15126141,
-  14798495,
-  15191694,
-  14799798,
-  16502142,
-  16699198,
-  15455653,
-  16177046,
-  16439680,
-  15457211,
-  16703650,
-  16770637,
-  16245689,
-  16247243,
+  16036677,
+  13812094,
+  14139285,
+  13681574,
+  15384444,
+  14404503,
+  15058838,
+  15126138,
+  15060620,
+  14994853,
+  14536884,
+  16173697,
+  16567617,
+  15717535,
+  15391160,
+  16505219,
+  16637343,
+  16309937,
+  16770381,
+  16246209,
+  16639664,
   16774836,
-  16776793,
-  16710877,
+  16776537,
+  16710620,
   16776911,
   16777213
 ];
@@ -22706,6 +22871,8 @@ setFrame(W, H);
 if (COLORS.length) registerPalette("xmas", COLORS);
 var q = new URLSearchParams(location.search);
 var ENV2 = withUrlEnv({ ...ENV, palette: COLORS.length && !q.has("nosnap") ? "xmas" : null });
+var qDeco = q.get("deco");
+if (qDeco) DECO.seed = qDeco === "random" ? 1 + Math.floor(Math.random() * 1e6) : Math.floor(Number(qDeco)) || DECO.seed;
 var baked = bakeTree();
 var LAMP = hexToLinear(LAMP_COLOR);
 var view = (

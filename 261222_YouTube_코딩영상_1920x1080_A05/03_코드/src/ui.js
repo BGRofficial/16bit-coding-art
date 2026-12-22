@@ -7,7 +7,7 @@
 //   사람이 그림을 옮기면(스크러버를 놓을 때·화살표·속도를 1배로 되돌릴 때) 소리를 그 자리로 옮긴다. ¼~16배에서는 소리는 1배로 그냥 흐른다.
 // (배경음 블록은 tools/bgm/bgm_player.js 공통 블록 v2를 이 장면 시계(ctl.sec)에 맞춰 옮긴 것)
 import { T, BGM_SAMPLES, BGM_LOOPS, BLINKS, FADE, fract, chanA, tierLevel } from './period.js';
-import { TIERS, BALLS, BULB, GLINT, SWATCH } from './tree.js';
+import { TIERS, BALLS, BULB, GLINT, SWATCH, DECO, CANE_C } from './tree.js';
 import { SPRING } from './orn.js';
 import { LAMP_COLOR } from './light.js';
 
@@ -134,10 +134,12 @@ export function createUI({ app, ctl, baked, lights, colors, swing }) {
     ['glint',  `볼 반사 ${baked.glints.length - baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length} + 눈송이 ${baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length}점`, (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼에 비친 전구와 눈송이 팔 끝 반짝임, 가까운 줄과 같이 (볼이 움직이면 같이 따라감)'],
     ['lamps',  `${lights}점 × 0.55·k`,                  (s) => `A ${(0.55 * s.a).toFixed(2)} · B ${(0.55 * (1 - s.a)).toFixed(2)}`, '줄마다 점 조명 3개: 볼·솔잎에 노란 빛 (엔진이 계산)'],
     ['swing',  `D″ = −ω²D − 2ζωD′`,                     () => swing.state().D.map((/** @type {number} */ d) => String(Math.round(d) || 0).padStart(3, ' ')).join(''), `볼 4개가 내려간 도트 (금·구리·샴페인·주황). 끌었다 놓으면 ${SPRING.hz}Hz·ζ ${SPRING.zeta}로 튕김, 걸린 가지도 같이 휨`],
+    ['deco',   `rng(${DECO.seed}) → 앞 가지 위 한 점`,  () => `솔방울 ${baked.deco.filter((/** @type {any} */ d) => d.kind === 'cone').length} · 캔디케인 ${baked.deco.filter((/** @type {any} */ d) => d.kind === 'cane').length}`, `줄기에 무작위로 걸기 (씨앗 고정이라 매번 같은 자리, 볼이 걸린 가지의 ${baked.deco.filter((/** @type {any} */ d) => d.swing).length}개는 볼을 끌면 같이 움직임)`],
     ['sound',  `t mod ${BGM_SECONDS.toFixed(2)}`,       () => (bgmMissing ? '없음' : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`), `곡 한 바퀴 = 그림 ${BGM_LOOPS}바퀴 (1배속에서 그림이 소리를 따라감)`],
     ['bulb',   'BULB.body',                             () => 'SW' + hex(BULB.body),                                            `노란 전구 (속 ${hex(BULB.core)}, 빛 ${BULB.emisBody}–${BULB.emisCore}/255)`],
     ['lamp',   'LAMP_COLOR',                            () => 'SW' + hex(LAMP_COLOR),                                           `전구가 주변에 내리는 빛 (반사점 ${GLINT.emisFar}–${GLINT.emisNear})`],
     ['gold',   'BALLS[0].base',                         () => 'SW' + hex(BALLS[0].base),                                        '금 볼 (빛 받기 전)'],
+    ['cane',   'CANE_C.red',                            () => 'SW' + hex(CANE_C.red),                                           `캔디케인 빨강 (흰 줄 ${hex(CANE_C.white)}, 7도트마다 빨강 3·흰 4)`],
     ['needle', 'NEEDLE[4]',                             () => 'SW' + hex(SWATCH.needle),                                        '솔잎 (병솔 모양 가지, 빛 받기 전)'],
   ];
   const NO_FLASH = new Set(['τ', 'blink', 'A', 'B', 'lamps', 'sound', 'swing']);

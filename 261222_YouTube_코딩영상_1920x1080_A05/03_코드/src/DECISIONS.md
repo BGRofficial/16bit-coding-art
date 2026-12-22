@@ -19,7 +19,8 @@
   parts (v1.2); the 70 bokeh discs of v1.0–v1.3 were removed in v1.4) · mid (z .565: 22 + 68 fill branches, dark = the
   tree's shaded inside) · play (z .44–.52: 10 + 16 fill branches, 2 snowflakes (z .44), 5 wires, 109 bulbs) · orn (v1.4,
   same depth class as play, drawn after it: the 4 baubles FRONTMOST (z .40–.43) with 13 glints, their 3 host branches and
-  the snowflake on the gold ball's branch — the parts that move when a bauble is pulled). Branch cover (needle/twig dots
+  the snowflake on the gold ball's branch — the parts that move when a bauble is pulled). v1.5: 4 pinecones + 5 candy
+  canes at the snowflakes' depth (z .436–.44), in play, or in orn when their branch carries a bauble (4 of the 9). Branch cover (needle/twig dots
   of all branch layers ÷ frame, baubles/wires/bulbs not counted) 87.1 % (v1.1 30 %, v1.2 51 %): `FILL` adds a branch
   through the emptiest 20-dot cell until the target is met. Ball shadow: ao up to 170 on needles in a disc offset
   (+5, +7) from each ball, applied live from the ball's current place (v1.4; base ao kept in `aoBase`). Darkest dark:
@@ -27,7 +28,10 @@
 - **Shapes:** branches = polylines walked every 1.2 dots, 4 needles a step around the axis (bottle brush, radius 24k,
   needles 15–28k), a tip burst of 58 needles, side shoots every 80 dots (mid: 120) ending in a round burst of 46 needles
   (v1.2 "fuller leaves": cover 45 % → 63 %); front needles that would sit on a bulb go behind it (KEEP mask); baubles = discs r 50–64 with a ridged cap, a wire loop and a hook up to a branch; wires =
-  parabolas between anchors 96–136 dots apart, 5 tiers 74 dots apart.
+  parabolas between anchors 96–136 dots apart, 5 tiers 74 dots apart. v1.5: pinecone = egg body widest 30 % down,
+  scale rows 5k tall offset by half a scale, each scale a rounded lip (light) over a dark gap, half frosted; candy cane =
+  a J centreline (crook radius 6.5–8, shaft 40–52) swept with half-width 3, stripes red 3 / white 4 every 7 dots along
+  the path skewed by the cross coordinate.
 - **Forms:** needles take the normal of the brush cylinder (top lit, bottom in shade), ao on the needles behind the twig;
   baubles = spheres (normals ×.98, z bulges .02); cap ridges ±.25.
 - **Materials:** glossy (gold, copper): albedo in 4 bands light upper left → dark lower right, dark rim, a small window
@@ -45,16 +49,23 @@
   ao in 'mid'/'play' there (updateLayerRect). Back at rest the layers are byte-identical to the bake. A point light a
   moving bauble covers is faded out (a light inside a solid draws a star). Copper's branch is off-screen: its hook is
   drawn up into the margin so the end never shows.
+- **Placement (v1.5, "random"):** seeded (`DECO.seed` 99, `?deco=<n>` / `?deco=random` to re-roll). A hook point on one of
+  the 13 hand-placed front branches; reject if the box leaves the frame, touches a bulb (+1), a bauble, a bauble's hook
+  wire, a snowflake or another new ornament (< 72 dots); keep 12 valid candidates and take the one farthest from every
+  placed ornament and from the frame edge (best-candidate sampling, so they spread instead of clustering — the user
+  disliked the bokeh bunched on one side). Seed 99 = the most even of seeds 1–400 by column balance and crowding.
+  An ornament on a bauble's branch moves rigidly with that branch at its hook (D·bend(hook x)).
 - **Motion:** in the loop only light moves. τ = sec / T. A tiers (1, 3, 5) = chanA(τ): on for the first half of fract(29τ), off for the
   second, .15 s fades; B tiers (2, 4) = 1 − A. 29 blinks a loop (2.00 s each), an integer, so τ = 1 meets τ = 0. Glints on
   the glossy balls follow the tier of the bulb they mirror (stamped with the bauble, v1.4). Emissive
   bytes rewritten in 6 steps (createEmitterSwitch), only when the frame changes.
-- **Palette:** 256 colours chosen from six lit frames without the snap (`tools/make-palette.mjs`, mean error 0.81 Oklab×100, v1.4).
+- **Palette:** 256 colours chosen from six lit frames without the snap (`tools/make-palette.mjs`, mean error 0.91 Oklab×100, v1.5;
+  re-made so the candy-cane red exists — the v1.4 palette had no red and snapped it to orange).
 - **Sound:** `06_사운드/크리스마스트리_BGM_겨울방믹스_December_Hearth.m4a` = the user's song looped (173.614 s, seam at the
   song's 6.86 s) at −20 LUFS + room tone, winter wind and far hearth crackles at −37 LUFS (`tools/bgm/scenes/xmas.py`).
   The page's picture clock follows the audio clock at 1×.
 - **Anchor:** none (the photo is on the Mac only, see Input)
 - **Regions to check:** the gold ball (4 bands, window, glints that change with the tiers) · a bulb (ellipse + socket, glows,
   goes dark-olive when off) · a branch (reads as a pine brush, not hair) · the right half (v1.4: branches like the rest, no bokeh) · a pulled bauble (the branch bends, nothing tears, the
-  shadow follows).
+  shadow follows) · a pinecone (reads as overlapping scales, not stripes) · a candy cane (red stays red after the snap).
 - **Out of scope:** falling snow, a camera move, the photo's exact branches.

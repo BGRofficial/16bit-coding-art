@@ -1,11 +1,12 @@
 // @ts-check
-// A05 크리스마스 트리 (pixelcore): 맨 앞의 장식 볼 4개와 눈송이 3개, 빽빽한 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다. 볼은 끌었다 놓으면 걸린 가지와 함께 튕긴다(v1.4).
+// A05 크리스마스 트리 (pixelcore): 맨 앞의 장식 볼 4개와 눈송이 3개, 빽빽한 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다. 볼은 끌었다 놓으면 걸린 가지와 함께 튕긴다(v1.4). 솔방울 4개·캔디케인 5개가 무작위 자리에 걸려 있다(v1.5).
 // 그림 한 바퀴 57.871초 = 배경음 한 바퀴의 1/3 (period.js). ?nosnap 은 팔레트 없이(색 단계 없음) — tools/make-palette.mjs 용.
 // 그림은 처음에 한 번 굽고, 매 틱엔 전구의 빛 세기(emissive)만 바꾼다(createEmitterSwitch). 전구 빛이 볼·솔잎에 비치는 것은 엔진이 계산한다.
 // v1.4: 볼을 끌었다 놓으면 볼과 걸린 가지가 튕긴다(orn.js). 볼·걸린 가지·그 가지의 눈송이는 따로 'orn' 층에 있고 움직일 때만 다시 찍는다.
+// v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, T, fract, tierLevel } from './period.js';
-import { bakeTree, TIERS, tierPath } from './tree.js';
+import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
 import { createSwing } from './orn.js';
 import { ENV as BASE, LAMP_COLOR } from './light.js';
 import { createUI } from './ui.js';
@@ -15,6 +16,9 @@ setFrame(W, H);
 if (COLORS.length) registerPalette('xmas', COLORS);
 const q = new URLSearchParams(location.search);
 const ENV = withUrlEnv({ ...BASE, palette: COLORS.length && !q.has('nosnap') ? 'xmas' : null });
+// 솔방울·캔디케인 자리의 씨앗 (v1.5): 기본은 고른 값(DECO.seed). ?deco=<수>로 다른 무작위 배치, ?deco=random이면 열 때마다 새로
+const qDeco = q.get('deco');
+if (qDeco) DECO.seed = qDeco === 'random' ? 1 + Math.floor(Math.random() * 1e6) : Math.floor(Number(qDeco)) || DECO.seed;
 const baked = bakeTree();
 const LAMP = hexToLinear(LAMP_COLOR);
 
