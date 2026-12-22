@@ -8,7 +8,8 @@
 - **Frame:** 640×360 at ×3 = 1920×1080. The user asked for "32bit": read as the look of the 32-bit console era — more dots
   (A01–A04 use 384×216 or 480×270), 256 colours, more tone steps per material — not as colour depth (every pixel
   is already 24/32-bit). The smallest thing that must read: a bulb (an ellipse of 2.4×3.4 dots + a 2-dot socket) and a
-  single pine needle (1 dot wide). Camera locked.
+  single pine needle (1 dot wide). Camera locked. Presentation (v1.1): no letterbox — the stage is width × 9/16 and the frame COVERS it (main.js fitCover,
+  an integer scale when it crops ≤ 10 % more); engine patch in passes/present.js keeps a forced scale under 1.
 - **Input:** the user's photo (portrait, 1287×1930): kept OFF the public repo (rights unknown); on the Mac only in
   `02_레퍼런스`. It is the authority for the layout idea (gold ball upper left, copper upper right, champagne matte
   in the middle, orange at the bottom right, bottle-brush pine, warm bokeh on the right) and the colour mood. Portrait →

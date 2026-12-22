@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.0</title>
+<title>크리스마스 트리 v1.1</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
-  /* 위: 그림(엔진이 캔버스 안에서 가장 큰 정수 배로 그리고 남는 곳은 검게). 아래: 조작 막대와 콘솔 (A04 라이딩 pixelcore판과 같은 모양).
-     ?ui=0 이면 막대와 콘솔을 숨기고 그림만. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
+  /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.1). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
+     칸이 줄고 그림은 칸을 덮도록 키워 위아래를 조금 자른다(main.js fitCover). 아래: 조작 막대와 콘솔은 남는 높이를 채운다.
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
          font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
-  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  #stage { position: relative; flex: 0 1 calc(100vw * 9 / 16); min-height: 96px; overflow: hidden; background: #000; }
+  body.bare #stage { flex: 1 1 auto; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
            image-rendering: pixelated; image-rendering: crisp-edges; }
   #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
@@ -26,7 +28,7 @@
   #clock { min-width: 40px; text-align: center; color: #ffd76a; }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd76a; }
   .speeds { display: flex; gap: 1px; }
-  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+  #con { flex: 1 1 0; min-height: 132px; overflow: auto; margin: 0;
          padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
          background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
   #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
@@ -39,8 +41,9 @@
   @keyframes flash { 0% { background: #ffd76a; color: #0e0d12; } 100% { background: transparent; } }
   body.bare #bar, body.bare #con { display: none; }
   @media (min-width: 1100px) and (min-height: 850px) {
-    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
+    body { font-size: 22px; } #con { line-height: 28px; min-height: 200px; } #bar button { padding: 8px 6px; }
   }
+  @media (max-height: 500px) and (orientation: landscape) { #con { display: none; } }   /* 가로 휴대폰: 콘솔은 접고 그림 칸을 먼저 (세로로 돌리면 보임) */
   @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } #snd.wait { animation: none; text-decoration: underline; } }
   #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
   /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */

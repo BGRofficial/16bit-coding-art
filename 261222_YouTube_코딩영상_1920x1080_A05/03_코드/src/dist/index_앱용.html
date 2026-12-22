@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.0 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.1 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,16 +29,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.0</title>
+<title>크리스마스 트리 v1.1</title>
 <meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
-  /* 위: 그림(엔진이 캔버스 안에서 가장 큰 정수 배로 그리고 남는 곳은 검게). 아래: 조작 막대와 콘솔 (A04 라이딩 pixelcore판과 같은 모양).
-     ?ui=0 이면 막대와 콘솔을 숨기고 그림만. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
+  /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.1). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
+     칸이 줄고 그림은 칸을 덮도록 키워 위아래를 조금 자른다(main.js fitCover). 아래: 조작 막대와 콘솔은 남는 높이를 채운다.
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
          font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
-  #stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
+  #stage { position: relative; flex: 0 1 calc(100vw * 9 / 16); min-height: 96px; overflow: hidden; background: #000; }
+  body.bare #stage { flex: 1 1 auto; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
            image-rendering: pixelated; image-rendering: crisp-edges; }
   #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
@@ -53,7 +55,7 @@ SOFTWARE.
   #clock { min-width: 40px; text-align: center; color: #ffd76a; }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd76a; }
   .speeds { display: flex; gap: 1px; }
-  #con { flex: none; height: clamp(170px, 36vh, 320px); overflow: auto; margin: 0;
+  #con { flex: 1 1 0; min-height: 132px; overflow: auto; margin: 0;
          padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
          background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
   #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
@@ -66,8 +68,9 @@ SOFTWARE.
   @keyframes flash { 0% { background: #ffd76a; color: #0e0d12; } 100% { background: transparent; } }
   body.bare #bar, body.bare #con { display: none; }
   @media (min-width: 1100px) and (min-height: 850px) {
-    body { font-size: 22px; } #con { line-height: 28px; height: clamp(240px, 40vh, 460px); } #bar button { padding: 8px 6px; }
+    body { font-size: 22px; } #con { line-height: 28px; min-height: 200px; } #bar button { padding: 8px 6px; }
   }
+  @media (max-height: 500px) and (orientation: landscape) { #con { display: none; } }   /* 가로 휴대폰: 콘솔은 접고 그림 칸을 먼저 (세로로 돌리면 보임) */
   @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } #snd.wait { animation: none; text-decoration: underline; } }
   #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
   /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */
@@ -6278,7 +6281,7 @@ function createGradePass(gl, caps, size) {
      * @param {number} [gain]
      * @param {import('../gl.js').Target} [out]
      */
-    renderDebug(view, gAlbedo, gAux, tex, cls, gain = 1, out = target) {
+    renderDebug(view2, gAlbedo, gAux, tex, cls, gain = 1, out = target) {
       out.bind();
       gl.disable(gl.BLEND);
       gl.useProgram(dbg.program);
@@ -6288,7 +6291,7 @@ function createGradePass(gl, caps, size) {
       gl.bindTexture(gl.TEXTURE_2D, gAux);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.uniform1i(D.u_view, DEBUG_VIEWS[view] || DEBUG_VIEWS.linear);
+      gl.uniform1i(D.u_view, DEBUG_VIEWS[view2] || DEBUG_VIEWS.linear);
       gain1[0] = gain;
       gl.uniform1fv(D.u_gain, gain1);
       lview[0] = 1;
@@ -6816,21 +6819,21 @@ var init_uipass = __esm({
 });
 
 // engine/gfx/passes/present.js
-function createPresentPass(gl, view, buf) {
+function createPresentPass(gl, view2, buf) {
   const prog = createProgram(gl, FULLSCREEN_VS, PRESENT_FS, "present");
   const L = prog.loc;
   gl.useProgram(prog.program);
   gl.uniform1i(L.u_final, 0);
   gl.uniform1i(L.u_ui, 1);
   gl.uniform2f(L.u_bufSize, buf.width, buf.height);
-  gl.uniform2f(L.u_viewSize, view.width, view.height);
+  gl.uniform2f(L.u_viewSize, view2.width, view2.height);
   const noUi = createTexture(gl, { width: 1, height: 1, data: new Uint8Array([0, 0, 0, 0]) });
   const frac = new Float32Array(MAX_CLS * 2);
   const zero = new Float32Array(MAX_CLS * 2);
   const view4 = new Float32Array(4);
   const shake2 = new Float32Array(2);
   const zoom3 = new Float32Array([0, 0, 1]);
-  const layout = { scale: 1, x: 0, y: 0, w: view.width, h: view.height, canvasW: 0, canvasH: 0, integer: true };
+  const layout = { scale: 1, x: 0, y: 0, w: view2.width, h: view2.height, canvasW: 0, canvasH: 0, integer: true };
   function draw2(finalTex, uiTex, cls, fracs, x, y, scale, flipH, sx, sy) {
     gl.disable(gl.BLEND);
     gl.useProgram(prog.program);
@@ -6862,11 +6865,11 @@ function createPresentPass(gl, view, buf) {
      * window is held inside the view and on whole px. A cut, not a move: set it on the frame the shot changes.
      * @param {number} k @param {number} [cx] @param {number} [cy]
      */
-    setZoom(k, cx = view.width / 2, cy = view.height / 2) {
-      const z = Math.min(8, Math.max(1, Math.round(+k || 1))), w = view.width / z, h = view.height / z;
+    setZoom(k, cx = view2.width / 2, cy = view2.height / 2) {
+      const z = Math.min(8, Math.max(1, Math.round(+k || 1))), w = view2.width / z, h = view2.height / z;
       zoom3[2] = z;
-      zoom3[0] = z > 1 ? Math.min(Math.floor(view.width - w), Math.max(0, Math.round(cx - w / 2))) : 0;
-      zoom3[1] = z > 1 ? Math.min(Math.floor(view.height - h), Math.max(0, Math.round(cy - h / 2))) : 0;
+      zoom3[0] = z > 1 ? Math.min(Math.floor(view2.width - w), Math.max(0, Math.round(cx - w / 2))) : 0;
+      zoom3[1] = z > 1 ? Math.min(Math.floor(view2.height - h), Math.max(0, Math.round(cy - h / 2))) : 0;
     },
     /**
      * Draw to the canvas.
@@ -6879,10 +6882,10 @@ function createPresentPass(gl, view, buf) {
      * @param {Float32Array} [shake] displacement of the world image in view px (dx, dy)
      */
     render(finalTex, uiTex, cls, canvasW, canvasH, forcedScale, letterbox, subpixel, shake) {
-      let scale = forcedScale > 0 ? forcedScale : Math.floor(Math.min(canvasW / view.width, canvasH / view.height));
-      if (scale < 1) scale = Math.min(canvasW / view.width, canvasH / view.height);
+      let scale = forcedScale > 0 ? forcedScale : Math.floor(Math.min(canvasW / view2.width, canvasH / view2.height));
+      if (scale < 1 && !(forcedScale > 0)) scale = Math.min(canvasW / view2.width, canvasH / view2.height);
       const integer = Number.isInteger(scale);
-      const w = Math.round(view.width * scale), h = Math.round(view.height * scale);
+      const w = Math.round(view2.width * scale), h = Math.round(view2.height * scale);
       const x = Math.floor((canvasW - w) / 2), y = Math.floor((canvasH - h) / 2);
       layout.scale = scale;
       layout.x = x;
@@ -13524,9 +13527,9 @@ function createRenderer(canvas, opts = {}) {
   };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
-  function renderView(view, out) {
+  function renderView(view2, out) {
     const cls = gbuffer.classes;
-    switch (view) {
+    switch (view2) {
       case "final":
         return grade.render(hdrTex, bloomTex, tex.gAux, E2, cls, true, out, tex.gAlbedo);
       case "prelut":
@@ -13536,7 +13539,7 @@ function createRenderer(canvas, opts = {}) {
       case "normal":
       case "emissive":
       case "occluder":
-        return grade.renderDebug(view, tex.gAlbedo, tex.gAux, tex.gAlbedo, cls, 1, out);
+        return grade.renderDebug(view2, tex.gAlbedo, tex.gAux, tex.gAlbedo, cls, 1, out);
       case "scene":
         return grade.renderDebug("scene", tex.gAlbedo, tex.gAux, extract.texture, cls, 1, out);
       case "sun":
@@ -13545,7 +13548,7 @@ function createRenderer(canvas, opts = {}) {
         return grade.renderDebug("shadow", tex.gAlbedo, tex.gAux, tex.sun, cls, 1, out);
       case "material":
       case "occlusion":
-        return grade.renderDebug(view, tex.gAlbedo, tex.gAux, tex.gMat, cls, 1, out);
+        return grade.renderDebug(view2, tex.gAlbedo, tex.gAux, tex.gMat, cls, 1, out);
       case "gi":
         return grade.renderDebug("gi", tex.gAlbedo, tex.gAux, tex.gi, cls, 2, out);
       case "shafts":
@@ -13558,20 +13561,20 @@ function createRenderer(canvas, opts = {}) {
       case "light":
       case "lightstops":
       case "haze": {
-        const t = composite.render(tex, E2, view === "fog" ? COMPOSITE_MODE.fog : view === "haze" ? COMPOSITE_MODE.haze : COMPOSITE_MODE.light, composite.scratch);
-        if (view === "light") return grade.renderDebug("lightHatch", tex.gAlbedo, tex.gAux, t, cls, 0.5, out);
-        if (view === "lightstops") return grade.renderDebug("lightStops", tex.gAlbedo, tex.gAux, t, cls, 1, out);
-        return grade.renderDebug("linear", tex.gAlbedo, tex.gAux, t, cls, view === "haze" ? 2 : 1, out);
+        const t = composite.render(tex, E2, view2 === "fog" ? COMPOSITE_MODE.fog : view2 === "haze" ? COMPOSITE_MODE.haze : COMPOSITE_MODE.light, composite.scratch);
+        if (view2 === "light") return grade.renderDebug("lightHatch", tex.gAlbedo, tex.gAux, t, cls, 0.5, out);
+        if (view2 === "lightstops") return grade.renderDebug("lightStops", tex.gAlbedo, tex.gAux, t, cls, 1, out);
+        return grade.renderDebug("linear", tex.gAlbedo, tex.gAux, t, cls, view2 === "haze" ? 2 : 1, out);
       }
       default:
-        if (!warnedViews.has(view)) {
-          warnedViews.add(view);
-          console.warn(`[renderer] unknown debugView "${view}" \u2014 showing final`);
+        if (!warnedViews.has(view2)) {
+          warnedViews.add(view2);
+          console.warn(`[renderer] unknown debugView "${view2}" \u2014 showing final`);
         }
         return grade.render(hdrTex, bloomTex, tex.gAux, E2, cls, true, out, tex.gAlbedo);
     }
   }
-  const viewHasUi = (view) => view === "final" || view === "prelut" || !DEBUG_VIEW_NAMES.includes(view);
+  const viewHasUi = (view2) => view2 === "final" || view2 === "prelut" || !DEBUG_VIEW_NAMES.includes(view2);
   let cap2d = null;
   const r = {
     canvas,
@@ -14117,10 +14120,10 @@ function createRenderer(canvas, opts = {}) {
      * @param {string} [view] a debug view name; defaults to renderer.debugView
      * @returns {{ width: number, height: number, data: Uint8Array }} RGBA, top row first
      */
-    capture(view) {
+    capture(view2) {
       const data = new Uint8Array(W2 * H2 * 4);
       if (lost || !rendered) return { width: W2, height: H2, data };
-      const v = view ?? r.debugView;
+      const v = view2 ?? r.debugView;
       resetState();
       const src = v === r.debugView ? grade.texture : renderView(v, grade.scratch);
       if (!capTarget) capTarget = createTarget(gl, { width: W2, height: H2, attachments: [{}] });
@@ -14136,9 +14139,9 @@ function createRenderer(canvas, opts = {}) {
      * capture() as a PNG data: URL (needs a DOM).
      * @param {string} [view] @param {number} [scale] integer nearest upscale
      */
-    captureDataURL(view, scale = 1) {
+    captureDataURL(view2, scale = 1) {
       if (r.captureSettle && !settled && !lost && rendered && !gl.isContextLost()) r.settle();
-      return captureToDataURL(r.capture(view), scale, cap2d || (cap2d = document.createElement("canvas")));
+      return captureToDataURL(r.capture(view2), scale, cap2d || (cap2d = document.createElement("canvas")));
     },
     /**
      * An EXPLICIT tier: forwarded to the light passes, and AUTO (setAutoQuality) is switched off.
@@ -16420,8 +16423,8 @@ function figureViews(fig, o = {}) {
   }
   if (!rig) return { problems, notes };
   if (rig.v[1] > 0.05 && h < FIGURE_MIN_H.closeup) problems.push(`whole-px: the body sits ${rig.v[1].toFixed(2)} px off the px grid, smooth on a ${h} px figure (leave smooth off under ${FIGURE_MIN_H.closeup} px)`);
-  const front = fig.front, view = front >= 0.85 ? "front" : front <= -0.85 ? "back" : "";
-  if (!view || h < VIEW_MIN_H) return { problems, notes };
+  const front = fig.front, view2 = front >= 0.85 ? "front" : front <= -0.85 ? "back" : "";
+  if (!view2 || h < VIEW_MIN_H) return { problems, notes };
   const ids = (list) => list.map((n) => fig.part[n]).filter((id) => id !== void 0);
   const headIds = ids(rig.head), faceIds = ids(rig.face);
   const inside = (gx, gy, of) => {
@@ -16432,7 +16435,7 @@ function figureViews(fig, o = {}) {
   const e = rig.eyes;
   if (e && e.want > 0) {
     const on = e.on[0] + e.on[1];
-    if (view === "back") {
+    if (view2 === "back") {
       if (on) problems.push(`view-drawn: back view shows ${on === 1 ? "an eye" : "eyes"}`);
     } else if (on < e.want) problems.push(`view-drawn: front view shows ${on} of ${e.want} eye${e.want === 1 ? "" : "s"} (eyes.spread: about half the head's half width)`);
     else {
@@ -16449,7 +16452,7 @@ function figureViews(fig, o = {}) {
       if (off) problems.push(`view-drawn: front view: ${off === 1 ? "an eye is" : "both eyes are"} off the head, on its outline or on the snout (spread + w / 2 inside the head's half width \u2212 1, clear of the snout)`);
     }
   }
-  if (view === "back") {
+  if (view2 === "back") {
     const faceNames = names.filter((n) => rig.face.includes(n) || n.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z]+/).some((w) => FACE_WORDS.includes(w)));
     const fids = ids(faceNames);
     for (const n of faceNames) {
@@ -16520,8 +16523,8 @@ function figureViews(fig, o = {}) {
         if (silWidest > foot) foot = silWidest;
       } else if (y > ly1 - 2 * footRows && widest > 0 && widest < shank) shank = widest;
     }
-    if (runs < 2) problems.push(`view-drawn: ${view} view shows one leg (set the pair's roots apart across the body: the z of \`at\`)`);
-    else if (rig.v[2] && shank < 1e9 && foot <= shank) problems.push(`view-drawn: ${view} view: the feet are no wider than the legs, ${foot} px on ${shank} px (a plan limb's foot: [len, r, across])`);
+    if (runs < 2) problems.push(`view-drawn: ${view2} view shows one leg (set the pair's roots apart across the body: the z of \`at\`)`);
+    else if (rig.v[2] && shank < 1e9 && foot <= shank) problems.push(`view-drawn: ${view2} view: the feet are no wider than the legs, ${foot} px on ${shank} px (a plan limb's foot: [len, r, across])`);
   }
   return { problems, notes };
 }
@@ -20491,11 +20494,11 @@ function installPageContract(app2, o = {}) {
       const ap = app2.camOverride ? { x: app2.camOverride.x, y: app2.camOverride.y } : app2.camName && app2.camera ? { x: app2.camera.x, y: app2.camera.y } : null;
       return app2.camName ? { ...info(), cam: ap, camName: app2.camName } : { ...info(), cam: ap };
     },
-    capture(view = "final", scale = 1) {
+    capture(view2 = "final", scale = 1) {
       const r = app2.renderer;
       if (!r || typeof r.captureDataURL !== "function") return null;
       app2.loop.step(0);
-      return r.captureDataURL(view, scale);
+      return r.captureDataURL(view2, scale);
     },
     layers() {
       return app2.layers.map((l) => ({ name: l.name, z: l.z, parallax: l.parallax }));
@@ -22196,6 +22199,19 @@ var q = new URLSearchParams(location.search);
 var ENV2 = withUrlEnv({ ...ENV, palette: COLORS.length && !q.has("nosnap") ? "xmas" : null });
 var baked = bakeTree();
 var LAMP = hexToLinear(LAMP_COLOR);
+var view = (
+  /** @type {HTMLCanvasElement} */
+  document.getElementById("view")
+);
+var fitW = 0;
+var fitH = 0;
+function fitCover(rd) {
+  if (view.width === fitW && view.height === fitH) return;
+  fitW = view.width;
+  fitH = view.height;
+  const s = Math.max(fitW / W, fitH / H), r = Math.ceil(s);
+  rd.setScale((r - s) / r <= 0.1 ? r : s);
+}
 var LIGHTS = [];
 for (let i = 0; i < TIERS2; i++) {
   const P = tierPath(i);
@@ -22241,6 +22257,7 @@ var scene = (app2) => {
     },
     /** @param {any} r */
     render(r) {
+      fitCover(app2.renderer);
       const tau = ctl.sec / T, frame = Math.round(ctl.sec * 60);
       for (let i = 0; i < TIERS2; i++) lv[i] = tierLevel(i, tau);
       if (drawn !== frame) {
@@ -22265,6 +22282,10 @@ var app = await createApp({ canvas: (
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main", clock });
 ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length });
+new ResizeObserver(() => requestAnimationFrame(() => {
+  fitCover(app.renderer);
+  if (app.loop.paused) app.loop.step(0);
+})).observe(view);
 globalThis.__xmas = { ctl, app, baked, LIGHTS };
 app.start();
 export {

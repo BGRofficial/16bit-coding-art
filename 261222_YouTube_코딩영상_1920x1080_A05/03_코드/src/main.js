@@ -16,6 +16,20 @@ const ENV = withUrlEnv({ ...BASE, palette: COLORS.length && !q.has('nosnap') ? '
 const baked = bakeTree();
 const LAMP = hexToLinear(LAMP_COLOR);
 
+// 그림 칸을 꽉 채운다(v1.1, 검은 여백 없음): 엔진 기본은 '들어가는 가장 큰 정수 배 + 남는 곳 검게'라서, 캔버스를 덮는 배율을 직접 준다.
+// 칸이 16:9면 자르는 곳 없이 딱 맞고, 칸이 더 넓거나 높으면 가운데를 두고 바깥을 조금 자른다.
+// 도트 그림은 정수 배일 때 도트 크기가 고르다 → 덮는 배율 s를 바로 위 정수 r로 올려도 더 잘리는 몫이 10 % 이하면 r을 쓴다
+// (예: 아이폰 세로 1179px 폭 = 1.84배 → 2배, 양옆 4 %씩 더 잘림). 그보다 많이 잘리면 s 그대로(경계 1px만 섞이는 sharp 보간)
+const view = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
+let fitW = 0, fitH = 0;
+/** @param {any} rd 렌더러 */
+function fitCover(rd) {
+  if (view.width === fitW && view.height === fitH) return;
+  fitW = view.width; fitH = view.height;
+  const s = Math.max(fitW / W, fitH / H), r = Math.ceil(s);
+  rd.setScale((r - s) / r <= 0.1 ? r : s);
+}
+
 // 줄마다 점 조명 3개 (왼쪽·가운데·오른쪽): 그 줄 전구가 켜진 만큼 볼과 솔잎에 노란 빛이 내린다. 3 × 5 = 15개 (엔진 한도 16)
 const LIGHTS = [];
 for (let i = 0; i < TIERS; i++) {
@@ -59,6 +73,7 @@ const scene = (app) => {
     time(t) { ctl.sec = ((t % T) + T) % T; },
     /** @param {any} r */
     render(r) {
+      fitCover(app.renderer);
       const tau = ctl.sec / T, frame = Math.round(ctl.sec * 60);
       for (let i = 0; i < TIERS; i++) lv[i] = tierLevel(i, tau);
       if (drawn !== frame) {
@@ -83,5 +98,6 @@ const scene = (app) => {
 const clock = q.has('cap') ? { raf: (/** @type {(t: number) => void} */ f) => setTimeout(() => f(performance.now()), 400), caf: (/** @type {any} */ h) => clearTimeout(h) } : undefined;
 const app = await createApp({ canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('view')), width: W, height: H, seed: 1, scenes: { main: scene }, initial: 'main', clock });
 ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length });
+new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
 /** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS };
 app.start();
