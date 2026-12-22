@@ -380,15 +380,19 @@ export function createBike() {
       }
       Z(Z_HEAD); blit(HEAD, headDy);
     },
-    /** 길 위 그림자: 낮은 해(왼쪽 뒤)에서 본 실루엣을 바닥에 눕힌다. 그 도트는 해를 못 받는다(occ = 그늘 깊이) @param {any} back */
-    shadow(back) {
-      const u = play.aux, a = back.albedo, bu = back.aux, zr = Math.round(ZB.road * 255);
+    /**
+     * 길 위 그림자: 낮은 해(왼쪽 뒤)에서 본 실루엣을 바닥에 눕힌다. 그 도트는 해를 못 받는다(occ = 그늘 깊이)
+     * @param {any} back @param {{ w: number, h: number, ux0: number, uy0: number }} [R] v1.3: 뒤 버퍼가 원래 그림 좌표 (ux0, uy0)에서 시작하는 w×h
+     */
+    shadow(back, R = { w: W, h: H, ux0: 0, uy0: 0 }) {
+      const u = play.aux, a = back.albedo, bu = back.aux, zr = Math.round(ZB.road * 255), BW = R.w;
+      const at = (/** @type {number} */ x, /** @type {number} */ y) => ((y - R.uy0) * BW + (x - R.ux0)) * 4;
       for (let y = 66; y < 196; y++) for (let x = 108; x < 276; x++) {
         if (!u[(y * W + x) * 4]) continue;
         const h = 194 - y, gx = Math.round(x + h * 0.62), gy = Math.round(193 + h * 0.125);
-        for (let k = 0; k < 2; k++) { const i = ((gy + k) * W + gx) * 4; if (gx < W && gy + k < H && bu[i] === zr) a[i + 3] = 255; }
+        for (let k = 0; k < 2; k++) { const i = at(gx, gy + k); if (gx < R.ux0 + BW && gy + k < R.uy0 + R.h && bu[i] === zr) a[i + 3] = 255; }
       }
       // 바퀴가 닿는 자리: 짙은 접지 그늘
-      for (const [cx] of [RW, FW]) for (let y = 192; y <= 195; y++) for (let x = -[9, 12, 10, 6][y - 192]; x <= [11, 15, 14, 10][y - 192]; x++) { const i = (y * W + Math.round(cx + x)) * 4; if (bu[i] === zr) { a[i] *= 0.72; a[i + 1] *= 0.72; a[i + 2] *= 0.74; a[i + 3] = 255; } }
+      for (const [cx] of [RW, FW]) for (let y = 192; y <= 195; y++) for (let x = -[9, 12, 10, 6][y - 192]; x <= [11, 15, 14, 10][y - 192]; x++) { const i = at(Math.round(cx + x), y); if (bu[i] === zr) { a[i] *= 0.72; a[i + 1] *= 0.72; a[i + 2] *= 0.74; a[i + 3] = 255; } }
     } };
 }

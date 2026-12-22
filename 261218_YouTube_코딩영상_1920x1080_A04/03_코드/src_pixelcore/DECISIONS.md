@@ -49,4 +49,13 @@
   (play/pause, clock, scrub, speeds ¼–16×, keys Space ←/→ F; console rows show the scene state:
   τ, tick, road, wheel, body/rider bob, pack lag, seam bumps, poncho pose, gust, sway, layer offsets, swatches).
   `?ui=0` hides both; the frame itself is unchanged (0 px different from v1.1 at t=0 and t=60).
+- **v1.3 (2026-12-22, "fill the screen, no black margins"):** the page layout of A05 v1.1 (stage height = 9/16 of the width,
+  min 96 px; the console takes the rest, min 132/200 px; landscape phones hide it). The frame is no longer fixed: scale
+  s = round(stage device height / 216), frame = stage / s (ceil), and the world is drawn over the union of the 384x216 core
+  and that frame (`fitFrame` in period.js, `createWorld(frame)`). Sideways: every band already repeats, so it simply runs on.
+  Above: the sky goes on into a zenith ramp (7 tones, half steps between; 3/4 of the extra height goes up). Below: a crumbly
+  road edge, then a dry grass bank moving at the near-reed speed. Narrow stages crop around the safe box (x 110–272, y 70–200)
+  so the rider always stays. A 'riding_sky' palette (236 + 12 sky tones) only when ≥ 7 rows of sky are added. Shown with the
+  A05 cover rule (integer when it crops ≤ 10 % more); a resize rebuilds the app in place after 400 ms (tick and pause kept).
+  Engine: one line in present.js (a forced scale under 1 is kept). 1920x1080 = 384x216 x5, 0 px different from v1.2.
 - **Out of scope:** sound and the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).

@@ -46,3 +46,12 @@ HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; t
 - checks: `?ui=0` 0 px different from v1.1 at t=0 and t=60 (source, dist, app bundle under the emulated CSP); poncho 2,700 poses 1 piece / 0 holes / 0 lone px; gaps 0 of 1,200; UI on 1280x800 and 390x700: play, pause, 16×, scrub to 02:42, 0 page errors
 - app bundle at 16×: 79 ticks per paint in software GL (the engine's 5-step catch-up × 16), wraps past 03:00 cleanly, log lines appear, 0 page errors; log line reworded to "덜컹 — 앞바퀴 · 이음매 #n" (no particle after a number)
 - still open: on a phone the console's notes column needs a sideways scroll; the console font (Galmuri, CDN) may fall back to monospace on the app page; iPhone fps not measured
+
+## v1.3 · 2026-12-22 · 사용자 "라이딩 아티팩트도 반응형 페이지로 배경이 화면에 꽉 차게" (아이폰 앱, 검은 여백)
+- v1.3.1 page: stage flex 9/16 of the width, console fills the rest, landscape phone hides the console (same as A05 v1.1)
+- v1.3.2 frame: fixed 384x216 letterboxed -> per-stage frame, s = round(stage h / 216); the world is drawn over core ∪ frame (sky ramp above, road edge + grass bank below, bands run on sideways); narrow stages crop around the safe box
+- v1.3.3 first verge looked like parquet, then like long diagonal straw-mat stripes -> staggered blade segments (~9 rows), reads as a dry grass bank
+- v1.3.4 the zenith sky snapped to a muddy mauve through the 236 colours -> 12 sky tones added only when ≥ 7 rows of sky are drawn
+- v1.3.5 resize: rebuild in place after 400 ms with a new canvas, tick and pause kept, old GL context released
+- checks: 1920x1080 (?fit) 0 px different from v1.2 at t=0 and t=60 (source, dist, app bundle); extended frames 1179x663 / 1179x2556 / 1920x798 / 2556x984 / 2880x1034 render, 0 errors; t=180 = t=0 at 1179x2556 and 2880x1034; app bundle = source at 1179x2556; page 393x852 / 852x393 / 1440x900 no black in the art area, one rebuild on rotate, 0 page errors
+- still open: iPhone fps not measured (a wider frame draws up to 1.22x the dots); the upper sky of the bare portrait view is plain; headless captures use CSS-px canvases (non-integer scale in the landscape capture)
