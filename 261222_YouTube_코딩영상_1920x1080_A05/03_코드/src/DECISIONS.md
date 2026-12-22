@@ -15,11 +15,13 @@
   in the middle, orange at the bottom right, bottle-brush pine, warm bokeh on the right) and the colour mood. Portrait →
   landscape: recomposed, nothing traced. Dropped: the photo's exact branch shapes and its depth-of-field blur on the
   near branches.
-- **Planes:** back (z .93: dark room gradient, bright right-middle, 70 bokeh discs, emissive 34–44) · mid (z .565: 15
-  dull branches, low contrast) · play (z .43–.52: 9 branches, 4 baubles, 5 wires, 109 bulbs, 13 glints). Darkest dark:
+- **Planes:** back (z .93: dark room gradient, bright right-middle, 150 far needle bursts in the dark parts (v1.2), 70 bokeh
+  discs, emissive 34–44) · mid (z .565: 22 dull branches, low contrast) · play (z .43–.52: 13 branches, 4 baubles, 5 wires,
+  109 bulbs, 13 glints). Darkest dark:
   the wire and the needles at the back of a branch; lightest light: the bulb cores.
-- **Shapes:** branches = polylines walked every 1.2 dots, 3 needles a step around the axis (bottle brush, radius 21k),
-  a tip burst of 44 needles; baubles = discs r 50–64 with a ridged cap, a wire loop and a hook up to a branch; wires =
+- **Shapes:** branches = polylines walked every 1.2 dots, 4 needles a step around the axis (bottle brush, radius 24k,
+  needles 15–28k), a tip burst of 58 needles, side shoots every 80 dots (mid: 120) ending in a round burst of 46 needles
+  (v1.2 "fuller leaves": cover 45 % → 63 %); front needles that would sit on a bulb go behind it (KEEP mask); baubles = discs r 50–64 with a ridged cap, a wire loop and a hook up to a branch; wires =
   parabolas between anchors 96–136 dots apart, 5 tiers 74 dots apart.
 - **Forms:** needles take the normal of the brush cylinder (top lit, bottom in shade), ao on the needles behind the twig;
   baubles = spheres (normals ×.98, z bulges .02); cap ridges ±.25.
