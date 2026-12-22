@@ -185,6 +185,46 @@ function contour(inn, /** @type {number} */ w, /** @type {number} */ h) {
   return best.map((_, i) => { let sx = 0, sy = 0; for (let k = -2; k <= 2; k++) { const p = best[(i + k + n) % n]; const q = k === 0 ? 2 : 1; sx += p[0] * q; sy += p[1] * q; } return [sx / 6, sy / 6]; });
 }
 
+// ---- v1.4 팔: 어깨에서 손으로 내려오는 팔을 판초와 같은 천으로 ----
+// 원본 아트는 팔뚝을 카키·올리브 소매로 칠했다. 그대로 옮기면 판초 안의 팔 띠는 가장 밝은 단계(2)로, 손 쪽 소매는 갈색 쪽으로 떨어지고,
+// 가장자리라 면도 오른쪽(해 반대)을 봐서 청회색·남색 도트가 섞여 판초 몸판과 따로 논다. 그래서 팔 자리에서는
+// 색은 판초 바탕(1) + 어두운 줄(0)만 쓰고, 면은 몸판처럼 거의 정면을 보게 눕힌다. 판초 주름(접힘 면 방향)은 그대로 지나간다
+/** 팔 자리의 무게 0~1 (화면 좌표): 몸통 오른쪽 선(x≈181)부터 손목까지, 헬멧 턱 아래(y≈97)부터 허벅지 위(y≈126)까지 @param {number} x @param {number} y */
+const armW = (x, y) => sstep(178, 184, x) * sstep(94, 100, y) * (1 - sstep(123, 128, y));
+const ARM_FLAT = 0.3;                                                   // 팔 자리에서 남기는 가장자리 부풀림 몫
+
+/**
+ * 손 쪽 소매(팔 부품의 카키 도트와 그 둘레 어두운 선)를 판초 천으로 바꾼다. 장갑(붉은 갈색)·핸들(소매에서 2도트 넘게 떨어진 검정)·청바지는 그대로
+ * @param {ReturnType<typeof dress>} L 팔 부품 @param {Int16Array} idx 그 부품의 아트 색 번호 @param {number[]} CLOTH 판초 세 색
+ */
+function sleeveAsCloth(L, idx, CLOTH) {
+  const n = SW * SH, kh = new Uint8Array(n), m = new Uint8Array(n), t = new Int8Array(n).fill(-1), nx = new Float32Array(n), ny = new Float32Array(n);
+  const inBox = (/** @type {number} */ x, /** @type {number} */ y) => x + OX >= 180 && x + OX < 212 && y + OY >= 104 && y + OY < 127;
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const i = y * SW + x; if (idx[i] < 0 || !inBox(x, y)) continue;
+    const c = RGB[idx[i]]; if (group(c) === 3 && (c >> 16) - (c & 255) <= 50) kh[i] = 1;                  // 카키 소매 (장갑은 r−b가 50 넘음)
+  }
+  {                                                                                                    // 소매 한 덩어리만 (장갑 안에 박힌 카키 도트는 장갑 몫)
+    const id = new Int32Array(n); let best = 0, bn = 0, k = 0;
+    for (let p = 0; p < n; p++) if (kh[p] && !id[p]) { k++; let c = 0; const st = [p]; id[p] = k; while (st.length) { const q = /** @type {number} */ (st.pop()); c++; for (const r of [q - 1, q + 1, q - SW, q + SW]) if (r >= 0 && r < n && kh[r] && !id[r]) { id[r] = k; st.push(r); } } if (c > bn) { bn = c; best = k; } }
+    for (let p = 0; p < n; p++) if (kh[p] && id[p] !== best) kh[p] = 0;
+  }
+  for (let y = 2; y < SH - 2; y++) for (let x = 2; x < SW - 2; x++) {
+    const i = y * SW + x; if (idx[i] < 0 || !inBox(x, y)) continue;
+    if (kh[i]) { m[i] = 1; t[i] = 1; continue; }
+    if (group(RGB[idx[i]]) !== 1) continue;
+    let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (kh[i + dy * SW + dx]) { near = true; break; }
+    if (near) { m[i] = 1; t[i] = 0; }                                                                  // 소매 둘레의 어두운 선
+  }
+  for (let y = 1; y < SH - 1; y++) for (let x = 1; x < SW - 1; x++) {             // 판초처럼: 어두운 줄은 2도트 이상 이어진 것만
+    const i = y * SW + x; if (t[i] !== 0) continue;
+    let same = 0; for (const d of [1, -1, SW, -SW, SW + 1, SW - 1, -SW + 1, -SW - 1]) if (t[i + d] === 0) same++;
+    if (same < 2) t[i] = 1;
+  }
+  inflate((i) => m[i] === 1, SW, SH, nx, ny, 2, 2.6);
+  for (let i = 0; i < n; i++) if (m[i]) { L.col[i] = CLOTH[t[i]]; L.nx[i] = nx[i] * ARM_FLAT; L.ny[i] = ny[i] * ARM_FLAT; L.g[i] = 1; L.em[i] = 0; }
+}
+
 export function createBike() {
   const raw = artParts(), BODY = dress(raw[0], 1), LIMB = dress(raw[1], 2), HEAD = dress(raw[3], 4);
   const play = new PixelBuf(W, H), PR = raw[2];
@@ -202,7 +242,19 @@ export function createBike() {
     let same = 0; for (const d of [1, -1, PWD, -PWD, PWD + 1, PWD - 1, -PWD + 1, -PWD - 1]) if (tone[i + d] === t) same++;
     if (same < 2) tone[i] = 1;
   }
+  {                                                                     // v1.4 팔 띠: 밝은 단계 없이. 밝은 띠 사이에 끼어 있던 작은 어두운 덩어리(6도트 미만)도 바탕으로
+    const arm = (/** @type {number} */ i) => armW(i % PWD + PX0 + 0.5, Math.floor(i / PWD) + PY0 + 0.5) > 0.5;
+    for (let i = 0; i < PWD * PHT; i++) if (tone[i] === 2 && arm(i)) tone[i] = 1;
+    const seen = new Uint8Array(PWD * PHT);
+    for (let p = 0; p < PWD * PHT; p++) {
+      if (tone[p] !== 0 || seen[p] || !arm(p)) continue;
+      const all = [p], st = [p]; seen[p] = 1;
+      while (st.length) { const q = /** @type {number} */ (st.pop()), qx = q % PWD; for (const d of [-1, 1, -PWD, PWD, -PWD - 1, -PWD + 1, PWD - 1, PWD + 1]) { const r = q + d, rx = r % PWD; if (r < 0 || r >= PWD * PHT || Math.abs(rx - qx) > 1 || seen[r] || tone[r] !== 0) continue; seen[r] = 1; st.push(r); all.push(r); } }
+      if (all.length < 6) for (const q of all) tone[q] = 1;
+    }
+  }
   const CLOTH = [0x232326, 0x3a3b3f, 0x4f4f53];
+  sleeveAsCloth(LIMB, raw[1], CLOTH);
   // 배낭: 판초 부품에서 배낭 자리만 떼어 따로 그린다. 그 밑의 천은 바탕색으로 남겨 배낭이 들썩여도 구멍이 나지 않는다
   const PACK = new Uint8Array(PWD * PHT), packTone = new Int8Array(PWD * PHT).fill(-1), pkN = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) };
   for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (inP(x, y) && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) PACK[y * PWD + x] = 1;
@@ -254,6 +306,7 @@ export function createBike() {
     for (let y = 1; y < PHT - 1; y++) for (let x = 1; x < PWD - 1; x++) { const i = y * PWD + x; if (!mask[i] && mask[i - 1] + mask[i + 1] + mask[i - PWD] + mask[i + PWD] >= 3) { mask[i] = 1; stat.filled++; } }
     // 천의 면: 가장자리 부풀림 + 어깨에서 자락으로 뻗는 주름 골·마루 + 자락 쪽으로 흐르는 큰 물결. 빛이 이걸 읽는다
     pn.x.fill(0); pn.y.fill(0); inflate((i) => mask[i] === 1, PWD, PHT, pn.x, pn.y, 2, 2.6);
+    for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) { const i = y * PWD + x, f = 1 - (1 - ARM_FLAT) * armW(x + PX0 + 0.5, y + PY0 + 0.5); pn.x[i] *= f; pn.y[i] *= f; }   // v1.4 팔 자리: 몸판처럼 정면 쪽으로
     for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
       const i = y * PWD + x; if (!mask[i]) continue;
       let ax = (x + PX0 + 0.5) / SC, ay = (y + PY0 + 0.5) / SC;

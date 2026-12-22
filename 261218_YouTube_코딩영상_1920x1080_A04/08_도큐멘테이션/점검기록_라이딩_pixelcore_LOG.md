@@ -55,3 +55,12 @@ HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; t
 - v1.3.5 resize: rebuild in place after 400 ms with a new canvas, tick and pause kept, old GL context released
 - checks: 1920x1080 (?fit) 0 px different from v1.2 at t=0 and t=60 (source, dist, app bundle); extended frames 1179x663 / 1179x2556 / 1920x798 / 2556x984 / 2880x1034 render, 0 errors; t=180 = t=0 at 1179x2556 and 2880x1034; app bundle = source at 1179x2556; page 393x852 / 852x393 / 1440x900 no black in the art area, one rebuild on rotate, 0 page errors
 - still open: iPhone fps not measured (a wider frame draws up to 1.22x the dots); the upper sky of the bare portrait view is plain; headless captures use CSS-px canvases (non-integer scale in the landscape capture)
+
+## v1.4 · 2026-12-23 · 사용자 "어깨에서 내려오는 팔뚝쪽 픽셀이 좀 안맞아. 판초 우의랑 같은 픽셀로 맞춰줘"
+- the user's iPhone crops were matched to the frame (helmet top ↔ indicator, 3 px per dot): the patch is the arm band x 181–201, y 97–126
+- cause: the reference sprite paints the forearm as a khaki/olive sleeve. Through the poncho tone thresholds it became the lightest cloth step (2) speckled with step 0; the limb part kept a brown-olive sleeve; and the band sits on the poncho mask's right edge, so inflate turned it away from the sun -> blue-grey/navy dots next to the warm dark body
+- v1.4.1 poncho tones: inside armW (smooth box x 178–184 → wrist, y 94–100 → 123–128) step 2 -> 1, step-0 islands under 6 dots -> 1
+- v1.4.2 poncho normals: inflate part × 0.3 inside armW (folds untouched; they are near zero there anyway)
+- v1.4.3 limb sleeve: the largest khaki component + group-1 dots within 2 px of it -> CLOTH[1] / CLOTH[0] (step-0 lone-dot rule), normals from its own inflate × 0.3; glove, bar, jeans unchanged. First try took every dark dot in the box and turned three khaki dots inside the glove grey -> largest component only
+- checks: 1920x1080 t=0/47/120 differ from v1.3 only inside x 179–201 × y 98–126 (265–291 px); t=180 = t=0; poncho 2,700 poses 1 piece / 0 holes / 0 lone px; gaps 0 of 900; dist and app bundle 0 px different from the source at t=0/60/120
+- still open: the arm now reads only by its dark seam line, so on a small screen it can merge into the poncho

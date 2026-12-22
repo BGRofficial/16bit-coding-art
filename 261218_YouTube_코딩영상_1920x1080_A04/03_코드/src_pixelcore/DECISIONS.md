@@ -58,4 +58,9 @@
   so the rider always stays. A 'riding_sky' palette (236 + 12 sky tones) only when ≥ 7 rows of sky are added. Shown with the
   A05 cover rule (integer when it crops ≤ 10 % more); a resize rebuilds the app in place after 400 ms (tick and pause kept).
   Engine: one line in present.js (a forced scale under 1 is kept). 1920x1080 = 384x216 x5, 0 px different from v1.2.
+- **v1.4 (2026-12-23, "the forearm pixels don't match — make them the poncho's"):** inside the arm zone (`armW`: x 181 →
+  wrist, y 97 → 126, smooth edges) the poncho uses only its base step and dark lines (step 2 -> 1, step-0 islands < 6 dots
+  -> 1) and keeps 0.3 of its edge inflate, so the band faces front like the body instead of turning blue-grey; the limb
+  part's khaki sleeve (largest component + dark dots within 2 px) becomes the same cloth (`sleeveAsCloth`). Glove, bar,
+  jeans unchanged. Only x 179–201 × y 98–126 differs from v1.3 (~280 px a frame).
 - **Out of scope:** sound and the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-라이딩 (pixelcore판) v1.3 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+라이딩 (pixelcore판) v1.4 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>라이딩 (pixelcore판) v1.3</title>
+<title>라이딩 (pixelcore판) v1.4</title>
 <meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 화면 모양에 맞춰 하늘·강·풀 둑을 더 그려 검은 여백 없이 꽉 채우고, 도트는 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되고, 재생·배속·시간 막대로 조작하는 레트로 게임 화면 같은 코딩 아트입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -22301,6 +22301,78 @@ function contour(inn, w, h) {
     return [sx / 6, sy / 6];
   });
 }
+var armW = (x, y) => sstep(178, 184, x) * sstep(94, 100, y) * (1 - sstep(123, 128, y));
+var ARM_FLAT = 0.3;
+function sleeveAsCloth(L, idx, CLOTH) {
+  const n = SW * SH, kh = new Uint8Array(n), m = new Uint8Array(n), t = new Int8Array(n).fill(-1), nx = new Float32Array(n), ny = new Float32Array(n);
+  const inBox = (x, y) => x + OX >= 180 && x + OX < 212 && y + OY >= 104 && y + OY < 127;
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const i = y * SW + x;
+    if (idx[i] < 0 || !inBox(x, y)) continue;
+    const c = RGB[idx[i]];
+    if (group(c) === 3 && (c >> 16) - (c & 255) <= 50) kh[i] = 1;
+  }
+  {
+    const id = new Int32Array(n);
+    let best = 0, bn = 0, k = 0;
+    for (let p = 0; p < n; p++) if (kh[p] && !id[p]) {
+      k++;
+      let c = 0;
+      const st = [p];
+      id[p] = k;
+      while (st.length) {
+        const q2 = (
+          /** @type {number} */
+          st.pop()
+        );
+        c++;
+        for (const r of [q2 - 1, q2 + 1, q2 - SW, q2 + SW]) if (r >= 0 && r < n && kh[r] && !id[r]) {
+          id[r] = k;
+          st.push(r);
+        }
+      }
+      if (c > bn) {
+        bn = c;
+        best = k;
+      }
+    }
+    for (let p = 0; p < n; p++) if (kh[p] && id[p] !== best) kh[p] = 0;
+  }
+  for (let y = 2; y < SH - 2; y++) for (let x = 2; x < SW - 2; x++) {
+    const i = y * SW + x;
+    if (idx[i] < 0 || !inBox(x, y)) continue;
+    if (kh[i]) {
+      m[i] = 1;
+      t[i] = 1;
+      continue;
+    }
+    if (group(RGB[idx[i]]) !== 1) continue;
+    let near = false;
+    for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (kh[i + dy * SW + dx]) {
+      near = true;
+      break;
+    }
+    if (near) {
+      m[i] = 1;
+      t[i] = 0;
+    }
+  }
+  for (let y = 1; y < SH - 1; y++) for (let x = 1; x < SW - 1; x++) {
+    const i = y * SW + x;
+    if (t[i] !== 0) continue;
+    let same = 0;
+    for (const d of [1, -1, SW, -SW, SW + 1, SW - 1, -SW + 1, -SW - 1]) if (t[i + d] === 0) same++;
+    if (same < 2) t[i] = 1;
+  }
+  inflate((i) => m[i] === 1, SW, SH, nx, ny, 2, 2.6);
+  for (let i = 0; i < n; i++) if (m[i]) {
+    L.col[i] = CLOTH[t[i]];
+    L.nx[i] = nx[i] * ARM_FLAT;
+    L.ny[i] = ny[i] * ARM_FLAT;
+    L.g[i] = 1;
+    L.em[i] = 0;
+  }
+}
 function createBike() {
   const raw = artParts(), BODY2 = dress(raw[0], 1), LIMB = dress(raw[1], 2), HEAD3 = dress(raw[3], 4);
   const play = new PixelBuf(W, H), PR = raw[2];
@@ -22326,7 +22398,32 @@ function createBike() {
     for (const d of [1, -1, PWD, -PWD, PWD + 1, PWD - 1, -PWD + 1, -PWD - 1]) if (tone2[i + d] === t) same++;
     if (same < 2) tone2[i] = 1;
   }
+  {
+    const arm = (i) => armW(i % PWD + PX0 + 0.5, Math.floor(i / PWD) + PY0 + 0.5) > 0.5;
+    for (let i = 0; i < PWD * PHT; i++) if (tone2[i] === 2 && arm(i)) tone2[i] = 1;
+    const seen = new Uint8Array(PWD * PHT);
+    for (let p = 0; p < PWD * PHT; p++) {
+      if (tone2[p] !== 0 || seen[p] || !arm(p)) continue;
+      const all = [p], st = [p];
+      seen[p] = 1;
+      while (st.length) {
+        const q2 = (
+          /** @type {number} */
+          st.pop()
+        ), qx = q2 % PWD;
+        for (const d of [-1, 1, -PWD, PWD, -PWD - 1, -PWD + 1, PWD - 1, PWD + 1]) {
+          const r = q2 + d, rx = r % PWD;
+          if (r < 0 || r >= PWD * PHT || Math.abs(rx - qx) > 1 || seen[r] || tone2[r] !== 0) continue;
+          seen[r] = 1;
+          st.push(r);
+          all.push(r);
+        }
+      }
+      if (all.length < 6) for (const q2 of all) tone2[q2] = 1;
+    }
+  }
   const CLOTH = [2302758, 3816255, 5197651];
+  sleeveAsCloth(LIMB, raw[1], CLOTH);
   const PACK = new Uint8Array(PWD * PHT), packTone = new Int8Array(PWD * PHT).fill(-1), pkN = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) };
   for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (inP(x, y) && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) PACK[y * PWD + x] = 1;
   {
@@ -22453,6 +22550,11 @@ function createBike() {
     pn.x.fill(0);
     pn.y.fill(0);
     inflate((i) => mask[i] === 1, PWD, PHT, pn.x, pn.y, 2, 2.6);
+    for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
+      const i = y * PWD + x, f4 = 1 - (1 - ARM_FLAT) * armW(x + PX0 + 0.5, y + PY0 + 0.5);
+      pn.x[i] *= f4;
+      pn.y[i] *= f4;
+    }
     for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
       const i = y * PWD + x;
       if (!mask[i]) continue;
