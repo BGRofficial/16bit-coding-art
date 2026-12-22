@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모닥불</title>
-<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 도트 점으로 가늘게 피어오르고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 화로는 절벽 위 바위 바닥에 놓여 있고, 오른쪽은 기둥처럼 갈라진 절벽 면 너머로 개울이 흐르는 골짜기가 내려다보입니다. 뒤로는 먼 산 세 겹과 소나무 한 그루, 은하수가 걸린 밤하늘이 있고, 별이 반짝이며 가끔 별똥별이 떨어집니다. 약 2분 51초(170.7초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 장작 타닥 소리·불똥이 탁 튀는 소리·낮은 불길 소리·밤바람을 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
+<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 도트 점으로 가늘게 피어오르고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 화로는 절벽 위 바위 바닥에 놓여 있고, 오른쪽은 기둥처럼 갈라진 절벽 면 너머로 개울이 흐르는 골짜기가 내려다보입니다. 뒤로는 먼 산 세 겹과 소나무 한 그루, 은하수가 걸린 밤하늘이 있고, 별이 반짝이며 가끔 별똥별이 떨어집니다. 약 1분 25초(85.3초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 장작 타닥 소리·불똥이 탁 튀는 소리·낮은 불길 소리·밤바람을 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -75,7 +75,7 @@ void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
 <script id="common" type="x-shader">
 precision highp float;
 #define PI2 6.283185307
-uniform float uLoop;           // 루프 위상 τ (0 → 1, 약 170.67초 = 배경음 한 바퀴)
+uniform float uLoop;           // 루프 위상 τ (0 → 1, 약 85.34초 = 배경음 반 바퀴)
 uniform float uCX;             // 화면 가운데 x (화면 높이 = 1)
 float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -638,11 +638,16 @@ void main(){
   // ---------- 루프 ----------
   // 소리 한 바퀴(06_사운드 배경음 파일의 샘플 수, 44.1kHz) = 그림 루프 BGM_LOOPS바퀴. 그림 루프 길이는 여기서 나온다.
   // 곡을 바꾸면 tools/bgm/make_bgm.py --length-only 가 알려 주는 값으로 이 줄을 고치고 tools/bgm/export_cues.mjs 로 신호를 다시 뽑는다.
+  // 기본 빠르기(v1.4, 2026-12-22 사용자 요청 "기본 속도 2배"): 아래 움직임 표(초당 횟수·속도·초)는 BASE_SPEED배로 재생된다.
+  //   표와 주석의 초·초당 횟수는 2배로 바꾸기 전 기준이고, 지금 화면에서는 모두 2배 빠르다(같은 τ의 그림은 바꾸기 전과 같다).
+  //   그래서 그림 한 바퀴 = 소리 반 바퀴(BGM_LOOPS = 2), 곡 한 바퀴 동안 그림이 두 번 돈다.
   // 움직임 빠르기는 아래 PER()가 '초당 횟수'를 한 바퀴의 정수 칸으로 바꾸므로 루프 길이가 바뀌어도 거의 그대로다.
-  const BGM_SAMPLES = 7526571, BGM_LOOPS = 1;
+  const BGM_SAMPLES = 7526571, BGM_LOOPS = 2;
   const BGM_SECONDS = BGM_SAMPLES / 44100;
-  const LOOP_SECONDS = BGM_SECONDS / BGM_LOOPS;  // 1배속 한 바퀴 (곡에 맞추기 전 180초, 지금 약 170.67초)
-  const PER = hz => Math.max(1, Math.round(hz * LOOP_SECONDS));   // 초당 횟수 → 한 바퀴에 들어가는 정수 칸 수
+  const LOOP_SECONDS = BGM_SECONDS / BGM_LOOPS;  // 1배속(기본) 한 바퀴 실제 초 (약 85.34초. 2배로 바꾸기 전 약 170.67초, 곡에 맞추기 전 180초)
+  const BASE_SPEED = 2;
+  const MOTION_SECONDS = LOOP_SECONDS * BASE_SPEED;   // 움직임 표 기준의 한 바퀴 (약 170.67초)
+  const PER = hz => Math.max(1, Math.round(hz * MOTION_SECONDS));   // 초당 횟수 → 한 바퀴에 들어가는 정수 칸 수
 
   // 셰이더 노이즈 흐름표: [가로 주파수, 세로 주파수, 위로 흐르는 속도(불 높이/초), 세로 주기 칸 수, 모양이 바뀌는 속도(칸/초)]
   //   한 바퀴에 흐르는 주기 수 K 와 모양 칸 수 Z 를 정수로 반올림 → 루프 끝과 처음이 같은 그림
@@ -658,8 +663,8 @@ void main(){
   const FLOWI = {};
   let DEFS = '';
   for (const [k, [fx, fy, rise, per, morph]] of Object.entries(FLOW)) {
-    const K = Math.round(rise * fy * LOOP_SECONDS / per), Z = PER(morph);
-    FLOWI[k] = { K, Z, rise: K * per / (fy * LOOP_SECONDS) };
+    const K = Math.round(rise * fy * MOTION_SECONDS / per), Z = PER(morph);
+    FLOWI[k] = { K, Z, rise: K * per / (fy * LOOP_SECONDS) };          // rise: 화면에서 실제로 솟는 속도(불 높이/초)
     DEFS += `const vec4 O_${k} = vec4(${fx.toFixed(3)}, ${fy.toFixed(3)}, ${per.toFixed(1)}, ${K.toFixed(1)});\nconst float Z_${k} = ${Z.toFixed(1)};\n`;
   }
   const NTONG = 12, NSPARK = 48, NLOG = 6, NWOOD = 7, NMET = 3;
@@ -888,8 +893,8 @@ void main(){
     SPARKS.forEach((s, i) => {
       const u = s.k * tau + s.ph, c = Math.floor(u), f = u - c;
       const cyc = ((c % s.k) + s.k) % s.k;
-      const lifeS = LOOP_SECONDS / s.k;
-      const T = f * lifeS;                                    // 태어난 뒤 지난 초
+      const lifeS = MOTION_SECONDS / s.k;
+      const T = f * lifeS;                                    // 태어난 뒤 지난 초 (움직임 표 기준)
       let x, y, temp, tail;
       if (s.burst < 0) {
         const h = j => hashI(cyc * 16 + j, s.seed);
@@ -927,7 +932,7 @@ void main(){
     METEORS.forEach((m, i) => {
       const u = m.k * tau, c = Math.floor(u), f = u - c;
       const cyc = ((c % m.k) + m.k) % m.k;
-      const cycS = LOOP_SECONDS / m.k, T = f * cycS;
+      const cycS = MOTION_SECONDS / m.k, T = f * cycS;                    // 움직임 표 기준 초
       const h = j => hashI(cyc * 16 + j, m.seed);
       metA.set([0, 0, 0, 0], i * 4); metB.set([0, 0, 0, 0], i * 4);
       if (h(0) > m.p) return;
@@ -1064,15 +1069,15 @@ void main(){
   // [이름, 식, 값 계산, 주석]
   const ROWS = [
     ['τ',      `fract(t / ${LOOP_SECONDS.toFixed(1)}s)`, s => f3(s.tau),                             '루프 위상 (0 → 1, 이음매 없음)'],
-    ['flick',  '.55n(.8Hz)+.30n(2.3Hz)+.15n(7Hz)',  s => f2(s.flick),                              '불빛 일렁임 (되풀이 노이즈)'],
-    ['breath', 'n(τ·11)',                            s => f2(s.breath),                             '불 크기 숨결 (약 17초)'],
+    ['flick',  `.55n(${0.8 * BASE_SPEED}Hz)+.30n(${2.3 * BASE_SPEED}Hz)+.15n(${7 * BASE_SPEED}Hz)`, s => f2(s.flick),                              '불빛 일렁임 (되풀이 노이즈)'],
+    ['breath', `n(τ·${PER(0.06)})`,                  s => f2(s.breath),                             `불 크기 숨결 (약 ${Math.round(LOOP_SECONDS / PER(0.06))}초)`],
     ['L',      '(.78 + .30·flick)(.88 + .16·breath)', s => f2(s.L),                                 '화로 벽·매트·장작에 비치는 불빛'],
     ['flame',  `max hₖ(τ), 띠 ${NTONG}개`,            s => `${f2(s.hMax)} · ${s.iMax + 1}번`,         '가장 높이 솟은 띠'],
     ['tall',   'hₖ > 0.6',                           s => `${s.tall}/${NTONG}`,                     '크게 솟은 띠 수'],
     ['wave',   'xc = x₀ + l·y + c·y² + a·y·sin 2π(1.3y − φ)', () => `a${f2(tongB[3])} · φ${f2(tongB[1])}`, '띠를 타고 위로 흐르는 물결 (1번 띠)'],
-    ['lean',   '.05 + .16(n(τ·7) − .5)',             s => f2(s.gLean),                              '불꽃 휨 (+ 오른쪽)'],
-    ['chem',   '.55 + .45·n(τ·9)',                   s => f2(s.chem),                               '파랑·초록 색불 양'],
-    ['color',  'cut = 1.25·chem·S(n(τ·13)) − .3 (띠마다 문턱 다름)', s => `${s.colored}/${NTONG}`,                  '밑동이 색불인 띠 (cut > .2)'],
+    ['lean',   `.05 + .16(n(τ·${PER(0.04)}) − .5)`,             s => f2(s.gLean),                              '불꽃 휨 (+ 오른쪽)'],
+    ['chem',   `.55 + .45·n(τ·${PER(0.05)})`,                   s => f2(s.chem),                               '파랑·초록 색불 양'],
+    ['color',  `cut = 1.25·chem·S(n(τ·${PER(0.07)})) − .3 (띠마다 문턱 다름)`, s => `${s.colored}/${NTONG}`,                  '밑동이 색불인 띠 (cut > .2)'],
     ['rise',   `K·주기 / (주파수·${LOOP_SECONDS.toFixed(2)}s)`,  () => `${f2(FLOWI.D3.rise)}H/s`,               '불꽃 결이 솟는 속도 (H = 불 높이, K 는 정수)'],
     ['spark',  'u = kτ + φ, 차례 = ⌊u⌋ mod k',       s => `${s.sparkOn}/${NSPARK}`,                 '떠오르는 불씨 (화면 안)'],
     ['meteor', 'u = kτ, 차례 = ⌊u⌋ mod k, 확률 p',  s => `${s.metOn}/${NMET}`,                    '떨어지는 별똥별 (한 바퀴에 11개)'],

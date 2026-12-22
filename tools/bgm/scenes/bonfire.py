@@ -36,9 +36,10 @@ from bgmlib import (SR, CH, Stretch, db, pan_gains, lowpass, highpass, tilt, cha
 NAME = '모닥불'
 FOLDER = '261216_YouTube_코딩영상_1920x1080_A03'
 CUES = '03_코드/lib/bgm_cues.json'
-LOOPS = 1                  # 소리 한 바퀴 = 그림 1바퀴
-AUDIO_SECONDS = 180.0      # 곡에 맞추기 전 그림 루프(--length-only가 빠르기 변화를 잴 때 기준). 지금 그림 신호는 곡 길이(170.67초) 기준이라
-                           # 곡 없이 만들려면 페이지 BGM_SAMPLES를 7938000(180초)으로 되돌리고 신호를 다시 뽑아야 한다
+LOOPS = 2                  # 소리 한 바퀴 = 그림 2바퀴 (2026-12-22 기본 빠르기 2배: 그림 한 바퀴 약 85.34초, 곡 한 바퀴 170.67초)
+AUDIO_SECONDS = 180.0      # 곡에 맞추기 전 소리 한 바퀴(--length-only가 빠르기 변화를 잴 때 기준: 그림 루프 = 이 값 / LOOPS).
+                           # 지금 그림 신호는 곡 길이(170.67초) 기준이라 곡 없이 만들려면 페이지 BGM_SAMPLES를 7938000(180초)으로
+                           # 되돌리고 신호를 다시 뽑아야 한다
 SEED = 261216
 # 음량(장면 소리를 음악보다 몇 dB로)은 모든 작품 공통 기준 → make_bgm.py REL_DB
 K_DUCK = 4096
