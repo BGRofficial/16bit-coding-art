@@ -1,0 +1,43 @@
+# Decisions — A05 크리스마스 트리 (pixelcore)
+
+- **Deliverable:** loop — a close-up of a Christmas tree: four baubles, pine branches, five strings of small yellow bulbs
+  that blink tier by tier, the neighbouring tiers in turn. Picture loop 57.871 s = one third of the sound loop (173.614 s),
+  so the page with sound comes back to the start every 173.6 s. Files: `index.html` (work copy), `dist/index.html`
+  (one file), `dist/index_앱용.html` (one script, for the app page), stills in `07_출력물/캡처`.
+- **Budget:** 90 min (loop). Clock started 05:37 UTC.
+- **Frame:** 640×360 at ×3 = 1920×1080. The user asked for "32bit": read as the look of the 32-bit console era — more dots
+  (A01–A04 use 384×216 or 480×270), 256 colours, more tone steps per material — not as colour depth (every pixel
+  is already 24/32-bit). The smallest thing that must read: a bulb (an ellipse of 2.4×3.4 dots + a 2-dot socket) and a
+  single pine needle (1 dot wide). Camera locked.
+- **Input:** the user's photo (portrait, 1287×1930): kept OFF the public repo (rights unknown); on the Mac only in
+  `02_레퍼런스`. It is the authority for the layout idea (gold ball upper left, copper upper right, champagne matte
+  in the middle, orange at the bottom right, bottle-brush pine, warm bokeh on the right) and the colour mood. Portrait →
+  landscape: recomposed, nothing traced. Dropped: the photo's exact branch shapes and its depth-of-field blur on the
+  near branches.
+- **Planes:** back (z .93: dark room gradient, bright right-middle, 70 bokeh discs, emissive 34–44) · mid (z .565: 15
+  dull branches, low contrast) · play (z .43–.52: 9 branches, 4 baubles, 5 wires, 109 bulbs, 13 glints). Darkest dark:
+  the wire and the needles at the back of a branch; lightest light: the bulb cores.
+- **Shapes:** branches = polylines walked every 1.2 dots, 3 needles a step around the axis (bottle brush, radius 21k),
+  a tip burst of 44 needles; baubles = discs r 50–64 with a ridged cap, a wire loop and a hook up to a branch; wires =
+  parabolas between anchors 96–136 dots apart, 5 tiers 74 dots apart.
+- **Forms:** needles take the normal of the brush cylinder (top lit, bottom in shade), ao on the needles behind the twig;
+  baubles = spheres (normals ×.98, z bulges .02); cap ridges ±.25.
+- **Materials:** glossy (gold, copper): albedo in 4 bands light upper left → dark lower right, dark rim, a small window
+  reflection (emissive 46), gloss .08 (a big engine highlight read as a sticker). Matte (champagne, orange): one colour,
+  gloss 0. Bulbs unlit-like: emissive 230 core / 150 body, off colour #6A5A2C.
+- **Light:** key from the upper left (azimuth 140°, elevation 40°), warm (1, .8, .55) × .9, no cast shadows; fill
+  (.15, .15, .12). 15 point lights (3 per tier at x ≈ .17/.5/.83 of the frame, placed off the baubles), colour #FFCF6A,
+  intensity .55 × that tier's level, radius 64: the balls and needles brighten with their tier. GI off (too slow in
+  software GL, and the bulbs do the job). Bloom threshold .85, intensity 2.2, radius 11.
+- **Motion:** only light moves. τ = sec / T. A tiers (1, 3, 5) = chanA(τ): on for the first half of fract(29τ), off for the
+  second, .15 s fades; B tiers (2, 4) = 1 − A. 29 blinks a loop (2.00 s each), an integer, so τ = 1 meets τ = 0. Glints on
+  the glossy balls follow the tier of the bulb they mirror; bokeh 0.55 + .45 × its group (half A, half B). Emissive
+  bytes rewritten in 6 steps (createEmitterSwitch), only when the frame changes.
+- **Palette:** 256 colours chosen from six lit frames without the snap (`tools/make-palette.mjs`, mean error 0.85 Oklab×100).
+- **Sound:** `06_사운드/크리스마스트리_BGM_겨울방믹스_December_Hearth.m4a` = the user's song looped (173.614 s, seam at the
+  song's 6.86 s) at −20 LUFS + room tone, winter wind and far hearth crackles at −37 LUFS (`tools/bgm/scenes/xmas.py`).
+  The page's picture clock follows the audio clock at 1×.
+- **Anchor:** none (the photo is on the Mac only, see Input)
+- **Regions to check:** the gold ball (4 bands, window, glints that change with the tiers) · a bulb (ellipse + socket, glows,
+  goes dark-olive when off) · a branch (reads as a pine brush, not hair) · the right half (bokeh, warm, not a flat smear).
+- **Out of scope:** falling snow, a camera move, the photo's exact branches.
