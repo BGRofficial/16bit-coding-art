@@ -1,8 +1,9 @@
 // @ts-check
-// 크리스마스 트리 가까이: 흐린 뒤 불빛(보케) · 뒤 가지 · 앞 가지(솔잎) · 장식 볼 4개 · 전선 5줄과 노란 전구.
+// 크리스마스 트리 가까이: 어두운 트리 속 · 뒤 가지 · 앞 가지(솔잎) · 장식 볼 4개(끌어서 튕기는 것은 orn.js) · 눈송이 3개 · 전선 5줄과 노란 전구.
 // 색은 빛을 받기 전의 재질 색(albedo)이고, 도트마다 면 방향(normal)과 깊이(z)를 적어 둔다. 밝고 어두움은 엔진이 계산한다.
 // 사진은 붙이지 않는다(배치·색 분위기만 잰 값): 모든 도트는 아래 식으로 그린다.
 import { PixelBuf, OCC_CAST } from './engine/pixelcore.js';
+import { zToByte } from './engine/gfx/depth.js';
 import { W, H, TAU, clamp, hash, rng, mix } from './period.js';
 
 // ---- 깊이 (작을수록 앞) ----
@@ -19,18 +20,17 @@ export const SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 
 /** 전구 자리(굽기 전에 미리 잰다): 여기서는 앞 솔잎(needleFront)을 전구 뒤로 보내 깜빡임이 가려지지 않게 한다 @type {Uint8Array|null} */
 let KEEP = null;
-/** 볼 그늘(굽기 전에 미리 잰다, 0~255): 볼 뒤 솔잎·가지에 ao로 얹는다 @type {Uint8Array|null} */
-let SHADE = null;
-/** 도트 하나 (면 방향·깊이 함께) @param {PixelBuf} pb */
+/** 버퍼 위 여백(도트). 움직이는 장식(v1.4)은 화면 위·아래로 여백이 있는 긴 버퍼에 그린다: 끌어 내리거나 튀어 오르면 화면 밖에 잘렸던 곳이 보인다 */
+let OY = 0;
+export const PAD = { top: 64, bottom: 48 };
+/** 도트 하나 (면 방향·깊이 함께). x·y는 화면 도트, 버퍼에는 y + OY 줄에 쓴다 @param {PixelBuf} pb */
 function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (undefined)) {
   x = Math.round(x); y = Math.round(y);
-  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const by = y + OY;
+  if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
   const b = /** @type {any} */ ({ nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) });
-  if (z !== undefined) b.z = z === ZB.needleFront && KEEP && KEEP[y * W + x] ? ZB.needle : z;
-  const sh = SHADE && z !== undefined && z > ZB.flake && z !== ZB.bulb ? SHADE[y * W + x] : 0, ao0 = pb.ao;
-  if (sh > ao0) b.ao = sh;
-  pb.brush(b); pb.put(x, y, c);
-  if (sh > ao0) pb.brush({ ao: ao0 });
+  if (z !== undefined) b.z = z === ZB.needleFront && KEEP && y >= 0 && y < H && KEEP[y * W + x] ? ZB.needle : z;
+  pb.brush(b); pb.put(x, by, c);
 }
 
 // =====================================================================================================
@@ -98,7 +98,7 @@ export const BRANCHES = [
   // v1.2 ("나뭇잎을 더 풍성하게"): 빈 곳을 메우는 앞 가지
   { pts: [[-12, 268], [60, 258], [140, 244], [214, 236]], seed: 10, len: 0.95, front: 0.2 },                   // 왼쪽 가운데 (금 볼 아래)
   { pts: [[446, -10], [430, 18], [396, 42], [352, 54]], seed: 11, len: 0.85 },                                // 위 가운데 오른쪽 (아래로 늘어짐)
-  { pts: [[652, 182], [614, 170], [572, 166]], seed: 12, len: 0.85 },                                           // 오른쪽 가운데 짧은 끝 (보케 창은 비워 둔다)
+  { pts: [[652, 182], [614, 170], [572, 166]], seed: 12, len: 0.85 },                                           // 오른쪽 가운데 짧은 끝
   { pts: [[548, 372], [506, 352], [458, 344], [414, 348]], seed: 13, len: 0.9 },                               // 아래 오른쪽 (주황 볼 옆)
   // 뒤 가지 (흐린 층)
   { pts: [[-12, 120], [100, 96], [220, 80], [330, 90], [420, 84]], seed: 21, len: 1.2, layer: 'mid' },
@@ -295,19 +295,17 @@ function paintWires(pb) {
 // =====================================================================================================
 // 빈 곳 메우기 (v1.3, 사용자 "가지가 덮는 면적을 87 %까지"). 가지가 덮는 몫 = 앞·뒤 가지의 솔잎·줄기가 있는 도트 / 전체
 // (볼·전선·전구는 세지 않는다). 화면을 20도트 칸으로 나눠, 가지가 가장 덜 덮은 칸에 뒤 가지를 하나씩 더 놓는다(다섯에 하나는 앞 가지).
-// 목표에 닿으면 멈춘다. 오른쪽 가운데 보케 창(타원)에는 놓지 않는다: 사진의 밝은 오른쪽과 흐린 불빛이 남게. 씨앗이 정해져 있어 늘 같은 그림
-export const FILL = { target: 0.87, cell: 20, window: { x: 532, y: 204, rx: 78, ry: 70 } };
-const inWindow = (/** @type {number} */ x, /** @type {number} */ y) => ((x - FILL.window.x) / FILL.window.rx) ** 2 + ((y - FILL.window.y) / FILL.window.ry) ** 2 < 1;
-/** @param {PixelBuf} mid @param {PixelBuf} play @returns {{ cover: number, added: number }} */
-function fillBranches(mid, play) {
+// 목표에 닿으면 멈춘다. 씨앗이 정해져 있어 늘 같은 그림. (v1.3의 보케 창은 v1.4에서 보케와 함께 뺐다: 사용자 "보케가 오른쪽에 몰려 있는데 차라리 삭제")
+export const FILL = { target: 0.87, cell: 20 };
+/** @param {PixelBuf} mid @param {PixelBuf} play @param {Uint8Array} more 따로 그린 앞 가지(볼이 걸린 가지)가 덮는 도트 @returns {{ cover: number, added: number }} */
+function fillBranches(mid, play, more) {
   const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R = rng(8700);
-  const empty = (/** @type {number} */ i) => !mid.aux[i * 4] && !play.aux[i * 4];
+  const empty = (/** @type {number} */ i) => !mid.aux[i * 4] && !play.aux[i * 4] && !more[i];
   const cover = () => { let n = 0; for (let i = 0; i < W * H; i++) if (!empty(i)) n++; return n / (W * H); };
   let cov = cover(), added = 0;
   while (cov < FILL.target && added < 300) {
     let best = 0, bv = -1;
     for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
-      if (inWindow(cx * C + C / 2, cy * C + C / 2)) continue;
       let e = 0;
       for (let y = cy * C; y < Math.min(H, cy * C + C); y++) for (let x = cx * C; x < Math.min(W, cx * C + C); x++) if (empty(y * W + x)) e++;
       if (e > bv) { bv = e; best = cy * cw + cx; }
@@ -391,24 +389,10 @@ function paintFlake(pb, f, bulbs, out) {
 }
 
 // =====================================================================================================
-// 뒤: 어두운 방과 흐린 트리 안쪽, 그 위에 흐린 불빛 원(보케)
-/** @type {{x:number,y:number,r:number,c:number,ch:number}[]} */
-export const BOKEH = [];
-{
-  const R = rng(4242);
-  const warm = [0xfff0c4, 0xffe2a0, 0xf8cf80, 0xf3b868, 0xe89850, 0xf6d6b0];
-  for (let n = 0; n < 70; n++) {
-    // 오른쪽과 위쪽에 더 많이 (사진 오른쪽이 밝다). v1.3: 가지가 화면 대부분을 덮으므로 반은 오른쪽 보케 창(FILL.window) 안에
-    let x = R() * W, y = R() * H;
-    if (R() < 0.45) x = W * (0.55 + 0.45 * R());
-    if (n % 2 === 0) { const a = R() * TAU, d = Math.sqrt(R()) * 0.95, w = FILL.window; x = w.x + Math.cos(a) * w.rx * d; y = w.y + Math.sin(a) * w.ry * d; }
-    const r = Math.round(3 + Math.pow(R(), 1.6) * 11);
-    BOKEH.push({ x, y, r, c: warm[Math.floor(R() * warm.length)], ch: n % 2 });
-  }
-}
+// 뒤: 어두운 방과 흐린 트리 안쪽 (v1.4: 흐린 불빛 원(보케)은 뺐다)
 /** 뒤 밝기 바탕 (0~1): 오른쪽 가운데가 밝은 방, 왼쪽은 짙은 트리 속 */
 function backField(x, y) {
-  const a = Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));
+  const a = 0.6 * Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));   // v1.4: 오른쪽 밝은 방을 낮춤(가지 틈이 밝은 점으로 튀지 않게)
   const b = 0.55 * Math.exp(-(((x - 300) / 200) ** 2 + ((y - 20) / 120) ** 2));
   const c = 0.35 * Math.exp(-(((x - 120) / 140) ** 2 + ((y - 330) / 90) ** 2));
   return clamp(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
@@ -431,7 +415,6 @@ function paintBack() {
     const R = rng(777);
     for (let n = 0; n < 150; n++) {
       const cx = R() * W, cy = R() * H;
-      if (backField(cx, cy) > 0.42) { R(); R(); continue; }                 // 밝은 방(보케 창)은 비워 둔다
       const rr = 9 + 9 * R(), m = 22 + Math.floor(14 * R());
       for (let j = 0; j < m; j++) {
         const a = (j / m) * TAU + (R() - 0.5) * 0.3, dx = Math.cos(a), dy = Math.sin(a), len = rr * (0.6 + 0.4 * R());
@@ -443,19 +426,6 @@ function paintBack() {
       }
     }
   }
-  // 보케: 고른 원판 + 1도트 밝은 테 + 바깥 반 단계 (흐린 렌즈의 불빛)
-  for (const k of BOKEH) {
-    for (let y = Math.floor(k.y - k.r - 1); y <= k.y + k.r + 1; y++) for (let x = Math.floor(k.x - k.r - 1); x <= k.x + k.r + 1; x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const d = Math.hypot(x + 0.5 - k.x, y + 0.5 - k.y);
-      if (d > k.r + 0.9) continue;
-      const under = pb.colorAt(x, y);
-      const ring = d > k.r - 1 && d <= k.r + 0.2, outer = d > k.r + 0.2;
-      const c = outer ? mix(under, k.c, 0.28) : ring ? mix(under, k.c, 0.78) : mix(under, k.c, 0.6);
-      pb.brush({ emis: outer ? 0 : ring ? 44 : 34 });
-      pb.put(x, y, c);
-    }
-  }
   pb.brush({ emis: 0 });
   return pb;
 }
@@ -463,12 +433,12 @@ function paintBack() {
 // 유광 볼에 비친 전구: 볼 가까이(150도트 안) 전구마다 볼 겉에 작은 빛 점 하나. 그 전구와 같은 줄이라 같이 깜빡인다.
 // 반사 점 자리 = 볼 가운데에서 전구 쪽으로 반지름의 0.62배(둥근 거울에 비친 상은 가장자리 쪽으로 눌린다)
 export const GLINT = { emisNear: 150, emisFar: 90 };
-/** @param {PixelBuf} pb @param {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} bulbs */
-function paintGlints(pb, bulbs) {
+/** @param {PixelBuf} pb @param {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} bulbs @param {typeof BALLS} [balls] */
+function paintGlints(pb, bulbs, balls = BALLS) {
   /** @type {{x:number,y:number,w:number,h:number,tier:number}[]} */ const out = [];
   const taken = new Set();
   for (const b of bulbs) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) taken.add(y * W + x);
-  for (const ball of BALLS) {
+  for (const ball of balls) {
     if (ball.kind !== 'glossy') continue;
     const near = bulbs.map((u) => ({ u, d: Math.hypot(u.cx - ball.x, u.cy - ball.y) })).filter((o) => o.d > ball.r * 0.9 && o.d < 150).sort((a, c) => a.d - c.d).slice(0, 7);
     for (const { u, d } of near) {
@@ -486,32 +456,184 @@ function paintGlints(pb, bulbs) {
   return out;
 }
 
+// =====================================================================================================
+// 끌어서 튕기는 장식 (v1.4, 사용자 "볼 오너먼트를 터치한 채 아래로 끌었다 놓으면 볼과 그걸 건 나무줄기가 탄성으로 튀어 오르게").
+// 볼마다 걸린 가지를 정했다(볼 걸이 끝이 닿는 줄기). 볼·뚜껑·걸이·볼 반사, 그 볼이 걸린 가지, 그 가지에 걸린 눈송이는 play에 굽지 않고
+// 따로 그려 두었다가(위아래 여백 있는 긴 버퍼 → 도트 목록) orn 층에 지금 자리로 찍는다(stampOrn, 움직임은 orn.js).
+// 볼이 D도트 내려가면 그 가지는 밑동(pin, 화면 밖)에서 0, 볼 걸린 곳에서 D, 그 너머 끝 쪽은 곧게 조금 더(최대 1.35배) 내려간다.
+// 세로 줄마다 통째로 옮긴다(도트가 찢어지지 않는다: 이웃 줄 차이는 D 34에서도 가장 가파른 곳 0.42도트)
+// SWING 순서 = BALLS 순서 (D[i]는 BALLS[i]의 것)
+/** @typedef {{ ball: string, branch: number, pin: number, flakes?: number[] }} Swing */
+/** @type {Swing[]} */
+export const SWING = [
+  { ball: 'gold', branch: 2, pin: -40, flakes: [0] },        // 왼쪽 위 가지(밑동은 화면 왼쪽 밖) + 같은 가지에 걸린 눈송이
+  { ball: 'copper', branch: 0, pin: 0 },                     // 걸린 가지가 화면 위 밖: 볼과 걸이만 내려간다(걸이 위끝은 여백까지 그려 둠)
+  { ball: 'champagne', branch: 1, pin: -60 },                // 가운데를 가로지르는 큰 가지
+  { ball: 'orange', branch: 5, pin: 712 },                   // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖)
+];
+SWING.forEach((w, i) => { if (BALLS[i].id !== w.ball) throw new Error('SWING 순서가 BALLS와 다름'); });
+/** 가지가 내려가는 몫 (볼 걸린 곳 = 1): 밑동 → 걸린 곳은 u^1.5 (밑동 쪽이 덜 휜다), 그 너머는 곧게 조금 더 @param {Swing} w @param {number} x */
+export function bend(w, x) {
+  const hx = BALLS[SWING.indexOf(w)].x, u = (x - w.pin) / (hx - w.pin);
+  return u <= 0 ? 0 : u <= 1 ? u ** 1.5 : Math.min(1.35, 1 + 0.35 * (u - 1));
+}
+
+// 볼 그늘: 왼쪽 위 방 불빛 → 볼 오른쪽 아래 솔잎·가지에 둥근 그늘(ao, 가장자리 6도트 동안 옅어짐). 볼이 가지에서 떨어져 앞에 떠 보인다.
+// v1.3은 굽기에 박았지만 v1.4는 볼이 움직이므로 지금 자리로 계산한다(그늘도 볼을 따라감). 볼·뚜껑·눈송이·전구 알에는 얹지 않는다
+export const SHADE = { dx: 5, dy: 7, pad: 1, fade: 6, v: 170 };
+const ZB_FLAKE = zToByte(ZB.flake), ZB_BULB = zToByte(ZB.bulb);
+/** (x, y) 도트의 볼 그늘 (0~170) @param {number} x @param {number} y @param {ArrayLike<number>} Dr 볼마다 내려간 도트(정수) */
+export function shadeAt(x, y, Dr) {
+  let v = 0;
+  for (let j = 0; j < BALLS.length; j++) {
+    const b = BALLS[j], R0 = b.r + SHADE.pad, R1 = R0 + SHADE.fade;
+    const ex = x + 0.5 - (b.x + SHADE.dx), ey = y + 0.5 - (b.y + SHADE.dy + Dr[j]);
+    if (ex > R1 || ex < -R1 || ey > R1 || ey < -R1) continue;
+    const d = Math.hypot(ex, ey), s = d <= R0 ? SHADE.v : d < R1 ? Math.round(SHADE.v * (1 - (d - R0) / (R1 - R0))) : 0;
+    if (s > v) v = s;
+  }
+  return v;
+}
+/** 볼 j가 D1 → D2로 움직일 때 그늘이 바뀌는 사각형 @param {number} j @param {number} d1 @param {number} d2 */
+export function shadeRect(j, d1, d2) {
+  const b = BALLS[j], R1 = b.r + SHADE.pad + SHADE.fade + 1;
+  return { x0: b.x + SHADE.dx - R1, x1: b.x + SHADE.dx + R1 + 1, y0: b.y + SHADE.dy + Math.min(d1, d2) - R1, y1: b.y + SHADE.dy + Math.max(d1, d2) + R1 + 1 };
+}
+/** 굽힌 층(mid·play)의 ao를 바탕 ao + 지금 볼 그늘로 다시 쓴다 @param {PixelBuf} pb @param {Uint8Array} base @param {{x0:number,y0:number,x1:number,y1:number}} r @param {ArrayLike<number>} Dr */
+export function applyShade(pb, base, r, Dr) {
+  const m = pb.needMat(), x0 = Math.max(0, r.x0), x1 = Math.min(W, r.x1), y0 = Math.max(0, r.y0), y1 = Math.min(H, r.y1);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * W + x, z = pb.aux[i * 4];
+    let v = base[i];
+    if (z > ZB_FLAKE && z !== ZB_BULB) { const s = shadeAt(x, y, Dr); if (s > v) v = s; }
+    m[i * 2 + 1] = v;
+  }
+}
+
+/**
+ * 움직이는 장식 하나 = 도트 목록. kind 'bend': 세로 줄마다 D × bend(x) · 'rigid': 통째로 D × s
+ * @typedef {{ sw: number, kind: 'bend'|'rigid', s: number, fmax: number, n: number, x: Int16Array, y: Int16Array, alb: Uint8Array, aux: Uint8Array, mat: Uint8Array,
+ *   tier: Int8Array, tiers: number[], x0: number, y0: number, x1: number, y1: number }} Elem
+ */
+const tallBuf = () => new PixelBuf(W, H + PAD.top + PAD.bottom);
+/** @param {PixelBuf} pb @param {number} sw @param {'bend'|'rigid'} kind @param {number} s @param {{x:number,y:number,w:number,h:number,tier:number}[]} gl 반사 점(줄마다 깜빡임) @returns {Elem} */
+function toElem(pb, sw, kind, s, gl) {
+  const N = pb.w * pb.h; let n = 0;
+  for (let i = 0; i < N; i++) if (pb.aux[i * 4]) n++;
+  /** @type {Elem} */
+  const e = { sw, kind, s, fmax: s, n, x: new Int16Array(n), y: new Int16Array(n), alb: new Uint8Array(n * 4), aux: new Uint8Array(n * 4), mat: new Uint8Array(n * 2),
+    tier: new Int8Array(n).fill(-1), tiers: [], x0: W, y0: 1e4, x1: -1, y1: -1e4 };
+  const m = pb.mat;
+  for (let by = 0, k = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+    const i = by * W + x;
+    if (!pb.aux[i * 4]) continue;
+    const y = by - PAD.top;
+    e.x[k] = x; e.y[k] = y;
+    for (let c = 0; c < 4; c++) { e.alb[k * 4 + c] = pb.albedo[i * 4 + c]; e.aux[k * 4 + c] = pb.aux[i * 4 + c]; }
+    if (m) { e.mat[k * 2] = m[i * 2]; e.mat[k * 2 + 1] = m[i * 2 + 1]; }
+    if (pb.aux[i * 4 + 1]) for (const g of gl) if (x >= g.x && x < g.x + g.w && y >= g.y && y < g.y + g.h) { e.tier[k] = g.tier; if (!e.tiers.includes(g.tier)) e.tiers.push(g.tier); }
+    if (x < e.x0) e.x0 = x; if (x > e.x1) e.x1 = x; if (y < e.y0) e.y0 = y; if (y > e.y1) e.y1 = y;
+    k++;
+  }
+  if (kind === 'bend') { e.fmax = 0; for (let x = e.x0; x <= e.x1; x++) e.fmax = Math.max(e.fmax, bend(SWING[sw], x)); }
+  return e;
+}
+/** 장식 e가 D만큼 내려갔을 때 차지하는 사각형 @param {Elem} e @param {number} d */
+export function elemRect(e, d) {
+  if (e.kind === 'rigid') { const o = Math.round(d * e.s); return { x0: e.x0, x1: e.x1 + 1, y0: e.y0 + o, y1: e.y1 + 1 + o }; }
+  const o = Math.round(d * e.fmax);                                        // 줄마다 0(밑동) … d × fmax
+  return { x0: e.x0, x1: e.x1 + 1, y0: e.y0 + Math.min(0, o), y1: e.y1 + 1 + Math.max(0, o) };
+}
+const OFF = new Int16Array(W);
+/**
+ * 움직이는 장식을 지금 자리로 찍는다 (사각형 r 안만 지우고 다시, 깊이 시험: 가까운 것이 남는다)
+ * @param {PixelBuf} dst orn 층 (W×H) @param {Elem[]} elems @param {ArrayLike<number>} D 볼마다 내려간 도트(실수)
+ * @param {ArrayLike<number>} st 줄마다 볼 반사 세기 단계 (0~6) @param {{x0:number,y0:number,x1:number,y1:number}} r
+ */
+export function stampOrn(dst, elems, D, st, r) {
+  const x0 = Math.max(0, r.x0), x1 = Math.min(W, r.x1), y0 = Math.max(0, r.y0), y1 = Math.min(H, r.y1);
+  if (x1 <= x0 || y1 <= y0) return;
+  const A = dst.albedo, U = dst.aux, M = dst.needMat(), Dr = Array.from(D, (d) => Math.round(d));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * W + x;
+    A[i * 4] = A[i * 4 + 1] = A[i * 4 + 2] = A[i * 4 + 3] = 0; U[i * 4] = U[i * 4 + 1] = 0; U[i * 4 + 2] = U[i * 4 + 3] = 128; M[i * 2] = M[i * 2 + 1] = 0;
+  }
+  for (const e of elems) {
+    const d = D[e.sw], q = elemRect(e, d);
+    if (q.x1 <= x0 || q.x0 >= x1 || q.y1 <= y0 || q.y0 >= y1) continue;
+    if (e.kind === 'bend') { const w = SWING[e.sw]; for (let x = e.x0; x <= e.x1; x++) OFF[x] = Math.round(d * bend(w, x)); }
+    else { const o = Math.round(d * e.s); for (let x = e.x0; x <= e.x1; x++) OFF[x] = o; }
+    for (let k = 0; k < e.n; k++) {
+      const x = e.x[k]; if (x < x0 || x >= x1) continue;
+      const y = e.y[k] + OFF[x]; if (y < y0 || y >= y1) continue;
+      const i = y * W + x, p = i * 4, z = e.aux[k * 4], dz = U[p];
+      if (dz !== 0 && dz < z) continue;
+      A[p] = e.alb[k * 4]; A[p + 1] = e.alb[k * 4 + 1]; A[p + 2] = e.alb[k * 4 + 2]; A[p + 3] = e.alb[k * 4 + 3];
+      const t = e.tier[k];
+      U[p] = z; U[p + 1] = t >= 0 ? Math.round(e.aux[k * 4 + 1] * st[t] / 6) : e.aux[k * 4 + 1]; U[p + 2] = e.aux[k * 4 + 2]; U[p + 3] = e.aux[k * 4 + 3];
+      let ao = e.mat[k * 2 + 1];
+      if (z > ZB_FLAKE && z !== ZB_BULB) { const s = shadeAt(x, y, Dr); if (s > ao) ao = s; }
+      M[i * 2] = e.mat[k * 2]; M[i * 2 + 1] = ao;
+    }
+  }
+}
+
 /** 모든 층을 굽는다 */
 export function bakeTree() {
   // 전구 자리를 먼저 잰다(빈 버퍼에 전선만 그려 본다): 전구 알 둘레 1도트까지
   KEEP = new Uint8Array(W * H);
   for (const u of paintWires(new PixelBuf(W, H))) for (let y = u.y - 1; y <= u.y + u.h; y++) for (let x = u.x - 1; x <= u.x + u.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) KEEP[y * W + x] = 1;
-  // 볼 그늘: 왼쪽 위 방 불빛 → 볼 오른쪽 아래 솔잎에 둥근 그늘(가장자리 6도트 동안 옅어짐). 볼이 가지에서 떨어져 앞에 떠 보인다
-  SHADE = new Uint8Array(W * H);
-  for (const b of BALLS) {
-    const sx = b.x + 5, sy = b.y + 7, R0 = b.r + 1, R1 = R0 + 6;
-    for (let y = Math.max(0, Math.floor(sy - R1)); y <= Math.min(H - 1, sy + R1); y++) for (let x = Math.max(0, Math.floor(sx - R1)); x <= Math.min(W - 1, sx + R1); x++) {
-      const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy), v = d <= R0 ? 170 : d < R1 ? Math.round(170 * (1 - (d - R0) / (R1 - R0))) : 0;
-      if (v > SHADE[y * W + x]) SHADE[y * W + x] = v;
-    }
-  }
   const back = paintBack();
   const mid = new PixelBuf(W, H);
   mid.brush({ z: ZB.mid, occ: 0 });
   for (const br of BRANCHES) if (br.layer === 'mid') paintBranch(mid, br);
+  const host = new Set(SWING.map((w) => w.branch).filter((b) => b > 0));
   const play = new PixelBuf(W, H);
   play.brush({ z: ZB.needle, occ: 0 });
-  for (const br of BRANCHES) if (br.layer !== 'mid') paintBranch(play, br);
-  const fill = fillBranches(mid, play);
-  for (const b of BALLS) paintBall(play, b);
+  for (const br of BRANCHES) if (br.layer !== 'mid' && !host.has(br.seed)) paintBranch(play, br);
+  // 볼이 걸린 가지 3개: 따로 (긴 버퍼)
+  /** @type {Elem[]} */ const elems = [];
+  OY = PAD.top;
+  SWING.forEach((w, i) => {
+    if (!w.branch) return;
+    const pb = tallBuf(); pb.brush({ z: ZB.needle, occ: 0 });
+    paintBranch(pb, /** @type {Branch} */ (BRANCHES.find((b) => b.seed === w.branch)));
+    elems.push(toElem(pb, i, 'bend', 1, []));
+  });
+  OY = 0;
+  const hostMask = new Uint8Array(W * H);
+  for (const e of elems) for (let k = 0; k < e.n; k++) if (e.y[k] >= 0 && e.y[k] < H) hostMask[e.y[k] * W + e.x[k]] = 1;
+  const fill = fillBranches(mid, play, hostMask);
   const bulbs = paintWires(play);
-  const glints = paintGlints(play, bulbs);
-  for (const f of FLAKES) paintFlake(play, f, bulbs, glints);
-  let open = 0; for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4]) open++;
-  return { back, mid, play, bulbs, glints, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
+  // 볼(+ 볼 반사)과 그 가지의 눈송이: 따로. 나머지 눈송이 2개는 play에
+  const glints = [];
+  OY = PAD.top;
+  SWING.forEach((w, i) => {
+    const pb = tallBuf(), ball = BALLS[i];
+    paintBall(pb, w.branch ? ball : { ...ball, hook: ball.hook + PAD.top });   // 가지가 화면 밖인 볼: 걸이를 위 여백 끝까지 (내려가도 걸이 끝이 안 보이게)
+    const gl = paintGlints(pb, bulbs, [ball]);
+    for (const g of gl) glints.push({ ...g, kind: 'ball', moving: true });
+    elems.push(toElem(pb, i, 'rigid', 1, gl));
+    for (const fi of w.flakes ?? []) {
+      const fb = tallBuf(), fg = /** @type {any[]} */ ([]);
+      paintFlake(fb, FLAKES[fi], bulbs, fg);
+      for (const g of fg) glints.push({ ...g, moving: true });
+      elems.push(toElem(fb, i, 'rigid', bend(w, FLAKES[fi].x), fg));
+    }
+  });
+  OY = 0;
+  const still = /** @type {any[]} */ ([]);
+  const moved = new Set(SWING.flatMap((w) => w.flakes ?? []));
+  FLAKES.forEach((f, fi) => { if (!moved.has(fi)) paintFlake(play, f, bulbs, still); });
+  for (const g of still) glints.push(g);
+  // 바탕 ao를 남겨 두고(그늘을 뺀 값), 볼이 제자리일 때 그늘을 얹는다
+  const aoBase = { mid: new Uint8Array(W * H), play: new Uint8Array(W * H) };
+  for (const [pb, base] of /** @type {[PixelBuf, Uint8Array][]} */ ([[mid, aoBase.mid], [play, aoBase.play]])) { const m = pb.needMat(); for (let i = 0; i < W * H; i++) base[i] = m[i * 2 + 1]; }
+  const D0 = new Array(BALLS.length).fill(0);
+  for (let j = 0; j < BALLS.length; j++) { const r = shadeRect(j, 0, 0); applyShade(mid, aoBase.mid, r, D0); applyShade(play, aoBase.play, r, D0); }
+  // 움직이는 장식의 제자리 그림 (orn 층의 처음 모습)
+  const orn = new PixelBuf(W, H); orn.needMat();
+  stampOrn(orn, elems, D0, new Array(TIERS).fill(6), { x0: 0, y0: 0, x1: W, y1: H });
+  let open = 0; for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open++;
+  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
 }

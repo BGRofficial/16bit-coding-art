@@ -15,12 +15,14 @@
   in the middle, orange at the bottom right, bottle-brush pine, warm bokeh on the right) and the colour mood. Portrait →
   landscape: recomposed, nothing traced. Dropped: the photo's exact branch shapes and its depth-of-field blur on the
   near branches.
-- **Planes:** back (z .93: dark room gradient, bright right-middle, 150 far needle bursts in the dark parts (v1.2), 70 bokeh
-  discs, half of them inside the right "bokeh window" (v1.3), emissive 34–44) · mid (z .565: 22 + 72 fill branches, dark =
-  the tree's shaded inside) · play (z .40–.52: 13 + 17 fill branches, 4 baubles FRONTMOST (v1.3), 3 snowflakes (z .44),
-  5 wires, 109 bulbs, 13 ball glints + 9 snowflake sparkles). Branch cover (needle/twig dots of both branch layers ÷ frame,
-  baubles/wires/bulbs not counted) 87.1 % (v1.1 30 %, v1.2 51 %): `FILL` adds a branch through the emptiest 20-dot cell
-  outside the window until the target is met. Ball shadow: ao up to 170 on needles in a disc offset (+5, +7) from each ball. Darkest dark:
+- **Planes:** back (z .93: dark room gradient, the bright right-middle at .6 (v1.4), 150 far needle bursts in the dark
+  parts (v1.2); the 70 bokeh discs of v1.0–v1.3 were removed in v1.4) · mid (z .565: 22 + 68 fill branches, dark = the
+  tree's shaded inside) · play (z .44–.52: 10 + 16 fill branches, 2 snowflakes (z .44), 5 wires, 109 bulbs) · orn (v1.4,
+  same depth class as play, drawn after it: the 4 baubles FRONTMOST (z .40–.43) with 13 glints, their 3 host branches and
+  the snowflake on the gold ball's branch — the parts that move when a bauble is pulled). Branch cover (needle/twig dots
+  of all branch layers ÷ frame, baubles/wires/bulbs not counted) 87.1 % (v1.1 30 %, v1.2 51 %): `FILL` adds a branch
+  through the emptiest 20-dot cell until the target is met. Ball shadow: ao up to 170 on needles in a disc offset
+  (+5, +7) from each ball, applied live from the ball's current place (v1.4; base ao kept in `aoBase`). Darkest dark:
   the wire and the needles at the back of a branch; lightest light: the bulb cores.
 - **Shapes:** branches = polylines walked every 1.2 dots, 4 needles a step around the axis (bottle brush, radius 24k,
   needles 15–28k), a tip burst of 58 needles, side shoots every 80 dots (mid: 120) ending in a round burst of 46 needles
@@ -35,15 +37,24 @@
   (.15, .15, .12). 15 point lights (3 per tier at x ≈ .17/.5/.83 of the frame, placed off the baubles), colour #FFCF6A,
   intensity .55 × that tier's level, radius 64: the balls and needles brighten with their tier. GI off (too slow in
   software GL, and the bulbs do the job). Bloom threshold .85, intensity 2.2, radius 11.
-- **Motion:** only light moves. τ = sec / T. A tiers (1, 3, 5) = chanA(τ): on for the first half of fract(29τ), off for the
+- **Interaction (v1.4):** press a bauble and drag down → it and its host branch follow (D = 34·tanh(raw/34) down, 8·tanh
+  up); release → a spring per bauble, D″ = −ω²D − 2ζωD′, 1.8 Hz, ζ .16, real time (not the scene clock), 4 ms
+  semi-implicit steps. Host branch column x moves D·bend(x): 0 at the off-screen base (pin), u^1.5 to the hook, then
+  1 + .35(u − 1) ≤ 1.35. The moving parts are dot lists (painted once into buffers with a 64/48-dot margin above/below);
+  a frame whose rounded places changed clears and restamps only the touched rectangle of 'orn' and rewrites the shadow
+  ao in 'mid'/'play' there (updateLayerRect). Back at rest the layers are byte-identical to the bake. A point light a
+  moving bauble covers is faded out (a light inside a solid draws a star). Copper's branch is off-screen: its hook is
+  drawn up into the margin so the end never shows.
+- **Motion:** in the loop only light moves. τ = sec / T. A tiers (1, 3, 5) = chanA(τ): on for the first half of fract(29τ), off for the
   second, .15 s fades; B tiers (2, 4) = 1 − A. 29 blinks a loop (2.00 s each), an integer, so τ = 1 meets τ = 0. Glints on
-  the glossy balls follow the tier of the bulb they mirror; bokeh 0.55 + .45 × its group (half A, half B). Emissive
+  the glossy balls follow the tier of the bulb they mirror (stamped with the bauble, v1.4). Emissive
   bytes rewritten in 6 steps (createEmitterSwitch), only when the frame changes.
-- **Palette:** 256 colours chosen from six lit frames without the snap (`tools/make-palette.mjs`, mean error 0.85 Oklab×100).
+- **Palette:** 256 colours chosen from six lit frames without the snap (`tools/make-palette.mjs`, mean error 0.81 Oklab×100, v1.4).
 - **Sound:** `06_사운드/크리스마스트리_BGM_겨울방믹스_December_Hearth.m4a` = the user's song looped (173.614 s, seam at the
   song's 6.86 s) at −20 LUFS + room tone, winter wind and far hearth crackles at −37 LUFS (`tools/bgm/scenes/xmas.py`).
   The page's picture clock follows the audio clock at 1×.
 - **Anchor:** none (the photo is on the Mac only, see Input)
 - **Regions to check:** the gold ball (4 bands, window, glints that change with the tiers) · a bulb (ellipse + socket, glows,
-  goes dark-olive when off) · a branch (reads as a pine brush, not hair) · the right half (bokeh, warm, not a flat smear).
+  goes dark-olive when off) · a branch (reads as a pine brush, not hair) · the right half (v1.4: branches like the rest, no bokeh) · a pulled bauble (the branch bends, nothing tears, the
+  shadow follows).
 - **Out of scope:** falling snow, a camera move, the photo's exact branches.

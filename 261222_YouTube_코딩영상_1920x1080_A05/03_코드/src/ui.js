@@ -8,6 +8,7 @@
 // (배경음 블록은 tools/bgm/bgm_player.js 공통 블록 v2를 이 장면 시계(ctl.sec)에 맞춰 옮긴 것)
 import { T, BGM_SAMPLES, BGM_LOOPS, BLINKS, FADE, fract, chanA, tierLevel } from './period.js';
 import { TIERS, BALLS, BULB, GLINT, SWATCH } from './tree.js';
+import { SPRING } from './orn.js';
 import { LAMP_COLOR } from './light.js';
 
 const BGM_SECONDS = BGM_SAMPLES / 44100;
@@ -22,10 +23,10 @@ const esc = (/** @type {any} */ x) => String(x).replace(/[&<>"']/g, (ch) => /** 
 const wrapHalf = (/** @type {number} */ x) => x - Math.round(x);   // -0.5 ~ 0.5
 
 /**
- * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number }} o
- *   ctl: 장면의 시계 (sec 0 … T초) · speed 배속 · hold 막대를 끄는 동안 멈춤
+ * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number, swing: any }} o
+ *   ctl: 장면의 시계 (sec 0 … T초) · speed 배속 · hold 막대를 끄는 동안 멈춤 · swing: 끌어서 튕기는 볼 (orn.js)
  */
-export function createUI({ app, ctl, baked, lights, colors }) {
+export function createUI({ app, ctl, baked, lights, colors, swing }) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   const playBtn = $('play'), clock = $('clock'), scrub = /** @type {HTMLInputElement} */ ($('scrub')), con = $('con');
   const bgm = /** @type {HTMLAudioElement} */ ($('bgm')), sndBtn = /** @type {HTMLButtonElement} */ ($('snd'));
@@ -130,18 +131,18 @@ export function createUI({ app, ctl, baked, lights, colors }) {
     ['B',      '1 − A',                                 (s) => `${f2(1 - s.a)} ${bar(1 - s.a)}`,                                `2·4번째 줄 전구 ${nB}개 (A와 번갈아)`],
     ['tiers',  'tierLevel(i, τ), i = 1…5',              (s) => Array.from({ length: TIERS }, (_, i) => (tierLevel(i, s.tau) > 0.5 ? '●' : '○')).join(''), '층마다 켜짐(●)·꺼짐(○), 위 → 아래'],
     ['bulbs',  'Σ 켜진 전구',                            (s) => `${String(baked.bulbs.filter((/** @type {any} */ b) => tierLevel(b.tier, s.tau) > 0.5).length).padStart(3, ' ')}/${baked.bulbs.length}`, '전구 알 = 도트 타원, 빛 세기(emissive)만 6단으로 바꿈'],
-    ['glint',  `볼 반사 ${baked.glints.length - baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length} + 눈송이 ${baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length}점`, (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼에 비친 전구와 눈송이 팔 끝 반짝임, 가까운 줄과 같이'],
+    ['glint',  `볼 반사 ${baked.glints.length - baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length} + 눈송이 ${baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length}점`, (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼에 비친 전구와 눈송이 팔 끝 반짝임, 가까운 줄과 같이 (볼이 움직이면 같이 따라감)'],
     ['lamps',  `${lights}점 × 0.55·k`,                  (s) => `A ${(0.55 * s.a).toFixed(2)} · B ${(0.55 * (1 - s.a)).toFixed(2)}`, '줄마다 점 조명 3개: 볼·솔잎에 노란 빛 (엔진이 계산)'],
-    ['bokeh',  '0.55 + 0.45·A|B',                        (s) => `${(0.55 + 0.45 * s.a).toFixed(2)} · ${(0.55 + 0.45 * (1 - s.a)).toFixed(2)}`, '뒤 흐린 불빛 70개도 두 무리로, 조금만'],
+    ['swing',  `D″ = −ω²D − 2ζωD′`,                     () => swing.state().D.map((/** @type {number} */ d) => String(Math.round(d) || 0).padStart(3, ' ')).join(''), `볼 4개가 내려간 도트 (금·구리·샴페인·주황). 끌었다 놓으면 ${SPRING.hz}Hz·ζ ${SPRING.zeta}로 튕김, 걸린 가지도 같이 휨`],
     ['sound',  `t mod ${BGM_SECONDS.toFixed(2)}`,       () => (bgmMissing ? '없음' : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`), `곡 한 바퀴 = 그림 ${BGM_LOOPS}바퀴 (1배속에서 그림이 소리를 따라감)`],
     ['bulb',   'BULB.body',                             () => 'SW' + hex(BULB.body),                                            `노란 전구 (속 ${hex(BULB.core)}, 빛 ${BULB.emisBody}–${BULB.emisCore}/255)`],
     ['lamp',   'LAMP_COLOR',                            () => 'SW' + hex(LAMP_COLOR),                                           `전구가 주변에 내리는 빛 (반사점 ${GLINT.emisFar}–${GLINT.emisNear})`],
     ['gold',   'BALLS[0].base',                         () => 'SW' + hex(BALLS[0].base),                                        '금 볼 (빛 받기 전)'],
     ['needle', 'NEEDLE[4]',                             () => 'SW' + hex(SWATCH.needle),                                        '솔잎 (병솔 모양 가지, 빛 받기 전)'],
   ];
-  const NO_FLASH = new Set(['τ', 'blink', 'A', 'B', 'lamps', 'bokeh', 'sound']);
+  const NO_FLASH = new Set(['τ', 'blink', 'A', 'B', 'lamps', 'sound', 'swing']);
   con.innerHTML =
-    `<span class="c">// xmas.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 3 (뒤 보케·뒤 가지·앞 가지와 볼) · 전선 ${TIERS}줄 · 전구 ${baked.bulbs.length} · <span id="cfps">0</span>fps</span>\n` +
+    `<span class="c">// xmas.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 4 (뒤 어둠·뒤 가지·앞 가지·볼과 걸린 가지) · 전선 ${TIERS}줄 · 전구 ${baked.bulbs.length} · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
     `</div><span class="c">// 출력: 640×360 도트 ×3 → 1920×1080 · ${colors}색 팔레트 (pixelcore가 도트마다 빛을 계산한 뒤 가장 가까운 색으로)</span>`;
@@ -149,7 +150,7 @@ export function createUI({ app, ctl, baked, lights, colors }) {
   const cntEl = $('cnt'), ctimeEl = $('ctime'), fpsEl = $('cfps');
   /** @type {string[]} */ const prev = [];
   // 첫 그림은 이 파일이 붙기 전에 이미 그려졌다 → 1부터
-  let imgCount = 1, lastConsole = -1e9, dirty = true, lastSec = -1, lastNow = 0;
+  let imgCount = 1, lastConsole = -1e9, dirty = true, lastSec = -1, lastNow = 0, swingWas = 0;
   const flash = (/** @type {HTMLElement} */ el) => { el.classList.remove('chg'); void el.offsetWidth; el.classList.add('chg'); };
 
   /** 장면이 새 그림을 그릴 때마다 */
@@ -165,6 +166,9 @@ export function createUI({ app, ctl, baked, lights, colors }) {
       clock.textContent = mmss(sec);
     }
     playBtn.textContent = paused() ? '▶' : '❚❚';
+    const ss = swing.state(), sw = ss.moving + ss.held;
+    if (sw || swingWas) dirty = true;
+    swingWas = sw;
     if (!dirty || now - lastConsole < 80) return;   // 바뀐 게 없거나 너무 잦으면 건너뜀 (초당 12번 정도)
     dirty = false; lastConsole = now;
     cntEl.textContent = String(imgCount).padStart(6, '0');

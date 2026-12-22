@@ -1,10 +1,12 @@
 // @ts-check
-// A05 크리스마스 트리 (pixelcore): 맨 앞의 장식 볼 4개와 눈송이 3개, 빽빽한 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다.
+// A05 크리스마스 트리 (pixelcore): 맨 앞의 장식 볼 4개와 눈송이 3개, 빽빽한 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다. 볼은 끌었다 놓으면 걸린 가지와 함께 튕긴다(v1.4).
 // 그림 한 바퀴 57.871초 = 배경음 한 바퀴의 1/3 (period.js). ?nosnap 은 팔레트 없이(색 단계 없음) — tools/make-palette.mjs 용.
 // 그림은 처음에 한 번 굽고, 매 틱엔 전구의 빛 세기(emissive)만 바꾼다(createEmitterSwitch). 전구 빛이 볼·솔잎에 비치는 것은 엔진이 계산한다.
+// v1.4: 볼을 끌었다 놓으면 볼과 걸린 가지가 튕긴다(orn.js). 볼·걸린 가지·그 가지의 눈송이는 따로 'orn' 층에 있고 움직일 때만 다시 찍는다.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
-import { W, H, T, fract, tierLevel, chanA } from './period.js';
-import { bakeTree, TIERS, tierPath, BOKEH } from './tree.js';
+import { W, H, T, fract, tierLevel } from './period.js';
+import { bakeTree, TIERS, tierPath } from './tree.js';
+import { createSwing } from './orn.js';
 import { ENV as BASE, LAMP_COLOR } from './light.js';
 import { createUI } from './ui.js';
 import { COLORS } from './palette.js';
@@ -36,7 +38,7 @@ for (let i = 0; i < TIERS; i++) {
   const P = tierPath(i);
   for (const fx of [0.17, 0.5, 0.83]) {
     // 볼(빛을 막는 덩어리) 위에 놓이면 빛이 갇힌다 → 그 x에서 가장 가까운, 볼 밖의 전선 점
-    const free = P.filter((p) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy; if (x < 0 || x >= W || y < 0 || y >= H || baked.play.albedo[(y * W + x) * 4 + 3] >= 128) return false; } return true; });
+    const free = P.filter((p) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy, i = (y * W + x) * 4 + 3; if (x < 0 || x >= W || y < 0 || y >= H || baked.play.albedo[i] >= 128 || baked.orn.albedo[i] >= 128) return false; } return true; });
     let best = free[0]; for (const p of free) if (Math.abs(p.x - fx * W) < Math.abs(best.x - fx * W)) best = p;
     LIGHTS.push({ tier: i, x: best.x, y: best.y + 3, name: `t${i}-${fx}` });
   }
@@ -48,7 +50,7 @@ export const ctl = { sec: 0, speed: 1, hold: false };
 
 /** @param {any} app */
 const scene = (app) => {
-  /** @type {any} */ let bulbSw = null, glintSw = null, bokehSw = null;
+  /** @type {any} */ let bulbSw = null, glintSw = null;
   let drawn = -1;
   const lv = new Float32Array(TIERS);
   return {
@@ -57,13 +59,11 @@ const scene = (app) => {
       app.renderer.setEnvironment(ENV);
       app.renderer.setPassEnabled('gi', false);   // 간접광(GI) 끔: 닫힌 방의 빛은 전구 점 조명 15개와 번짐(bloom)이 맡는다. 휴대폰에서도 가볍게
       if (ENV.palette) app.renderer.preloadPalette('xmas');
-      const layers = [baked.back.toLayer('back', 0.93, [1, 1]), baked.mid.toLayer('mid', 0.565, [1, 1]), baked.play.toLayer('play', 0.45, [1, 1])];
+      // orn = 움직이는 장식(볼 4개·걸린 가지 3개·눈송이 1개). play와 같은 깊이 무리라 도트마다 가까운 것이 앞에 온다
+      const layers = [baked.back.toLayer('back', 0.93, [1, 1]), baked.mid.toLayer('mid', 0.565, [1, 1]), baked.play.toLayer('play', 0.45, [1, 1]), baked.orn.toLayer('orn', 0.45, [1, 1])];
       app.setLayers(layers);
       bulbSw = createEmitterSwitch(app.renderer, layers[2], baked.bulbs, { steps: 6, off: 0x6a5a2c, start: 1 });
-      glintSw = createEmitterSwitch(app.renderer, layers[2], baked.glints, { steps: 6, start: 1 });   // 유광 볼에 비친 전구 (꺼지면 빛만 빠지고 밝은 점은 남음)
-      const bk = BOKEH.map((k) => ({ x: Math.max(0, Math.floor(k.x - k.r)), y: Math.max(0, Math.floor(k.y - k.r)), w: Math.ceil(2 * k.r + 1), h: Math.ceil(2 * k.r + 1) }))
-        .map((r) => ({ ...r, w: Math.min(r.w, W - r.x), h: Math.min(r.h, H - r.y) })).filter((r) => r.w > 0 && r.h > 0);
-      bokehSw = createEmitterSwitch(app.renderer, layers[0], bk, { steps: 4, start: 1 });
+      glintSw = createEmitterSwitch(app.renderer, layers[2], baked.glintsStill, { steps: 6, start: 1 });   // 제자리 눈송이 2개의 반짝임 (볼 반사는 orn.js가 같이 찍음)
     },
     update() {
       if (ctl.hold) return;
@@ -78,13 +78,12 @@ const scene = (app) => {
       for (let i = 0; i < TIERS; i++) lv[i] = tierLevel(i, tau);
       if (drawn !== frame) {
         bulbSw.setAll((/** @type {number} */ j) => lv[baked.bulbs[j].tier]);
-        glintSw.setAll((/** @type {number} */ j) => lv[baked.glints[j].tier]);
-        // 흐린 뒤 불빛도 같은 두 무리로, 조금만 (0.55 ~ 1)
-        bokehSw.setAll((/** @type {number} */ j) => 0.55 + 0.45 * (BOKEH[j].ch ? chanA(tau) : 1 - chanA(tau)));
+        glintSw.setAll((/** @type {number} */ j) => lv[baked.glintsStill[j].tier]);
         drawn = frame; if (ui) ui.painted();
       }
+      if (swing) { swing.levels(lv); swing.tick(performance.now()); }   // 첫 그림은 swing이 생기기 전에 그려진다(제자리 그림이라 같음)
       for (const l of LIGHTS) {
-        const k = lv[l.tier];
+        const k = lv[l.tier] * (swing ? swing.lit(l.x, l.y) : 1);   // 움직이는 볼이 조명을 덮으면 그 조명은 잠깐 꺼진다
         if (k > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k, radius: 64, kind: 'point', gi: 0.3, name: l.name });
       }
     },
@@ -96,8 +95,10 @@ const scene = (app) => {
 // ?cap=1: 캡처 도구용 느린 시계(화면을 0.4초마다 한 번만 그린다). 소프트웨어 렌더(클라우드 점검)에서 한 장이 0.2초 넘게 걸려
 // 도구가 페이지에 끼어들 틈이 없을 때만 쓴다. 그림 자체는 같다(시각은 도구가 정함)
 const clock = q.has('cap') ? { raf: (/** @type {(t: number) => void} */ f) => setTimeout(() => f(performance.now()), 400), caf: (/** @type {any} */ h) => clearTimeout(h) } : undefined;
+/** @type {any} */ let swing = null;
 const app = await createApp({ canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('view')), width: W, height: H, seed: 1, scenes: { main: scene }, initial: 'main', clock });
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length });
+swing = createSwing({ app, baked, view, layer: 'orn' });
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS };
+/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing };
 app.start();

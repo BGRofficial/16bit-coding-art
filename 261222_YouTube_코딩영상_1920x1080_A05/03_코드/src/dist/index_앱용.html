@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.3 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.4 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.3</title>
+<title>크리스마스 트리 v1.4</title>
 <meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -80,7 +80,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -3494,9 +3494,9 @@ function createExtractPass(gl, caps, size) {
           l.gi
         );
         if (gs !== void 0 && !(gs > 0)) continue;
-        const soft = !!/** @type {any} */
+        const soft2 = !!/** @type {any} */
         l.soft;
-        const a = soft ? Math.min(32, Math.max(4, l.radius * 0.3)) : Math.min(4, Math.max(1.5, l.radius * 0.04));
+        const a = soft2 ? Math.min(32, Math.max(4, l.radius * 0.3)) : Math.min(4, Math.max(1.5, l.radius * 0.04));
         let x = l.x + off, y = l.y + off, k = l.intensity * E2.lightGain * l.radius / a * (gs === void 0 ? 1 : gs);
         const cx = Math.min(W2 - 1 - a, Math.max(a + 1, x)), cy = Math.min(H2 - 1 - a, Math.max(a + 1, y));
         if (cx !== x || cy !== y) {
@@ -3510,7 +3510,7 @@ function createExtractPass(gl, caps, size) {
         data[o] = x;
         data[o + 1] = y;
         data[o + 2] = a;
-        data[o + 3] = soft ? 1 : 0;
+        data[o + 3] = soft2 ? 1 : 0;
         data[o + 4] = l.color[0] * k;
         data[o + 5] = l.color[1] * k;
         data[o + 6] = l.color[2] * k;
@@ -4449,12 +4449,12 @@ function createCompositePass(gl, caps, size) {
       cCol[o + 3] = mark;
       nc++;
     }
-    const soft = nc > budget;
+    const soft2 = nc > budget;
     let n = 0, dropped = 0;
     for (let i = 0; i < nc; i++) {
       let w = 1;
       const key = cKey[i];
-      if (soft) {
+      if (soft2) {
         let ahead = 0;
         for (let k = 0; k < nc; k++) {
           if (k === i) continue;
@@ -4471,7 +4471,7 @@ function createCompositePass(gl, caps, size) {
       }
       let j = n < MAX_POINTS ? n : MAX_POINTS - 1;
       if (n >= MAX_POINTS && key >= ptKey[j]) {
-        if (!(soft && w < DROP_W)) {
+        if (!(soft2 && w < DROP_W)) {
           droppedW[dropped] = 0;
           pointStats.droppedIdx[dropped++] = cIdx[i];
         }
@@ -5593,14 +5593,14 @@ var init_fx = __esm({
        * toward the top. A smoke column, a steam jet, spray, a dust trail, a ribbon of light across the sky (a horizontal
        * axis). Same knobs as veil().
        */
-      plume(x0, y0, x1, y1, r0, r1, color, alpha = 1, bend = 0, fade = 0, ox = 0, oy = 0) {
+      plume(x0, y0, x1, y1, r0, r1, color, alpha = 1, bend2 = 0, fade = 0, ox = 0, oy = 0) {
         if (!(alpha > 0) || !(r0 > 0 || r1 > 0)) return this;
         const i = this._veilRec(FX_PLUME, x0, y0, x1, y1, color, alpha, ox, oy);
         if (i >= 0) {
           const f4 = this._f;
           f4[i + 18] = r0;
           f4[i + 19] = r1;
-          f4[i + 20] = bend;
+          f4[i + 20] = bend2;
           f4[i + 21] = fade;
           if (f4[i + 25] !== f4[i + 25]) f4[i + 25] = Math.atan2(x1 - x0, y1 - y0);
         }
@@ -10309,8 +10309,8 @@ var init_gi = __esm({
 
 // engine/gfx/passes/gi-sky.js
 function createSkyMap(gl, caps, size, opts = {}) {
-  const PAD4 = opts.pad ?? 1;
-  const VW = size.width - 2 * PAD4, VH = size.height - 2 * PAD4;
+  const PAD5 = opts.pad ?? 1;
+  const VW = size.width - 2 * PAD5, VH = size.height - 2 * PAD5;
   const ok = !!caps.floatTargets;
   const max = Math.min(caps.maxTextureSize, 8192);
   let pAdd = null;
@@ -10432,7 +10432,7 @@ function createSkyMap(gl, caps, size, opts = {}) {
       F2[0] = 1 / Math.max(1, rx);
       F2[1] = 1 / Math.max(1, ry);
       gl.uniform2fv(pAdd.loc.u_ramp, F2);
-      gl.uniform1i(pAdd.loc.u_pad, PAD4);
+      gl.uniform1i(pAdd.loc.u_pad, PAD5);
       drawFullscreen(gl);
       gl.disable(gl.BLEND);
       gl.disable(gl.SCISSOR_TEST);
@@ -10763,8 +10763,8 @@ function createShaftsPass(gl, caps, size) {
       ctx.shaftBeam = beam;
       UR.u_camera[0] = cx;
       UR.u_camera[1] = cy;
-      const soft = Math.max(0, num2(sh.softness, 0.4));
-      UR.u_soft = soft;
+      const soft2 = Math.max(0, num2(sh.softness, 0.4));
+      UR.u_soft = soft2;
       let step = delta;
       for (let s = 0; s < 3; s++) {
         const dst = s === 0 ? tA : s === 1 ? tB : out;
@@ -10779,7 +10779,7 @@ function createShaftsPass(gl, caps, size) {
         progs[s].use();
         progs[s].set(UR);
         drawFullscreen(gl);
-        if (s < 2 && soft > 0) {
+        if (s < 2 && soft2 > 0) {
           gl.bindTexture(gl.TEXTURE_2D, dst.tex[0]);
           gl.generateMipmap(gl.TEXTURE_2D);
         }
@@ -14392,12 +14392,12 @@ function createRenderer(canvas, opts = {}) {
       const res = { budgetMs: budget, pick: before };
       if (lost || gl.isContextLost() || !tiers.length) return before;
       let pick = tiers[tiers.length - 1];
-      const soft = !!(caps && caps.software) && !(o && /** @type {any} */
+      const soft2 = !!(caps && caps.software) && !(o && /** @type {any} */
       o.measure === true);
-      if (soft) res.software = true;
+      if (soft2) res.software = true;
       benchMode = true;
       try {
-        for (const q2 of soft ? [] : tiers) {
+        for (const q2 of soft2 ? [] : tiers) {
           applyTier(q2);
           r._frame();
           syncGPU();
@@ -21349,6 +21349,7 @@ function chanA(tau) {
 var tierLevel = (tier, tau) => tier % 2 === 0 ? chanA(tau) : 1 - chanA(tau);
 
 // tree.js
+init_depth();
 var ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.5, wire: 0.47, bulb: 0.465, needleFront: 0.46, flake: 0.44, ball: 0.43, cap: 0.405 };
 var NEEDLE = [1319956, 1781530, 2243360, 2902056, 3692082, 4744764, 6060620];
 var FROST = [9411708, 11779230, 13685948];
@@ -21357,24 +21358,23 @@ var MIDN = [1120785, 1450518, 1845787, 2241055, 2701860];
 var BACK = [790282, 1119501, 1514512, 1975059, 2566679, 3355163, 4341025, 5589544, 7100977];
 var SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 var KEEP = null;
-var SHADE = null;
+var OY = 0;
+var PAD4 = { top: 64, bottom: 48 };
 function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   /** @type {number|undefined} */
   void 0
 )) {
   x = Math.round(x);
   y = Math.round(y);
-  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const by = y + OY;
+  if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
   const b = (
     /** @type {any} */
     { nx: clamp2(nx, -1, 1), ny: clamp2(ny, -1, 1) }
   );
-  if (z !== void 0) b.z = z === ZB.needleFront && KEEP && KEEP[y * W + x] ? ZB.needle : z;
-  const sh = SHADE && z !== void 0 && z > ZB.flake && z !== ZB.bulb ? SHADE[y * W + x] : 0, ao0 = pb.ao;
-  if (sh > ao0) b.ao = sh;
+  if (z !== void 0) b.z = z === ZB.needleFront && KEEP && y >= 0 && y < H && KEEP[y * W + x] ? ZB.needle : z;
   pb.brush(b);
-  pb.put(x, y, c);
-  if (sh > ao0) pb.brush({ ao: ao0 });
+  pb.put(x, by, c);
 }
 var BALLS = [
   { id: "gold", x: 128, y: 120, r: 54, kind: "glossy", base: 11439176, hi: 12887138, lo: 7229990, hook: 30 },
@@ -21451,7 +21451,7 @@ var BRANCHES = [
   { pts: [[446, -10], [430, 18], [396, 42], [352, 54]], seed: 11, len: 0.85 },
   // 위 가운데 오른쪽 (아래로 늘어짐)
   { pts: [[652, 182], [614, 170], [572, 166]], seed: 12, len: 0.85 },
-  // 오른쪽 가운데 짧은 끝 (보케 창은 비워 둔다)
+  // 오른쪽 가운데 짧은 끝
   { pts: [[548, 372], [506, 352], [458, 344], [414, 348]], seed: 13, len: 0.9 },
   // 아래 오른쪽 (주황 볼 옆)
   // 뒤 가지 (흐린 층)
@@ -21502,10 +21502,10 @@ function paintBranch(pb, br) {
   const R2 = rng(br.seed * 977), mid = br.layer === "mid", k = br.len ?? 1;
   const G = mid ? MIDN : NEEDLE, RB = 24 * k;
   const pts = walk(br.pts, mid ? 1.6 : 1.2), front = br.front ?? 0.15;
-  const nd = (x0, y0, ax, ay, dx, dy, len, bend, ramp, tip, z, ao) => {
+  const nd = (x0, y0, ax, ay, dx, dy, len, bend2, ramp, tip, z, ao) => {
     const px = -ay, py = ax;
     for (let s = 0; s < len; s++) {
-      const f4 = s / len, x = x0 + dx * s + px * bend * f4 * f4 * 3, y = y0 + dy * s + py * bend * f4 * f4 * 3;
+      const f4 = s / len, x = x0 + dx * s + px * bend2 * f4 * f4 * 3, y = y0 + dy * s + py * bend2 * f4 * f4 * 3;
       const a = clamp2(((x - x0) * px + (y - y0) * py) / RB, -1, 1);
       const c = f4 < 0.18 ? ramp[0] : f4 < 0.8 || !tip ? ramp[1] : tip;
       pb.brush({ ao: Math.round(ao * (1 - 0.6 * Math.abs(a))) });
@@ -21645,11 +21645,10 @@ function paintWires(pb) {
   pb.brush({ emis: 0 });
   return bulbs;
 }
-var FILL = { target: 0.87, cell: 20, window: { x: 532, y: 204, rx: 78, ry: 70 } };
-var inWindow = (x, y) => ((x - FILL.window.x) / FILL.window.rx) ** 2 + ((y - FILL.window.y) / FILL.window.ry) ** 2 < 1;
-function fillBranches(mid, play) {
+var FILL = { target: 0.87, cell: 20 };
+function fillBranches(mid, play, more) {
   const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R2 = rng(8700);
-  const empty = (i) => !mid.aux[i * 4] && !play.aux[i * 4];
+  const empty = (i) => !mid.aux[i * 4] && !play.aux[i * 4] && !more[i];
   const cover = () => {
     let n = 0;
     for (let i = 0; i < W * H; i++) if (!empty(i)) n++;
@@ -21659,7 +21658,6 @@ function fillBranches(mid, play) {
   while (cov < FILL.target && added < 300) {
     let best = 0, bv = -1;
     for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
-      if (inWindow(cx * C + C / 2, cy * C + C / 2)) continue;
       let e = 0;
       for (let y = cy * C; y < Math.min(H, cy * C + C); y++) for (let x = cx * C; x < Math.min(W, cx * C + C); x++) if (empty(y * W + x)) e++;
       if (e > bv) {
@@ -21668,10 +21666,10 @@ function fillBranches(mid, play) {
       }
     }
     const mx = best % cw * C + C / 2 + (R2() - 0.5) * C, my = Math.floor(best / cw) * C + C / 2 + (R2() - 0.5) * C;
-    const a = (R2() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R2()) + (R2() < 0.5 ? 0 : Math.PI), L = 80 + 70 * R2(), bend = (R2() - 0.5) * 24;
+    const a = (R2() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R2()) + (R2() < 0.5 ? 0 : Math.PI), L = 80 + 70 * R2(), bend2 = (R2() - 0.5) * 24;
     const dx = Math.cos(a), dy = Math.sin(a), pts = [];
     for (let k = 0; k < 4; k++) {
-      const f4 = k / 3 - 0.5, b = bend * (1 - 4 * f4 * f4);
+      const f4 = k / 3 - 0.5, b = bend2 * (1 - 4 * f4 * f4);
       pts.push([mx + dx * L * f4 - dy * b, my + dy * L * f4 + dx * b]);
     }
     const front = added % 5 === 4;
@@ -21756,24 +21754,8 @@ function paintFlake(pb, f4, bulbs, out) {
   });
   pb.brush({ emis: 0, occ: 0, mat: null, ao: 0 });
 }
-var BOKEH = [];
-{
-  const R2 = rng(4242);
-  const warm = [16773316, 16769696, 16306048, 15972456, 15243344, 16176816];
-  for (let n = 0; n < 70; n++) {
-    let x = R2() * W, y = R2() * H;
-    if (R2() < 0.45) x = W * (0.55 + 0.45 * R2());
-    if (n % 2 === 0) {
-      const a = R2() * TAU26, d = Math.sqrt(R2()) * 0.95, w = FILL.window;
-      x = w.x + Math.cos(a) * w.rx * d;
-      y = w.y + Math.sin(a) * w.ry * d;
-    }
-    const r = Math.round(3 + Math.pow(R2(), 1.6) * 11);
-    BOKEH.push({ x, y, r, c: warm[Math.floor(R2() * warm.length)], ch: n % 2 });
-  }
-}
 function backField(x, y) {
-  const a = Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));
+  const a = 0.6 * Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));
   const b = 0.55 * Math.exp(-(((x - 300) / 200) ** 2 + ((y - 20) / 120) ** 2));
   const c = 0.35 * Math.exp(-(((x - 120) / 140) ** 2 + ((y - 330) / 90) ** 2));
   return clamp2(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
@@ -21793,11 +21775,6 @@ function paintBack() {
     const R2 = rng(777);
     for (let n = 0; n < 150; n++) {
       const cx = R2() * W, cy = R2() * H;
-      if (backField(cx, cy) > 0.42) {
-        R2();
-        R2();
-        continue;
-      }
       const rr = 9 + 9 * R2(), m = 22 + Math.floor(14 * R2());
       for (let j = 0; j < m; j++) {
         const a = j / m * TAU26 + (R2() - 0.5) * 0.3, dx = Math.cos(a), dy = Math.sin(a), len = rr * (0.6 + 0.4 * R2());
@@ -21809,27 +21786,15 @@ function paintBack() {
       }
     }
   }
-  for (const k of BOKEH) {
-    for (let y = Math.floor(k.y - k.r - 1); y <= k.y + k.r + 1; y++) for (let x = Math.floor(k.x - k.r - 1); x <= k.x + k.r + 1; x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const d = Math.hypot(x + 0.5 - k.x, y + 0.5 - k.y);
-      if (d > k.r + 0.9) continue;
-      const under = pb.colorAt(x, y);
-      const ring = d > k.r - 1 && d <= k.r + 0.2, outer = d > k.r + 0.2;
-      const c = outer ? mix(under, k.c, 0.28) : ring ? mix(under, k.c, 0.78) : mix(under, k.c, 0.6);
-      pb.brush({ emis: outer ? 0 : ring ? 44 : 34 });
-      pb.put(x, y, c);
-    }
-  }
   pb.brush({ emis: 0 });
   return pb;
 }
 var GLINT = { emisNear: 150, emisFar: 90 };
-function paintGlints(pb, bulbs) {
+function paintGlints(pb, bulbs, balls = BALLS) {
   const out = [];
   const taken = /* @__PURE__ */ new Set();
   for (const b of bulbs) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) taken.add(y * W + x);
-  for (const ball of BALLS) {
+  for (const ball of balls) {
     if (ball.kind !== "glossy") continue;
     const near = bulbs.map((u) => ({ u, d: Math.hypot(u.cx - ball.x, u.cy - ball.y) })).filter((o) => o.d > ball.r * 0.9 && o.d < 150).sort((a, c) => a.d - c.d).slice(0, 7);
     for (const { u, d } of near) {
@@ -21849,32 +21814,381 @@ function paintGlints(pb, bulbs) {
   pb.brush({ emis: 0, occ: 0, mat: null });
   return out;
 }
+var SWING = [
+  { ball: "gold", branch: 2, pin: -40, flakes: [0] },
+  // 왼쪽 위 가지(밑동은 화면 왼쪽 밖) + 같은 가지에 걸린 눈송이
+  { ball: "copper", branch: 0, pin: 0 },
+  // 걸린 가지가 화면 위 밖: 볼과 걸이만 내려간다(걸이 위끝은 여백까지 그려 둠)
+  { ball: "champagne", branch: 1, pin: -60 },
+  // 가운데를 가로지르는 큰 가지
+  { ball: "orange", branch: 5, pin: 712 }
+  // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖)
+];
+SWING.forEach((w, i) => {
+  if (BALLS[i].id !== w.ball) throw new Error("SWING \uC21C\uC11C\uAC00 BALLS\uC640 \uB2E4\uB984");
+});
+function bend(w, x) {
+  const hx = BALLS[SWING.indexOf(w)].x, u = (x - w.pin) / (hx - w.pin);
+  return u <= 0 ? 0 : u <= 1 ? u ** 1.5 : Math.min(1.35, 1 + 0.35 * (u - 1));
+}
+var SHADE = { dx: 5, dy: 7, pad: 1, fade: 6, v: 170 };
+var ZB_FLAKE = zToByte(ZB.flake);
+var ZB_BULB = zToByte(ZB.bulb);
+function shadeAt(x, y, Dr) {
+  let v = 0;
+  for (let j = 0; j < BALLS.length; j++) {
+    const b = BALLS[j], R0 = b.r + SHADE.pad, R1 = R0 + SHADE.fade;
+    const ex = x + 0.5 - (b.x + SHADE.dx), ey = y + 0.5 - (b.y + SHADE.dy + Dr[j]);
+    if (ex > R1 || ex < -R1 || ey > R1 || ey < -R1) continue;
+    const d = Math.hypot(ex, ey), s = d <= R0 ? SHADE.v : d < R1 ? Math.round(SHADE.v * (1 - (d - R0) / (R1 - R0))) : 0;
+    if (s > v) v = s;
+  }
+  return v;
+}
+function shadeRect(j, d1, d2) {
+  const b = BALLS[j], R1 = b.r + SHADE.pad + SHADE.fade + 1;
+  return { x0: b.x + SHADE.dx - R1, x1: b.x + SHADE.dx + R1 + 1, y0: b.y + SHADE.dy + Math.min(d1, d2) - R1, y1: b.y + SHADE.dy + Math.max(d1, d2) + R1 + 1 };
+}
+function applyShade(pb, base, r, Dr) {
+  const m = pb.needMat(), x0 = Math.max(0, r.x0), x1 = Math.min(W, r.x1), y0 = Math.max(0, r.y0), y1 = Math.min(H, r.y1);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * W + x, z = pb.aux[i * 4];
+    let v = base[i];
+    if (z > ZB_FLAKE && z !== ZB_BULB) {
+      const s = shadeAt(x, y, Dr);
+      if (s > v) v = s;
+    }
+    m[i * 2 + 1] = v;
+  }
+}
+var tallBuf = () => new PixelBuf(W, H + PAD4.top + PAD4.bottom);
+function toElem(pb, sw, kind, s, gl) {
+  const N = pb.w * pb.h;
+  let n = 0;
+  for (let i = 0; i < N; i++) if (pb.aux[i * 4]) n++;
+  const e = {
+    sw,
+    kind,
+    s,
+    fmax: s,
+    n,
+    x: new Int16Array(n),
+    y: new Int16Array(n),
+    alb: new Uint8Array(n * 4),
+    aux: new Uint8Array(n * 4),
+    mat: new Uint8Array(n * 2),
+    tier: new Int8Array(n).fill(-1),
+    tiers: [],
+    x0: W,
+    y0: 1e4,
+    x1: -1,
+    y1: -1e4
+  };
+  const m = pb.mat;
+  for (let by = 0, k = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+    const i = by * W + x;
+    if (!pb.aux[i * 4]) continue;
+    const y = by - PAD4.top;
+    e.x[k] = x;
+    e.y[k] = y;
+    for (let c = 0; c < 4; c++) {
+      e.alb[k * 4 + c] = pb.albedo[i * 4 + c];
+      e.aux[k * 4 + c] = pb.aux[i * 4 + c];
+    }
+    if (m) {
+      e.mat[k * 2] = m[i * 2];
+      e.mat[k * 2 + 1] = m[i * 2 + 1];
+    }
+    if (pb.aux[i * 4 + 1]) {
+      for (const g of gl) if (x >= g.x && x < g.x + g.w && y >= g.y && y < g.y + g.h) {
+        e.tier[k] = g.tier;
+        if (!e.tiers.includes(g.tier)) e.tiers.push(g.tier);
+      }
+    }
+    if (x < e.x0) e.x0 = x;
+    if (x > e.x1) e.x1 = x;
+    if (y < e.y0) e.y0 = y;
+    if (y > e.y1) e.y1 = y;
+    k++;
+  }
+  if (kind === "bend") {
+    e.fmax = 0;
+    for (let x = e.x0; x <= e.x1; x++) e.fmax = Math.max(e.fmax, bend(SWING[sw], x));
+  }
+  return e;
+}
+function elemRect(e, d) {
+  if (e.kind === "rigid") {
+    const o2 = Math.round(d * e.s);
+    return { x0: e.x0, x1: e.x1 + 1, y0: e.y0 + o2, y1: e.y1 + 1 + o2 };
+  }
+  const o = Math.round(d * e.fmax);
+  return { x0: e.x0, x1: e.x1 + 1, y0: e.y0 + Math.min(0, o), y1: e.y1 + 1 + Math.max(0, o) };
+}
+var OFF = new Int16Array(W);
+function stampOrn(dst, elems, D, st, r) {
+  const x0 = Math.max(0, r.x0), x1 = Math.min(W, r.x1), y0 = Math.max(0, r.y0), y1 = Math.min(H, r.y1);
+  if (x1 <= x0 || y1 <= y0) return;
+  const A = dst.albedo, U = dst.aux, M = dst.needMat(), Dr = Array.from(D, (d) => Math.round(d));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * W + x;
+    A[i * 4] = A[i * 4 + 1] = A[i * 4 + 2] = A[i * 4 + 3] = 0;
+    U[i * 4] = U[i * 4 + 1] = 0;
+    U[i * 4 + 2] = U[i * 4 + 3] = 128;
+    M[i * 2] = M[i * 2 + 1] = 0;
+  }
+  for (const e of elems) {
+    const d = D[e.sw], q2 = elemRect(e, d);
+    if (q2.x1 <= x0 || q2.x0 >= x1 || q2.y1 <= y0 || q2.y0 >= y1) continue;
+    if (e.kind === "bend") {
+      const w = SWING[e.sw];
+      for (let x = e.x0; x <= e.x1; x++) OFF[x] = Math.round(d * bend(w, x));
+    } else {
+      const o = Math.round(d * e.s);
+      for (let x = e.x0; x <= e.x1; x++) OFF[x] = o;
+    }
+    for (let k = 0; k < e.n; k++) {
+      const x = e.x[k];
+      if (x < x0 || x >= x1) continue;
+      const y = e.y[k] + OFF[x];
+      if (y < y0 || y >= y1) continue;
+      const i = y * W + x, p = i * 4, z = e.aux[k * 4], dz = U[p];
+      if (dz !== 0 && dz < z) continue;
+      A[p] = e.alb[k * 4];
+      A[p + 1] = e.alb[k * 4 + 1];
+      A[p + 2] = e.alb[k * 4 + 2];
+      A[p + 3] = e.alb[k * 4 + 3];
+      const t = e.tier[k];
+      U[p] = z;
+      U[p + 1] = t >= 0 ? Math.round(e.aux[k * 4 + 1] * st[t] / 6) : e.aux[k * 4 + 1];
+      U[p + 2] = e.aux[k * 4 + 2];
+      U[p + 3] = e.aux[k * 4 + 3];
+      let ao = e.mat[k * 2 + 1];
+      if (z > ZB_FLAKE && z !== ZB_BULB) {
+        const s = shadeAt(x, y, Dr);
+        if (s > ao) ao = s;
+      }
+      M[i * 2] = e.mat[k * 2];
+      M[i * 2 + 1] = ao;
+    }
+  }
+}
 function bakeTree() {
   KEEP = new Uint8Array(W * H);
   for (const u of paintWires(new PixelBuf(W, H))) for (let y = u.y - 1; y <= u.y + u.h; y++) for (let x = u.x - 1; x <= u.x + u.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) KEEP[y * W + x] = 1;
-  SHADE = new Uint8Array(W * H);
-  for (const b of BALLS) {
-    const sx = b.x + 5, sy = b.y + 7, R0 = b.r + 1, R1 = R0 + 6;
-    for (let y = Math.max(0, Math.floor(sy - R1)); y <= Math.min(H - 1, sy + R1); y++) for (let x = Math.max(0, Math.floor(sx - R1)); x <= Math.min(W - 1, sx + R1); x++) {
-      const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy), v = d <= R0 ? 170 : d < R1 ? Math.round(170 * (1 - (d - R0) / (R1 - R0))) : 0;
-      if (v > SHADE[y * W + x]) SHADE[y * W + x] = v;
-    }
-  }
   const back = paintBack();
   const mid = new PixelBuf(W, H);
   mid.brush({ z: ZB.mid, occ: 0 });
   for (const br of BRANCHES) if (br.layer === "mid") paintBranch(mid, br);
+  const host = new Set(SWING.map((w) => w.branch).filter((b) => b > 0));
   const play = new PixelBuf(W, H);
   play.brush({ z: ZB.needle, occ: 0 });
-  for (const br of BRANCHES) if (br.layer !== "mid") paintBranch(play, br);
-  const fill = fillBranches(mid, play);
-  for (const b of BALLS) paintBall(play, b);
+  for (const br of BRANCHES) if (br.layer !== "mid" && !host.has(br.seed)) paintBranch(play, br);
+  const elems = [];
+  OY = PAD4.top;
+  SWING.forEach((w, i) => {
+    if (!w.branch) return;
+    const pb = tallBuf();
+    pb.brush({ z: ZB.needle, occ: 0 });
+    paintBranch(
+      pb,
+      /** @type {Branch} */
+      BRANCHES.find((b) => b.seed === w.branch)
+    );
+    elems.push(toElem(pb, i, "bend", 1, []));
+  });
+  OY = 0;
+  const hostMask = new Uint8Array(W * H);
+  for (const e of elems) for (let k = 0; k < e.n; k++) if (e.y[k] >= 0 && e.y[k] < H) hostMask[e.y[k] * W + e.x[k]] = 1;
+  const fill = fillBranches(mid, play, hostMask);
   const bulbs = paintWires(play);
-  const glints = paintGlints(play, bulbs);
-  for (const f4 of FLAKES) paintFlake(play, f4, bulbs, glints);
+  const glints = [];
+  OY = PAD4.top;
+  SWING.forEach((w, i) => {
+    const pb = tallBuf(), ball = BALLS[i];
+    paintBall(pb, w.branch ? ball : { ...ball, hook: ball.hook + PAD4.top });
+    const gl = paintGlints(pb, bulbs, [ball]);
+    for (const g of gl) glints.push({ ...g, kind: "ball", moving: true });
+    elems.push(toElem(pb, i, "rigid", 1, gl));
+    for (const fi of w.flakes ?? []) {
+      const fb = tallBuf(), fg = (
+        /** @type {any[]} */
+        []
+      );
+      paintFlake(fb, FLAKES[fi], bulbs, fg);
+      for (const g of fg) glints.push({ ...g, moving: true });
+      elems.push(toElem(fb, i, "rigid", bend(w, FLAKES[fi].x), fg));
+    }
+  });
+  OY = 0;
+  const still = (
+    /** @type {any[]} */
+    []
+  );
+  const moved = new Set(SWING.flatMap((w) => w.flakes ?? []));
+  FLAKES.forEach((f4, fi) => {
+    if (!moved.has(fi)) paintFlake(play, f4, bulbs, still);
+  });
+  for (const g of still) glints.push(g);
+  const aoBase = { mid: new Uint8Array(W * H), play: new Uint8Array(W * H) };
+  for (
+    const [pb, base] of
+    /** @type {[PixelBuf, Uint8Array][]} */
+    [[mid, aoBase.mid], [play, aoBase.play]]
+  ) {
+    const m = pb.needMat();
+    for (let i = 0; i < W * H; i++) base[i] = m[i * 2 + 1];
+  }
+  const D0 = new Array(BALLS.length).fill(0);
+  for (let j = 0; j < BALLS.length; j++) {
+    const r = shadeRect(j, 0, 0);
+    applyShade(mid, aoBase.mid, r, D0);
+    applyShade(play, aoBase.play, r, D0);
+  }
+  const orn = new PixelBuf(W, H);
+  orn.needMat();
+  stampOrn(orn, elems, D0, new Array(TIERS2).fill(6), { x0: 0, y0: 0, x1: W, y1: H });
   let open2 = 0;
-  for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4]) open2++;
-  return { back, mid, play, bulbs, glints, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open2 / (W * H) } };
+  for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open2++;
+  return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open2 / (W * H) } };
+}
+
+// orn.js
+var SPRING2 = { hz: 1.8, zeta: 0.16, down: 34, up: 8, slack: 7, vmax: 900 };
+var OMEGA = 2 * Math.PI * SPRING2.hz;
+var soft = (raw) => raw >= 0 ? SPRING2.down * Math.tanh(raw / SPRING2.down) : -SPRING2.up * Math.tanh(-raw / SPRING2.up);
+var unsoft = (d) => d >= 0 ? SPRING2.down * Math.atanh(Math.min(d / SPRING2.down, 0.999)) : -SPRING2.up * Math.atanh(Math.min(-d / SPRING2.up, 0.999));
+function createSwing({ app: app2, baked: baked2, view: view2, layer }) {
+  const n = BALLS.length, D = new Float64Array(n), V2 = new Float64Array(n), Ds = new Float64Array(n);
+  const st = new Uint8Array(TIERS2).fill(6);
+  const grab = /* @__PURE__ */ new Map();
+  let dirtyOrn = null;
+  let dirtyShade = null;
+  const join = (a, b) => a ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : { ...b };
+  let last = -1;
+  const toFrame = (e) => {
+    const r = view2.getBoundingClientRect(), L = app2.renderer.layout;
+    const cx = (e.clientX - r.left) * (view2.width / r.width), cy = (e.clientY - r.top) * (view2.height / r.height);
+    return [(cx - L.x) / L.scale, (cy - L.y) / L.scale];
+  };
+  const hit = (fx, fy) => {
+    let best = -1, bd = SPRING2.slack;
+    for (let i = 0; i < n; i++) {
+      const b = BALLS[i], d = Math.hypot(fx - b.x, fy - (b.y + D[i])) - b.r;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+  view2.addEventListener("pointerdown", (e) => {
+    const [fx, fy] = toFrame(e), i = hit(fx, fy);
+    if (i < 0) return;
+    for (const g of grab.values()) if (g.i === i) return;
+    e.preventDefault();
+    try {
+      view2.setPointerCapture(e.pointerId);
+    } catch {
+    }
+    grab.set(e.pointerId, { i, fy0: fy, raw0: unsoft(D[i]), hist: [[e.timeStamp, D[i]]] });
+    V2[i] = 0;
+    view2.style.cursor = "grabbing";
+  });
+  view2.addEventListener("pointermove", (e) => {
+    const g = grab.get(e.pointerId), [fx, fy] = toFrame(e);
+    if (!g) {
+      if (e.pointerType === "mouse" && !grab.size) view2.style.cursor = hit(fx, fy) >= 0 ? "grab" : "";
+      return;
+    }
+    D[g.i] = soft(g.raw0 + (fy - g.fy0));
+    g.hist.push([e.timeStamp, D[g.i]]);
+    while (g.hist.length > 2 && e.timeStamp - g.hist[0][0] > 100) g.hist.shift();
+  });
+  const release2 = (e) => {
+    const g = grab.get(e.pointerId);
+    if (!g) return;
+    grab.delete(e.pointerId);
+    const h0 = g.hist[0], h1 = g.hist[g.hist.length - 1], dt = (h1[0] - h0[0]) / 1e3;
+    const still = e.timeStamp - h1[0] > 60;
+    V2[g.i] = dt > 8e-3 && !still ? Math.max(-SPRING2.vmax, Math.min(SPRING2.vmax, (h1[1] - h0[1]) / dt)) : 0;
+    view2.style.cursor = grab.size ? "grabbing" : "";
+  };
+  view2.addEventListener("pointerup", release2);
+  view2.addEventListener("pointercancel", release2);
+  view2.addEventListener("lostpointercapture", release2);
+  const mark = (i, d) => {
+    for (const e of baked2.elems) if (e.sw === i) {
+      dirtyOrn = join(dirtyOrn, elemRect(e, Ds[i]));
+      dirtyOrn = join(dirtyOrn, elemRect(e, d));
+    }
+    const s = shadeRect(i, Math.round(Ds[i]), Math.round(d));
+    dirtyOrn = join(dirtyOrn, s);
+    dirtyShade = join(dirtyShade, s);
+  };
+  const clip = (r) => ({ x0: Math.max(0, Math.floor(r.x0)), y0: Math.max(0, Math.floor(r.y0)), x1: Math.min(W, Math.ceil(r.x1)), y1: Math.min(H, Math.ceil(r.y1)) });
+  return {
+    /** 매 화면 (장면 render에서): 용수철을 실제 시간만큼 움직이고, 바뀐 곳만 다시 찍는다 */
+    tick(now) {
+      const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1e3));
+      last = now;
+      const held = new Set(Array.from(grab.values(), (g) => g.i));
+      for (let i = 0; i < n; i++) {
+        if (held.has(i)) continue;
+        if (D[i] === 0 && V2[i] === 0) continue;
+        for (let t = 0; t < dt - 1e-9; t += 4e-3) {
+          const h = Math.min(4e-3, dt - t);
+          V2[i] += (-OMEGA * OMEGA * D[i] - 2 * SPRING2.zeta * OMEGA * V2[i]) * h;
+          D[i] += V2[i] * h;
+        }
+        if (Math.abs(D[i]) < 0.25 && Math.abs(V2[i]) < 3) {
+          D[i] = 0;
+          V2[i] = 0;
+        }
+      }
+      for (let i = 0; i < n; i++) if (Math.abs(D[i] - Ds[i]) > 1e-3) {
+        mark(i, D[i]);
+        Ds[i] = D[i];
+      }
+      if (dirtyOrn) {
+        const r = clip(dirtyOrn);
+        dirtyOrn = null;
+        stampOrn(baked2.orn, baked2.elems, Ds, st, r);
+        app2.renderer.updateLayerRect(layer, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+      }
+      if (dirtyShade) {
+        const r = clip(dirtyShade), Dr = Array.from(Ds, (d) => Math.round(d));
+        dirtyShade = null;
+        applyShade(baked2.mid, baked2.aoBase.mid, r, Dr);
+        applyShade(baked2.play, baked2.aoBase.play, r, Dr);
+        app2.renderer.updateLayerRect("mid", r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+        app2.renderer.updateLayerRect("play", r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+      }
+    },
+    /** 줄마다 볼 반사 세기 (0~1, 6단): 단계가 바뀐 줄의 반사 점이 있는 볼만 다시 찍는다 @param {ArrayLike<number>} lv */
+    levels(lv) {
+      for (let t = 0; t < TIERS2; t++) {
+        const s = Math.max(0, Math.min(6, Math.round(lv[t] * 6)));
+        if (s === st[t]) continue;
+        st[t] = s;
+        for (const e of baked2.elems) if (e.tiers.includes(t)) dirtyOrn = join(dirtyOrn, elemRect(e, Ds[e.sw]));
+      }
+    },
+    /** 점 조명 자리(x, y) 둘레 7×7도트에 지금 찍힌 볼·뚜껑·눈송이(빛을 막는 도트)가 얼마나 가까운가 → 빛 세기 배수.
+     *  둘레에 없으면 1, 3도트 → ⅔, 2도트 → ⅓, 1도트 안 → 0. 볼 안에 갇힌 조명은 엔진이 별 모양 얼룩으로 그리기 때문(엔진 경고).
+     *  조명은 처음부터 이 둘레에 볼이 없게 놓였으므로(main.js LIGHTS) 볼이 제자리면 늘 1 @param {number} x @param {number} y */
+    lit(x, y) {
+      const cx = Math.floor(x), cy = Math.floor(y), A = baked2.orn.albedo;
+      let dmin = 4;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const px = cx + dx, py = cy + dy;
+        if (px < 0 || py < 0 || px >= W || py >= H || A[(py * W + px) * 4 + 3] < 128) continue;
+        dmin = Math.min(dmin, Math.max(Math.abs(dx), Math.abs(dy)));
+      }
+      return Math.max(0, (dmin - 1) / 3);
+    },
+    state: () => ({ D: Array.from(D), held: grab.size, moving: Array.from(D).filter((d, i) => d !== 0 || V2[i] !== 0).length })
+  };
 }
 
 // light.js
@@ -21913,7 +22227,7 @@ var esc = (x) => String(x).replace(/[&<>"']/g, (ch) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
 ));
 var wrapHalf = (x) => x - Math.round(x);
-function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
+function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: swing3 }) {
   const $ = (id) => (
     /** @type {HTMLElement} */
     document.getElementById(id)
@@ -22059,22 +22373,22 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
     ["B", "1 \u2212 A", (s) => `${f2(1 - s.a)} ${bar(1 - s.a)}`, `2\xB74\uBC88\uC9F8 \uC904 \uC804\uAD6C ${nB}\uAC1C (A\uC640 \uBC88\uAC08\uC544)`],
     ["tiers", "tierLevel(i, \u03C4), i = 1\u20265", (s) => Array.from({ length: TIERS2 }, (_, i) => tierLevel(i, s.tau) > 0.5 ? "\u25CF" : "\u25CB").join(""), "\uCE35\uB9C8\uB2E4 \uCF1C\uC9D0(\u25CF)\xB7\uAEBC\uC9D0(\u25CB), \uC704 \u2192 \uC544\uB798"],
     ["bulbs", "\u03A3 \uCF1C\uC9C4 \uC804\uAD6C", (s) => `${String(baked2.bulbs.filter((b) => tierLevel(b.tier, s.tau) > 0.5).length).padStart(3, " ")}/${baked2.bulbs.length}`, "\uC804\uAD6C \uC54C = \uB3C4\uD2B8 \uD0C0\uC6D0, \uBE5B \uC138\uAE30(emissive)\uB9CC 6\uB2E8\uC73C\uB85C \uBC14\uAFC8"],
-    ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774"],
+    ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774 (\uBCFC\uC774 \uC6C0\uC9C1\uC774\uBA74 \uAC19\uC774 \uB530\uB77C\uAC10)"],
     ["lamps", `${lights}\uC810 \xD7 0.55\xB7k`, (s) => `A ${(0.55 * s.a).toFixed(2)} \xB7 B ${(0.55 * (1 - s.a)).toFixed(2)}`, "\uC904\uB9C8\uB2E4 \uC810 \uC870\uBA85 3\uAC1C: \uBCFC\xB7\uC194\uC78E\uC5D0 \uB178\uB780 \uBE5B (\uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
-    ["bokeh", "0.55 + 0.45\xB7A|B", (s) => `${(0.55 + 0.45 * s.a).toFixed(2)} \xB7 ${(0.55 + 0.45 * (1 - s.a)).toFixed(2)}`, "\uB4A4 \uD750\uB9B0 \uBD88\uBE5B 70\uAC1C\uB3C4 \uB450 \uBB34\uB9AC\uB85C, \uC870\uAE08\uB9CC"],
+    ["swing", `D\u2033 = \u2212\u03C9\xB2D \u2212 2\u03B6\u03C9D\u2032`, () => swing3.state().D.map((d) => String(Math.round(d) || 0).padStart(3, " ")).join(""), `\uBCFC 4\uAC1C\uAC00 \uB0B4\uB824\uAC04 \uB3C4\uD2B8 (\uAE08\xB7\uAD6C\uB9AC\xB7\uC0F4\uD398\uC778\xB7\uC8FC\uD669). \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 ${SPRING2.hz}Hz\xB7\u03B6 ${SPRING2.zeta}\uB85C \uD295\uAE40, \uAC78\uB9B0 \uAC00\uC9C0\uB3C4 \uAC19\uC774 \uD728`],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`],
     ["bulb", "BULB.body", () => "SW" + hex(BULB.body), `\uB178\uB780 \uC804\uAD6C (\uC18D ${hex(BULB.core)}, \uBE5B ${BULB.emisBody}\u2013${BULB.emisCore}/255)`],
     ["lamp", "LAMP_COLOR", () => "SW" + hex(LAMP_COLOR), `\uC804\uAD6C\uAC00 \uC8FC\uBCC0\uC5D0 \uB0B4\uB9AC\uB294 \uBE5B (\uBC18\uC0AC\uC810 ${GLINT.emisFar}\u2013${GLINT.emisNear})`],
     ["gold", "BALLS[0].base", () => "SW" + hex(BALLS[0].base), "\uAE08 \uBCFC (\uBE5B \uBC1B\uAE30 \uC804)"],
     ["needle", "NEEDLE[4]", () => "SW" + hex(SWATCH.needle), "\uC194\uC78E (\uBCD1\uC194 \uBAA8\uC591 \uAC00\uC9C0, \uBE5B \uBC1B\uAE30 \uC804)"]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "blink", "A", "B", "lamps", "bokeh", "sound"]);
-  con.innerHTML = `<span class="c">// xmas.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 3 (\uB4A4 \uBCF4\uCF00\xB7\uB4A4 \uAC00\uC9C0\xB7\uC55E \uAC00\uC9C0\uC640 \uBCFC) \xB7 \uC804\uC120 ${TIERS2}\uC904 \xB7 \uC804\uAD6C ${baked2.bulbs.length} \xB7 <span id="cfps">0</span>fps</span>
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "blink", "A", "B", "lamps", "sound", "swing"]);
+  con.innerHTML = `<span class="c">// xmas.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 4 (\uB4A4 \uC5B4\uB460\xB7\uB4A4 \uAC00\uC9C0\xB7\uC55E \uAC00\uC9C0\xB7\uBCFC\uACFC \uAC78\uB9B0 \uAC00\uC9C0) \xB7 \uC804\uC120 ${TIERS2}\uC904 \xB7 \uC804\uAD6C ${baked2.bulbs.length} \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: 640\xD7360 \uB3C4\uD2B8 \xD73 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));
   const cntEl = $("cnt"), ctimeEl = $("ctime"), fpsEl = $("cfps");
   const prev = [];
-  let imgCount = 1, lastConsole = -1e9, dirty = true, lastSec = -1, lastNow = 0;
+  let imgCount = 1, lastConsole = -1e9, dirty = true, lastSec = -1, lastNow = 0, swingWas = 0;
   const flash = (el) => {
     el.classList.remove("chg");
     void el.offsetWidth;
@@ -22095,6 +22409,9 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
       clock2.textContent = mmss(sec);
     }
     playBtn.textContent = paused() ? "\u25B6" : "\u275A\u275A";
+    const ss = swing3.state(), sw = ss.moving + ss.held;
+    if (sw || swingWas) dirty = true;
+    swingWas = sw;
     if (!dirty || now - lastConsole < 80) return;
     dirty = false;
     lastConsole = now;
@@ -22127,261 +22444,261 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
 // palette.js
 var COLORS = [
   263939,
-  396036,
-  593413,
-  725254,
-  1837314,
+  461572,
+  593669,
+  1771778,
+  790790,
   1184264,
-  857095,
+  922631,
+  2231299,
   1054217,
-  2362627,
-  1120265,
-  1447692,
+  857863,
+  1185801,
+  1382157,
+  2625284,
+  1055753,
   1317643,
-  2168327,
-  1121545,
-  1776395,
-  2953476,
-  1515020,
+  2233863,
+  1710604,
+  1449485,
+  3084804,
+  1646091,
+  1253386,
   1777426,
-  1384972,
-  2039565,
+  2039308,
   1646862,
-  2825481,
-  3544582,
-  1843991,
+  1451020,
+  1778198,
+  3479046,
+  2825480,
+  2171408,
   1844239,
-  2302735,
-  1648398,
+  1909785,
+  1648399,
+  2564878,
+  2041368,
   1976081,
-  2172440,
-  2369297,
+  3938566,
   3285258,
-  2173458,
-  2762513,
-  1911825,
-  4135943,
-  2239257,
-  2632211,
-  2501148,
-  2305299,
+  2369298,
+  2173202,
+  2173465,
+  1911824,
+  2435356,
+  2828306,
+  2305043,
+  2632466,
+  4332808,
+  2305562,
+  2698268,
   3745292,
-  3025939,
-  2567955,
-  2175251,
-  2829852,
-  4595721,
-  2502939,
+  2109459,
+  2567956,
+  3026195,
+  4727049,
+  2634262,
   3092501,
-  2634518,
-  4139534,
-  2438677,
-  3158812,
-  2962709,
+  3026973,
+  2372628,
+  2568990,
+  4205326,
+  2897173,
   5121035,
-  2832155,
-  3356183,
-  4599567,
-  3160344,
-  2767639,
-  5515277,
-  3553567,
-  3619609,
-  2965273,
-  3292699,
+  3355671,
+  2570262,
+  2832413,
+  3094550,
+  4665103,
+  5515020,
+  3422241,
+  2767896,
+  3619097,
+  3161115,
+  5843726,
+  3031066,
   5059601,
-  5974798,
-  4144416,
-  3293980,
-  3752220,
-  5519378,
-  6499855,
-  3949854,
-  3491869,
-  4866351,
-  5783062,
+  3424026,
+  3882523,
+  3228444,
+  6237455,
+  3752732,
+  5650193,
+  3426076,
+  6696975,
+  3622945,
+  4866352,
+  5651734,
+  4146972,
+  3623711,
   4867111,
-  3755039,
-  4213279,
-  7025424,
-  6438161,
-  5326642,
-  4018209,
-  5261608,
-  6243097,
-  4476706,
+  7090960,
+  4017185,
+  6437905,
+  5391922,
+  5130540,
+  3952673,
+  6177561,
+  4541982,
   7550738,
-  4281379,
-  6703131,
-  5852712,
-  5983286,
-  8076052,
-  4806181,
+  4346406,
+  4281378,
+  5851957,
+  6637338,
+  7944723,
+  4871458,
   7357716,
-  4544805,
-  6704669,
-  8535829,
-  4938793,
-  7228957,
-  6378540,
-  6574906,
-  4939557,
-  6379319,
-  8995351,
-  5333293,
-  6838318,
-  7623455,
-  8408600,
-  7100734,
+  4544553,
+  4610596,
+  6639134,
+  8338709,
+  6311992,
+  7097628,
+  5004330,
+  8732694,
+  6444593,
+  5593170,
+  5005093,
+  6837563,
+  7557662,
+  9126679,
+  5333549,
+  8474136,
   5399848,
-  9389336,
-  6381375,
-  8997930,
-  5728304,
-  8214817,
-  9783321,
-  7691573,
-  5860138,
-  7561028,
-  9589031,
-  10177306,
-  6123060,
-  8806179,
-  7105095,
-  8021063,
-  8283191,
-  10571291,
-  6320686,
-  10310698,
-  7171170,
-  10050105,
-  9266470,
-  8481098,
-  6583864,
-  11031068,
-  9855262,
-  7828041,
-  6846771,
+  8932138,
+  9520664,
+  8017697,
+  7298113,
+  5662769,
+  5794091,
+  9914650,
+  7822902,
+  9522985,
+  6710851,
+  8543266,
+  6057515,
+  6057525,
+  10308634,
+  7889734,
+  6320687,
+  10245162,
+  10702619,
+  9003557,
+  9722907,
+  7236962,
+  10115641,
+  8415562,
+  6583865,
+  8808508,
+  11096605,
+  6715440,
+  7631435,
+  9529126,
+  10901801,
   11490590,
-  9137470,
-  8875598,
-  11033652,
-  11099426,
-  9792554,
-  11950111,
-  8025962,
-  7241784,
-  9335632,
-  8288851,
-  10710564,
-  10253102,
-  12475423,
-  11887416,
-  12018726,
-  7702074,
-  10057287,
-  9664597,
-  8879950,
-  8946271,
-  8814960,
-  13066272,
-  10058839,
-  10844724,
-  8162620,
-  12740905,
-  10125639,
-  13656864,
-  9406808,
-  11827497,
-  10846287,
-  10453596,
-  11370549,
-  9603702,
-  13463340,
-  8754495,
-  10913631,
-  14247970,
-  9866855,
-  11634504,
-  12092981,
-  10261341,
-  11439202,
+  9006926,
+  7109944,
+  10250788,
+  11362083,
+  11950110,
+  9858862,
+  11362359,
+  8091755,
+  8420432,
+  7504697,
+  9532752,
+  12409631,
+  12018744,
+  10450222,
+  12150055,
+  11170340,
+  12934944,
+  9993047,
+  7965243,
+  8946272,
+  10517062,
+  8880753,
+  12806441,
+  11041843,
+  9275221,
+  13591328,
+  10519131,
+  8557118,
+  9669495,
+  13528876,
+  11698739,
+  11437125,
+  14182434,
+  9801571,
+  11044702,
+  9280578,
+  11439459,
   14251310,
-  15035682,
-  9412419,
-  10524027,
-  12291399,
-  10655856,
-  11833702,
-  13207622,
-  12881720,
-  15038765,
-  12424029,
-  12293995,
-  13014605,
-  11247978,
-  10201928,
-  11509882,
+  11963211,
+  14970146,
+  12356152,
+  10524023,
+  10524769,
+  11899493,
+  15038764,
+  12686159,
+  13078841,
+  12359529,
+  11247223,
+  10136135,
   15695664,
-  13735738,
-  11314319,
-  12819822,
-  13606480,
-  14522189,
-  12102503,
-  13280114,
-  12168058,
-  13674037,
-  14263633,
-  15310673,
-  13871477,
-  12300696,
-  14984254,
-  12826236,
-  13087879,
-  14920788,
-  14397305,
-  14333802,
-  13155233,
+  11445349,
+  11248526,
+  13343310,
+  12754286,
+  13932858,
+  11905144,
+  13214322,
+  13869136,
+  13608245,
+  12562282,
+  13674357,
+  12103576,
+  14394962,
+  12693639,
+  15049790,
+  12563582,
+  14134392,
+  14986579,
+  12892319,
+  14594426,
+  13351564,
+  13483135,
   15118958,
-  16427863,
+  13680493,
   15970628,
-  14988923,
+  15054460,
   15382107,
-  13746062,
-  14140028,
-  13944230,
-  16366953,
-  15123597,
-  15712886,
-  16303431,
-  14601369,
-  15060343,
-  15191689,
-  14536624,
-  16501365,
-  16699200,
-  16043924,
-  15258536,
-  16241284,
-  15652767,
-  15391419,
-  16570751,
-  16374413,
-  16571036,
-  16507045,
-  16573074,
-  16114363,
+  13549988,
+  14009745,
+  15515e3,
+  14272388,
+  14207658,
+  16303177,
+  16172411,
+  15126141,
+  14798495,
+  15191694,
+  14799798,
+  16502142,
+  16699198,
+  15455653,
+  16177046,
+  16439680,
+  15457211,
+  16703650,
   16770637,
-  16574894,
-  16706716,
-  16313291,
-  16642485,
-  16775095,
+  16245689,
+  16247243,
+  16774836,
   16776793,
-  16776650,
-  16710875,
-  16777212
+  16710877,
+  16776911,
+  16777213
 ];
 
 // main.js
@@ -22410,8 +22727,8 @@ for (let i = 0; i < TIERS2; i++) {
   for (const fx of [0.17, 0.5, 0.83]) {
     const free = P.filter((p) => {
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy;
-        if (x < 0 || x >= W || y < 0 || y >= H || baked.play.albedo[(y * W + x) * 4 + 3] >= 128) return false;
+        const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy, i2 = (y * W + x) * 4 + 3;
+        if (x < 0 || x >= W || y < 0 || y >= H || baked.play.albedo[i2] >= 128 || baked.orn.albedo[i2] >= 128) return false;
       }
       return true;
     });
@@ -22423,7 +22740,7 @@ for (let i = 0; i < TIERS2; i++) {
 var ctl = { sec: 0, speed: 1, hold: false };
 var ui = null;
 var scene = (app2) => {
-  let bulbSw = null, glintSw = null, bokehSw = null;
+  let bulbSw = null, glintSw = null;
   let drawn = -1;
   const lv = new Float32Array(TIERS2);
   return {
@@ -22432,12 +22749,10 @@ var scene = (app2) => {
       app2.renderer.setEnvironment(ENV2);
       app2.renderer.setPassEnabled("gi", false);
       if (ENV2.palette) app2.renderer.preloadPalette("xmas");
-      const layers = [baked.back.toLayer("back", 0.93, [1, 1]), baked.mid.toLayer("mid", 0.565, [1, 1]), baked.play.toLayer("play", 0.45, [1, 1])];
+      const layers = [baked.back.toLayer("back", 0.93, [1, 1]), baked.mid.toLayer("mid", 0.565, [1, 1]), baked.play.toLayer("play", 0.45, [1, 1]), baked.orn.toLayer("orn", 0.45, [1, 1])];
       app2.setLayers(layers);
       bulbSw = createEmitterSwitch(app2.renderer, layers[2], baked.bulbs, { steps: 6, off: 6969900, start: 1 });
-      glintSw = createEmitterSwitch(app2.renderer, layers[2], baked.glints, { steps: 6, start: 1 });
-      const bk = BOKEH.map((k) => ({ x: Math.max(0, Math.floor(k.x - k.r)), y: Math.max(0, Math.floor(k.y - k.r)), w: Math.ceil(2 * k.r + 1), h: Math.ceil(2 * k.r + 1) })).map((r) => ({ ...r, w: Math.min(r.w, W - r.x), h: Math.min(r.h, H - r.y) })).filter((r) => r.w > 0 && r.h > 0);
-      bokehSw = createEmitterSwitch(app2.renderer, layers[0], bk, { steps: 4, start: 1 });
+      glintSw = createEmitterSwitch(app2.renderer, layers[2], baked.glintsStill, { steps: 6, start: 1 });
     },
     update() {
       if (ctl.hold) return;
@@ -22454,13 +22769,16 @@ var scene = (app2) => {
       for (let i = 0; i < TIERS2; i++) lv[i] = tierLevel(i, tau);
       if (drawn !== frame) {
         bulbSw.setAll((j) => lv[baked.bulbs[j].tier]);
-        glintSw.setAll((j) => lv[baked.glints[j].tier]);
-        bokehSw.setAll((j) => 0.55 + 0.45 * (BOKEH[j].ch ? chanA(tau) : 1 - chanA(tau)));
+        glintSw.setAll((j) => lv[baked.glintsStill[j].tier]);
         drawn = frame;
         if (ui) ui.painted();
       }
+      if (swing2) {
+        swing2.levels(lv);
+        swing2.tick(performance.now());
+      }
       for (const l of LIGHTS) {
-        const k = lv[l.tier];
+        const k = lv[l.tier] * (swing2 ? swing2.lit(l.x, l.y) : 1);
         if (k > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k, radius: 64, kind: "point", gi: 0.3, name: l.name });
       }
     },
@@ -22469,16 +22787,18 @@ var scene = (app2) => {
   };
 };
 var clock = q.has("cap") ? { raf: (f4) => setTimeout(() => f4(performance.now()), 400), caf: (h) => clearTimeout(h) } : void 0;
+var swing2 = null;
 var app = await createApp({ canvas: (
   /** @type {HTMLCanvasElement} */
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main", clock });
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length });
+swing2 = createSwing({ app, baked, view, layer: "orn" });
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2 });
 new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
-globalThis.__xmas = { ctl, app, baked, LIGHTS };
+globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2 };
 app.start();
 export {
   ctl
