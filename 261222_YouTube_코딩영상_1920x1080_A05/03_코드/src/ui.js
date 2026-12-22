@@ -130,7 +130,7 @@ export function createUI({ app, ctl, baked, lights, colors }) {
     ['B',      '1 − A',                                 (s) => `${f2(1 - s.a)} ${bar(1 - s.a)}`,                                `2·4번째 줄 전구 ${nB}개 (A와 번갈아)`],
     ['tiers',  'tierLevel(i, τ), i = 1…5',              (s) => Array.from({ length: TIERS }, (_, i) => (tierLevel(i, s.tau) > 0.5 ? '●' : '○')).join(''), '층마다 켜짐(●)·꺼짐(○), 위 → 아래'],
     ['bulbs',  'Σ 켜진 전구',                            (s) => `${String(baked.bulbs.filter((/** @type {any} */ b) => tierLevel(b.tier, s.tau) > 0.5).length).padStart(3, ' ')}/${baked.bulbs.length}`, '전구 알 = 도트 타원, 빛 세기(emissive)만 6단으로 바꿈'],
-    ['glint',  `볼 반사 ${baked.glints.length}점`,       (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼(금·구리)에 비친 전구, 그 줄과 같이'],
+    ['glint',  `볼 반사 ${baked.glints.length - baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length} + 눈송이 ${baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length}점`, (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼에 비친 전구와 눈송이 팔 끝 반짝임, 가까운 줄과 같이'],
     ['lamps',  `${lights}점 × 0.55·k`,                  (s) => `A ${(0.55 * s.a).toFixed(2)} · B ${(0.55 * (1 - s.a)).toFixed(2)}`, '줄마다 점 조명 3개: 볼·솔잎에 노란 빛 (엔진이 계산)'],
     ['bokeh',  '0.55 + 0.45·A|B',                        (s) => `${(0.55 + 0.45 * s.a).toFixed(2)} · ${(0.55 + 0.45 * (1 - s.a)).toFixed(2)}`, '뒤 흐린 불빛 70개도 두 무리로, 조금만'],
     ['sound',  `t mod ${BGM_SECONDS.toFixed(2)}`,       () => (bgmMissing ? '없음' : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`), `곡 한 바퀴 = 그림 ${BGM_LOOPS}바퀴 (1배속에서 그림이 소리를 따라감)`],

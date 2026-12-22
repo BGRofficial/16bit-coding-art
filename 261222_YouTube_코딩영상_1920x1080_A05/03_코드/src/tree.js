@@ -6,25 +6,31 @@ import { PixelBuf, OCC_CAST } from './engine/pixelcore.js';
 import { W, H, TAU, clamp, hash, rng, mix } from './period.js';
 
 // ---- 깊이 (작을수록 앞) ----
-export const ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.50, wire: 0.47, bulb: 0.465, needleFront: 0.46, ball: 0.43, cap: 0.405 };
+// v1.3: 볼이 맨 앞(볼·뚜껑·걸이 > 눈송이 > 앞 솔잎 > 전구 > 전선 > 솔잎 > 뒤 가지)
+export const ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.50, wire: 0.47, bulb: 0.465, needleFront: 0.46, flake: 0.44, ball: 0.43, cap: 0.405 };
 
 // ---- 색 ----
 const NEEDLE = [0x142414, 0x1b2f1a, 0x223b20, 0x2c4828, 0x385632, 0x48663c, 0x5c7a4c];   // 솔잎 (어두움 → 밝음)
 const FROST = [0x8f9c7c, 0xb3bc9e, 0xd0d4bc];                                              // 끝이 하얀 솔잎
 const TWIG = [0x3a2c1a, 0x55401f, 0x7a5326];                                               // 가지 (속 주황 갈색)
-const MIDN = [0x172317, 0x1d2c1b, 0x243620, 0x2d4126, 0x37492b];                           // 뒤 가지 (흐림, 대비 작게. v1.2: 한 단계 밝게)
+const MIDN = [0x111a11, 0x162216, 0x1c2a1b, 0x22321f, 0x293a24];                           // 뒤 가지 (흐림, 대비 작게. v1.3: 화면 대부분을 덮으므로 어둡게 = 트리 속 그늘, 앞 가지가 떠 보이게)
 const BACK = [0x0c0f0a, 0x11150d, 0x171c10, 0x1e2313, 0x272a17, 0x33321b, 0x423d21, 0x554a28, 0x6c5a31];   // 뒤 어둠 → 따뜻한 빛
 export const SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 
 /** 전구 자리(굽기 전에 미리 잰다): 여기서는 앞 솔잎(needleFront)을 전구 뒤로 보내 깜빡임이 가려지지 않게 한다 @type {Uint8Array|null} */
 let KEEP = null;
+/** 볼 그늘(굽기 전에 미리 잰다, 0~255): 볼 뒤 솔잎·가지에 ao로 얹는다 @type {Uint8Array|null} */
+let SHADE = null;
 /** 도트 하나 (면 방향·깊이 함께) @param {PixelBuf} pb */
 function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (undefined)) {
   x = Math.round(x); y = Math.round(y);
   if (x < 0 || y < 0 || x >= W || y >= H) return;
   const b = /** @type {any} */ ({ nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) });
   if (z !== undefined) b.z = z === ZB.needleFront && KEEP && KEEP[y * W + x] ? ZB.needle : z;
+  const sh = SHADE && z !== undefined && z > ZB.flake && z !== ZB.bulb ? SHADE[y * W + x] : 0, ao0 = pb.ao;
+  if (sh > ao0) b.ao = sh;
   pb.brush(b); pb.put(x, y, c);
+  if (sh > ao0) pb.brush({ ao: ao0 });
 }
 
 // =====================================================================================================
@@ -287,6 +293,104 @@ function paintWires(pb) {
 }
 
 // =====================================================================================================
+// 빈 곳 메우기 (v1.3, 사용자 "가지가 덮는 면적을 87 %까지"). 가지가 덮는 몫 = 앞·뒤 가지의 솔잎·줄기가 있는 도트 / 전체
+// (볼·전선·전구는 세지 않는다). 화면을 20도트 칸으로 나눠, 가지가 가장 덜 덮은 칸에 뒤 가지를 하나씩 더 놓는다(다섯에 하나는 앞 가지).
+// 목표에 닿으면 멈춘다. 오른쪽 가운데 보케 창(타원)에는 놓지 않는다: 사진의 밝은 오른쪽과 흐린 불빛이 남게. 씨앗이 정해져 있어 늘 같은 그림
+export const FILL = { target: 0.87, cell: 20, window: { x: 532, y: 204, rx: 78, ry: 70 } };
+const inWindow = (/** @type {number} */ x, /** @type {number} */ y) => ((x - FILL.window.x) / FILL.window.rx) ** 2 + ((y - FILL.window.y) / FILL.window.ry) ** 2 < 1;
+/** @param {PixelBuf} mid @param {PixelBuf} play @returns {{ cover: number, added: number }} */
+function fillBranches(mid, play) {
+  const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R = rng(8700);
+  const empty = (/** @type {number} */ i) => !mid.aux[i * 4] && !play.aux[i * 4];
+  const cover = () => { let n = 0; for (let i = 0; i < W * H; i++) if (!empty(i)) n++; return n / (W * H); };
+  let cov = cover(), added = 0;
+  while (cov < FILL.target && added < 300) {
+    let best = 0, bv = -1;
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      if (inWindow(cx * C + C / 2, cy * C + C / 2)) continue;
+      let e = 0;
+      for (let y = cy * C; y < Math.min(H, cy * C + C); y++) for (let x = cx * C; x < Math.min(W, cx * C + C); x++) if (empty(y * W + x)) e++;
+      if (e > bv) { bv = e; best = cy * cw + cx; }
+    }
+    // 그 칸을 지나는 가지: 비스듬한 방향(가까이 본 트리의 가지처럼), 살짝 휜 4점 꺾은선
+    const mx = (best % cw) * C + C / 2 + (R() - 0.5) * C, my = Math.floor(best / cw) * C + C / 2 + (R() - 0.5) * C;
+    const a = (R() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R()) + (R() < 0.5 ? 0 : Math.PI), L = 80 + 70 * R(), bend = (R() - 0.5) * 24;
+    const dx = Math.cos(a), dy = Math.sin(a), pts = [];
+    for (let k = 0; k < 4; k++) { const f = k / 3 - 0.5, b = bend * (1 - 4 * f * f); pts.push([mx + dx * L * f - dy * b, my + dy * L * f + dx * b]); }
+    const front = added % 5 === 4;
+    paintBranch(front ? play : mid, { pts, seed: 100 + added, len: 0.8 + 0.35 * R(), layer: front ? 'play' : 'mid' });
+    added++;
+    cov = cover();
+  }
+  return { cover: cov, added };
+}
+
+// =====================================================================================================
+// 눈송이 장식 3개 (v1.3, 사용자 "스노플레이크 장식이 3개 정도 불규칙하게"): 크기·기울기·자리가 제각각.
+// 6갈래 팔, 팔마다 곁가지 두 쌍, 가운데 육각 고리, 팔 끝 작은 마름모. 은빛 유광, 팔의 양쪽 면이 서로 다른 쪽을 봐서(깎은 결정처럼)
+// 빛을 받는 쪽과 그늘진 쪽이 갈린다. 볼보다는 뒤, 솔잎보다는 앞. 위 팔 끝에서 가는 은실로 가지에 걸린다.
+// 팔 끝·고리의 몇 점은 가까운 전구 줄과 같이 반짝인다(glints에 kind 'flake'로 들어간다)
+export const FLAKES = [
+  { x: 236, y: 52, r: 16, rot: 0.17, hook: 14 },
+  { x: 474, y: 214, r: 21, rot: 0.45, hook: 20 },
+  { x: 90, y: 288, r: 15, rot: -0.28, hook: 12 },
+];
+const FLAKE_C = { body: 0xd6dce2, edge: 0xaab4be, tip: 0xf0f3f5, thread: 0xa2aab2 };
+const MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
+/** @param {PixelBuf} pb @param {typeof FLAKES[number]} f @param {{cx:number,cy:number,tier:number}[]} bulbs @param {any[]} out */
+function paintFlake(pb, f, bulbs, out) {
+  const done = new Set();
+  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c, /** @type {number} */ nx, /** @type {number} */ ny) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H || (KEEP && KEEP[y * W + x])) return;    // 전구 자리는 비운다(전구가 보이게)
+    done.add(y * W + x);
+    dot(pb, x, y, c, nx, ny, ZB.flake);
+  };
+  /** 선: 가운데 줄 + (굵으면) 양옆 한 줄. 양옆은 면 방향이 반대 → 한쪽은 밝고 한쪽은 그늘 */
+  const line = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ wide) => {
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, px = -uy, py = ux;
+    for (let s = 0; s <= L; s += 0.5) {
+      const x = x0 + ux * s, y = y0 + uy * s;
+      put(x, y, FLAKE_C.body, ux * 0.15, uy * 0.15);
+      if (wide) { put(x + px * 0.9, y + py * 0.9, FLAKE_C.body, px * 0.55, py * 0.55); put(x - px * 0.9, y - py * 0.9, FLAKE_C.edge, -px * 0.55, -py * 0.55); }
+    }
+  };
+  pb.brush({ occ: OCC_CAST, mat: MAT_FLAKE, emis: 0, ao: 0 });
+  const r = f.r, wide = r >= 15 ? 1 : 0, spark = [];
+  for (let k = 0; k < 6; k++) {
+    const a = f.rot + k * Math.PI / 3, ux = Math.cos(a), uy = Math.sin(a);
+    line(f.x, f.y, f.x + ux * r, f.y + uy * r, wide);
+    for (const [t, l] of [[0.42, 0.34], [0.7, 0.24]]) {
+      const bx = f.x + ux * r * t, by = f.y + uy * r * t;
+      for (const sd of [-1, 1]) { const b = a + sd * Math.PI / 3; line(bx, by, bx + Math.cos(b) * r * l, by + Math.sin(b) * r * l, 0); }
+    }
+    // 팔 끝 마름모 (밝은 점)
+    const tx = f.x + ux * (r + 1), ty = f.y + uy * (r + 1);
+    put(tx, ty, FLAKE_C.tip, ux * 0.6, uy * 0.6);
+    put(tx - uy, ty + ux, FLAKE_C.edge, -uy * 0.5, ux * 0.5); put(tx + uy, ty - ux, FLAKE_C.body, uy * 0.5, -ux * 0.5);
+    spark.push([Math.round(tx), Math.round(ty)]);
+    // 육각 고리
+    const a2 = a + Math.PI / 3, rr = r * 0.24;
+    line(f.x + ux * rr, f.y + uy * rr, f.x + Math.cos(a2) * rr, f.y + Math.sin(a2) * rr, 0);
+  }
+  put(f.x, f.y, FLAKE_C.tip, 0, 0);
+  // 걸이 은실: 가장 위를 보는 팔 끝에서 위로
+  let top = 0, ty = 1e9; for (let k = 0; k < 6; k++) { const y = Math.sin(f.rot + k * Math.PI / 3); if (y < ty) { ty = y; top = k; } }
+  const ta = f.rot + top * Math.PI / 3, hx = f.x + Math.cos(ta) * (r + 2), hy = f.y + Math.sin(ta) * (r + 2);
+  pb.brush({ occ: 0, mat: null });
+  for (let k = 0; k < f.hook; k++) dot(pb, hx + Math.round(Math.sin(k * 0.15) * 0.8), hy - k, FLAKE_C.thread, 0.4, 0, ZB.flake + 0.005);
+  // 반짝이는 점: 팔 끝 6개 중 3개 (번갈아), 가장 가까운 전구 줄을 따른다
+  let near = bulbs[0], nd = 1e9; for (const u of bulbs) { const d = Math.hypot(u.cx - f.x, u.cy - f.y); if (d < nd) { nd = d; near = u; } }
+  spark.forEach(([x, y], k) => {
+    if (k % 2 || !done.has(y * W + x)) return;
+    pb.brush({ emis: GLINT.emisFar, occ: OCC_CAST, mat: MAT_FLAKE });
+    dot(pb, x, y, FLAKE_C.tip, 0, 0, ZB.flake - 0.002);
+    out.push({ x, y, w: 1, h: 1, tier: near.tier, kind: 'flake' });
+  });
+  pb.brush({ emis: 0, occ: 0, mat: null, ao: 0 });
+}
+
+// =====================================================================================================
 // 뒤: 어두운 방과 흐린 트리 안쪽, 그 위에 흐린 불빛 원(보케)
 /** @type {{x:number,y:number,r:number,c:number,ch:number}[]} */
 export const BOKEH = [];
@@ -294,9 +398,10 @@ export const BOKEH = [];
   const R = rng(4242);
   const warm = [0xfff0c4, 0xffe2a0, 0xf8cf80, 0xf3b868, 0xe89850, 0xf6d6b0];
   for (let n = 0; n < 70; n++) {
-    // 오른쪽과 위쪽에 더 많이 (사진 오른쪽이 밝다)
+    // 오른쪽과 위쪽에 더 많이 (사진 오른쪽이 밝다). v1.3: 가지가 화면 대부분을 덮으므로 반은 오른쪽 보케 창(FILL.window) 안에
     let x = R() * W, y = R() * H;
     if (R() < 0.45) x = W * (0.55 + 0.45 * R());
+    if (n % 2 === 0) { const a = R() * TAU, d = Math.sqrt(R()) * 0.95, w = FILL.window; x = w.x + Math.cos(a) * w.rx * d; y = w.y + Math.sin(a) * w.ry * d; }
     const r = Math.round(3 + Math.pow(R(), 1.6) * 11);
     BOKEH.push({ x, y, r, c: warm[Math.floor(R() * warm.length)], ch: n % 2 });
   }
@@ -386,6 +491,15 @@ export function bakeTree() {
   // 전구 자리를 먼저 잰다(빈 버퍼에 전선만 그려 본다): 전구 알 둘레 1도트까지
   KEEP = new Uint8Array(W * H);
   for (const u of paintWires(new PixelBuf(W, H))) for (let y = u.y - 1; y <= u.y + u.h; y++) for (let x = u.x - 1; x <= u.x + u.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) KEEP[y * W + x] = 1;
+  // 볼 그늘: 왼쪽 위 방 불빛 → 볼 오른쪽 아래 솔잎에 둥근 그늘(가장자리 6도트 동안 옅어짐). 볼이 가지에서 떨어져 앞에 떠 보인다
+  SHADE = new Uint8Array(W * H);
+  for (const b of BALLS) {
+    const sx = b.x + 5, sy = b.y + 7, R0 = b.r + 1, R1 = R0 + 6;
+    for (let y = Math.max(0, Math.floor(sy - R1)); y <= Math.min(H - 1, sy + R1); y++) for (let x = Math.max(0, Math.floor(sx - R1)); x <= Math.min(W - 1, sx + R1); x++) {
+      const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy), v = d <= R0 ? 170 : d < R1 ? Math.round(170 * (1 - (d - R0) / (R1 - R0))) : 0;
+      if (v > SHADE[y * W + x]) SHADE[y * W + x] = v;
+    }
+  }
   const back = paintBack();
   const mid = new PixelBuf(W, H);
   mid.brush({ z: ZB.mid, occ: 0 });
@@ -393,8 +507,11 @@ export function bakeTree() {
   const play = new PixelBuf(W, H);
   play.brush({ z: ZB.needle, occ: 0 });
   for (const br of BRANCHES) if (br.layer !== 'mid') paintBranch(play, br);
+  const fill = fillBranches(mid, play);
   for (const b of BALLS) paintBall(play, b);
   const bulbs = paintWires(play);
   const glints = paintGlints(play, bulbs);
-  return { back, mid, play, bulbs, glints };
+  for (const f of FLAKES) paintFlake(play, f, bulbs, glints);
+  let open = 0; for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4]) open++;
+  return { back, mid, play, bulbs, glints, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
 }

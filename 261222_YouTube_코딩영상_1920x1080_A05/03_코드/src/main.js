@@ -1,5 +1,5 @@
 // @ts-check
-// A05 크리스마스 트리 (pixelcore): 장식 볼 4개와 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다.
+// A05 크리스마스 트리 (pixelcore): 맨 앞의 장식 볼 4개와 눈송이 3개, 빽빽한 솔잎 가지, 층층이 걸린 전선 5줄의 노란 전구가 줄마다 번갈아 깜빡인다.
 // 그림 한 바퀴 57.871초 = 배경음 한 바퀴의 1/3 (period.js). ?nosnap 은 팔레트 없이(색 단계 없음) — tools/make-palette.mjs 용.
 // 그림은 처음에 한 번 굽고, 매 틱엔 전구의 빛 세기(emissive)만 바꾼다(createEmitterSwitch). 전구 빛이 볼·솔잎에 비치는 것은 엔진이 계산한다.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';

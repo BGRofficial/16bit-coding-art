@@ -16,8 +16,11 @@
   landscape: recomposed, nothing traced. Dropped: the photo's exact branch shapes and its depth-of-field blur on the
   near branches.
 - **Planes:** back (z .93: dark room gradient, bright right-middle, 150 far needle bursts in the dark parts (v1.2), 70 bokeh
-  discs, emissive 34–44) · mid (z .565: 22 dull branches, low contrast) · play (z .43–.52: 13 branches, 4 baubles, 5 wires,
-  109 bulbs, 13 glints). Darkest dark:
+  discs, half of them inside the right "bokeh window" (v1.3), emissive 34–44) · mid (z .565: 22 + 72 fill branches, dark =
+  the tree's shaded inside) · play (z .40–.52: 13 + 17 fill branches, 4 baubles FRONTMOST (v1.3), 3 snowflakes (z .44),
+  5 wires, 109 bulbs, 13 ball glints + 9 snowflake sparkles). Branch cover (needle/twig dots of both branch layers ÷ frame,
+  baubles/wires/bulbs not counted) 87.1 % (v1.1 30 %, v1.2 51 %): `FILL` adds a branch through the emptiest 20-dot cell
+  outside the window until the target is met. Ball shadow: ao up to 170 on needles in a disc offset (+5, +7) from each ball. Darkest dark:
   the wire and the needles at the back of a branch; lightest light: the bulb cores.
 - **Shapes:** branches = polylines walked every 1.2 dots, 4 needles a step around the axis (bottle brush, radius 24k,
   needles 15–28k), a tip burst of 58 needles, side shoots every 80 dots (mid: 120) ending in a round burst of 46 needles

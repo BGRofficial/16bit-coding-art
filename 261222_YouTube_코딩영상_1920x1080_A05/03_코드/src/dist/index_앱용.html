@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.2 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.3 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.2</title>
+<title>크리스마스 트리 v1.3</title>
 <meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -21349,14 +21349,15 @@ function chanA(tau) {
 var tierLevel = (tier, tau) => tier % 2 === 0 ? chanA(tau) : 1 - chanA(tau);
 
 // tree.js
-var ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.5, wire: 0.47, bulb: 0.465, needleFront: 0.46, ball: 0.43, cap: 0.405 };
+var ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.5, wire: 0.47, bulb: 0.465, needleFront: 0.46, flake: 0.44, ball: 0.43, cap: 0.405 };
 var NEEDLE = [1319956, 1781530, 2243360, 2902056, 3692082, 4744764, 6060620];
 var FROST = [9411708, 11779230, 13685948];
 var TWIG = [3812378, 5586975, 8016678];
-var MIDN = [1516311, 1911835, 2373152, 2965798, 3623211];
+var MIDN = [1120785, 1450518, 1845787, 2241055, 2701860];
 var BACK = [790282, 1119501, 1514512, 1975059, 2566679, 3355163, 4341025, 5589544, 7100977];
 var SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 var KEEP = null;
+var SHADE = null;
 function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   /** @type {number|undefined} */
   void 0
@@ -21369,8 +21370,11 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = (
     { nx: clamp2(nx, -1, 1), ny: clamp2(ny, -1, 1) }
   );
   if (z !== void 0) b.z = z === ZB.needleFront && KEEP && KEEP[y * W + x] ? ZB.needle : z;
+  const sh = SHADE && z !== void 0 && z > ZB.flake && z !== ZB.bulb ? SHADE[y * W + x] : 0, ao0 = pb.ao;
+  if (sh > ao0) b.ao = sh;
   pb.brush(b);
   pb.put(x, y, c);
+  if (sh > ao0) pb.brush({ ao: ao0 });
 }
 var BALLS = [
   { id: "gold", x: 128, y: 120, r: 54, kind: "glossy", base: 11439176, hi: 12887138, lo: 7229990, hook: 30 },
@@ -21641,6 +21645,117 @@ function paintWires(pb) {
   pb.brush({ emis: 0 });
   return bulbs;
 }
+var FILL = { target: 0.87, cell: 20, window: { x: 532, y: 204, rx: 78, ry: 70 } };
+var inWindow = (x, y) => ((x - FILL.window.x) / FILL.window.rx) ** 2 + ((y - FILL.window.y) / FILL.window.ry) ** 2 < 1;
+function fillBranches(mid, play) {
+  const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R2 = rng(8700);
+  const empty = (i) => !mid.aux[i * 4] && !play.aux[i * 4];
+  const cover = () => {
+    let n = 0;
+    for (let i = 0; i < W * H; i++) if (!empty(i)) n++;
+    return n / (W * H);
+  };
+  let cov = cover(), added = 0;
+  while (cov < FILL.target && added < 300) {
+    let best = 0, bv = -1;
+    for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+      if (inWindow(cx * C + C / 2, cy * C + C / 2)) continue;
+      let e = 0;
+      for (let y = cy * C; y < Math.min(H, cy * C + C); y++) for (let x = cx * C; x < Math.min(W, cx * C + C); x++) if (empty(y * W + x)) e++;
+      if (e > bv) {
+        bv = e;
+        best = cy * cw + cx;
+      }
+    }
+    const mx = best % cw * C + C / 2 + (R2() - 0.5) * C, my = Math.floor(best / cw) * C + C / 2 + (R2() - 0.5) * C;
+    const a = (R2() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R2()) + (R2() < 0.5 ? 0 : Math.PI), L = 80 + 70 * R2(), bend = (R2() - 0.5) * 24;
+    const dx = Math.cos(a), dy = Math.sin(a), pts = [];
+    for (let k = 0; k < 4; k++) {
+      const f4 = k / 3 - 0.5, b = bend * (1 - 4 * f4 * f4);
+      pts.push([mx + dx * L * f4 - dy * b, my + dy * L * f4 + dx * b]);
+    }
+    const front = added % 5 === 4;
+    paintBranch(front ? play : mid, { pts, seed: 100 + added, len: 0.8 + 0.35 * R2(), layer: front ? "play" : "mid" });
+    added++;
+    cov = cover();
+  }
+  return { cover: cov, added };
+}
+var FLAKES = [
+  { x: 236, y: 52, r: 16, rot: 0.17, hook: 14 },
+  { x: 474, y: 214, r: 21, rot: 0.45, hook: 20 },
+  { x: 90, y: 288, r: 15, rot: -0.28, hook: 12 }
+];
+var FLAKE_C = { body: 14081250, edge: 11187390, tip: 15791093, thread: 10660530 };
+var MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
+function paintFlake(pb, f4, bulbs, out) {
+  const done = /* @__PURE__ */ new Set();
+  const put = (x, y, c, nx, ny) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x < 0 || y < 0 || x >= W || y >= H || KEEP && KEEP[y * W + x]) return;
+    done.add(y * W + x);
+    dot(pb, x, y, c, nx, ny, ZB.flake);
+  };
+  const line = (x0, y0, x1, y1, wide2) => {
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, px = -uy, py = ux;
+    for (let s = 0; s <= L; s += 0.5) {
+      const x = x0 + ux * s, y = y0 + uy * s;
+      put(x, y, FLAKE_C.body, ux * 0.15, uy * 0.15);
+      if (wide2) {
+        put(x + px * 0.9, y + py * 0.9, FLAKE_C.body, px * 0.55, py * 0.55);
+        put(x - px * 0.9, y - py * 0.9, FLAKE_C.edge, -px * 0.55, -py * 0.55);
+      }
+    }
+  };
+  pb.brush({ occ: OCC_CAST, mat: MAT_FLAKE, emis: 0, ao: 0 });
+  const r = f4.r, wide = r >= 15 ? 1 : 0, spark = [];
+  for (let k = 0; k < 6; k++) {
+    const a = f4.rot + k * Math.PI / 3, ux = Math.cos(a), uy = Math.sin(a);
+    line(f4.x, f4.y, f4.x + ux * r, f4.y + uy * r, wide);
+    for (const [t, l] of [[0.42, 0.34], [0.7, 0.24]]) {
+      const bx = f4.x + ux * r * t, by = f4.y + uy * r * t;
+      for (const sd of [-1, 1]) {
+        const b = a + sd * Math.PI / 3;
+        line(bx, by, bx + Math.cos(b) * r * l, by + Math.sin(b) * r * l, 0);
+      }
+    }
+    const tx = f4.x + ux * (r + 1), ty2 = f4.y + uy * (r + 1);
+    put(tx, ty2, FLAKE_C.tip, ux * 0.6, uy * 0.6);
+    put(tx - uy, ty2 + ux, FLAKE_C.edge, -uy * 0.5, ux * 0.5);
+    put(tx + uy, ty2 - ux, FLAKE_C.body, uy * 0.5, -ux * 0.5);
+    spark.push([Math.round(tx), Math.round(ty2)]);
+    const a2 = a + Math.PI / 3, rr = r * 0.24;
+    line(f4.x + ux * rr, f4.y + uy * rr, f4.x + Math.cos(a2) * rr, f4.y + Math.sin(a2) * rr, 0);
+  }
+  put(f4.x, f4.y, FLAKE_C.tip, 0, 0);
+  let top = 0, ty = 1e9;
+  for (let k = 0; k < 6; k++) {
+    const y = Math.sin(f4.rot + k * Math.PI / 3);
+    if (y < ty) {
+      ty = y;
+      top = k;
+    }
+  }
+  const ta = f4.rot + top * Math.PI / 3, hx = f4.x + Math.cos(ta) * (r + 2), hy = f4.y + Math.sin(ta) * (r + 2);
+  pb.brush({ occ: 0, mat: null });
+  for (let k = 0; k < f4.hook; k++) dot(pb, hx + Math.round(Math.sin(k * 0.15) * 0.8), hy - k, FLAKE_C.thread, 0.4, 0, ZB.flake + 5e-3);
+  let near = bulbs[0], nd = 1e9;
+  for (const u of bulbs) {
+    const d = Math.hypot(u.cx - f4.x, u.cy - f4.y);
+    if (d < nd) {
+      nd = d;
+      near = u;
+    }
+  }
+  spark.forEach(([x, y], k) => {
+    if (k % 2 || !done.has(y * W + x)) return;
+    pb.brush({ emis: GLINT.emisFar, occ: OCC_CAST, mat: MAT_FLAKE });
+    dot(pb, x, y, FLAKE_C.tip, 0, 0, ZB.flake - 2e-3);
+    out.push({ x, y, w: 1, h: 1, tier: near.tier, kind: "flake" });
+  });
+  pb.brush({ emis: 0, occ: 0, mat: null, ao: 0 });
+}
 var BOKEH = [];
 {
   const R2 = rng(4242);
@@ -21648,6 +21763,11 @@ var BOKEH = [];
   for (let n = 0; n < 70; n++) {
     let x = R2() * W, y = R2() * H;
     if (R2() < 0.45) x = W * (0.55 + 0.45 * R2());
+    if (n % 2 === 0) {
+      const a = R2() * TAU26, d = Math.sqrt(R2()) * 0.95, w = FILL.window;
+      x = w.x + Math.cos(a) * w.rx * d;
+      y = w.y + Math.sin(a) * w.ry * d;
+    }
     const r = Math.round(3 + Math.pow(R2(), 1.6) * 11);
     BOKEH.push({ x, y, r, c: warm[Math.floor(R2() * warm.length)], ch: n % 2 });
   }
@@ -21732,6 +21852,14 @@ function paintGlints(pb, bulbs) {
 function bakeTree() {
   KEEP = new Uint8Array(W * H);
   for (const u of paintWires(new PixelBuf(W, H))) for (let y = u.y - 1; y <= u.y + u.h; y++) for (let x = u.x - 1; x <= u.x + u.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) KEEP[y * W + x] = 1;
+  SHADE = new Uint8Array(W * H);
+  for (const b of BALLS) {
+    const sx = b.x + 5, sy = b.y + 7, R0 = b.r + 1, R1 = R0 + 6;
+    for (let y = Math.max(0, Math.floor(sy - R1)); y <= Math.min(H - 1, sy + R1); y++) for (let x = Math.max(0, Math.floor(sx - R1)); x <= Math.min(W - 1, sx + R1); x++) {
+      const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy), v = d <= R0 ? 170 : d < R1 ? Math.round(170 * (1 - (d - R0) / (R1 - R0))) : 0;
+      if (v > SHADE[y * W + x]) SHADE[y * W + x] = v;
+    }
+  }
   const back = paintBack();
   const mid = new PixelBuf(W, H);
   mid.brush({ z: ZB.mid, occ: 0 });
@@ -21739,20 +21867,24 @@ function bakeTree() {
   const play = new PixelBuf(W, H);
   play.brush({ z: ZB.needle, occ: 0 });
   for (const br of BRANCHES) if (br.layer !== "mid") paintBranch(play, br);
+  const fill = fillBranches(mid, play);
   for (const b of BALLS) paintBall(play, b);
   const bulbs = paintWires(play);
   const glints = paintGlints(play, bulbs);
-  return { back, mid, play, bulbs, glints };
+  for (const f4 of FLAKES) paintFlake(play, f4, bulbs, glints);
+  let open2 = 0;
+  for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4]) open2++;
+  return { back, mid, play, bulbs, glints, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open2 / (W * H) } };
 }
 
 // light.js
-var FILL = [0.15, 0.15, 0.12];
+var FILL2 = [0.15, 0.15, 0.12];
 var LAMP_COLOR = 16764778;
 var ENV = mergeEnv({
   palette: null,
   loop: T,
   grade: { dither: 0, shoulder: 0.9 },
-  ambient: { near: FILL, far: [0.2, 0.19, 0.15], bg1: [0.9, 0.88, 0.8], bg2: [0.9, 0.88, 0.8], bg3: [0.9, 0.88, 0.8], form: 0.15 },
+  ambient: { near: FILL2, far: [0.2, 0.19, 0.15], bg1: [0.9, 0.88, 0.8], bg2: [0.9, 0.88, 0.8], bg3: [0.9, 0.88, 0.8], form: 0.15 },
   sun: { enabled: true, color: [1, 0.8, 0.55], intensity: 0.9, shadowStrength: 0.6 },
   fgLight: 1,
   litClamp: 0.8,
@@ -21927,7 +22059,7 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
     ["B", "1 \u2212 A", (s) => `${f2(1 - s.a)} ${bar(1 - s.a)}`, `2\xB74\uBC88\uC9F8 \uC904 \uC804\uAD6C ${nB}\uAC1C (A\uC640 \uBC88\uAC08\uC544)`],
     ["tiers", "tierLevel(i, \u03C4), i = 1\u20265", (s) => Array.from({ length: TIERS2 }, (_, i) => tierLevel(i, s.tau) > 0.5 ? "\u25CF" : "\u25CB").join(""), "\uCE35\uB9C8\uB2E4 \uCF1C\uC9D0(\u25CF)\xB7\uAEBC\uC9D0(\u25CB), \uC704 \u2192 \uC544\uB798"],
     ["bulbs", "\u03A3 \uCF1C\uC9C4 \uC804\uAD6C", (s) => `${String(baked2.bulbs.filter((b) => tierLevel(b.tier, s.tau) > 0.5).length).padStart(3, " ")}/${baked2.bulbs.length}`, "\uC804\uAD6C \uC54C = \uB3C4\uD2B8 \uD0C0\uC6D0, \uBE5B \uC138\uAE30(emissive)\uB9CC 6\uB2E8\uC73C\uB85C \uBC14\uAFC8"],
-    ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC(\uAE08\xB7\uAD6C\uB9AC)\uC5D0 \uBE44\uCE5C \uC804\uAD6C, \uADF8 \uC904\uACFC \uAC19\uC774"],
+    ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774"],
     ["lamps", `${lights}\uC810 \xD7 0.55\xB7k`, (s) => `A ${(0.55 * s.a).toFixed(2)} \xB7 B ${(0.55 * (1 - s.a)).toFixed(2)}`, "\uC904\uB9C8\uB2E4 \uC810 \uC870\uBA85 3\uAC1C: \uBCFC\xB7\uC194\uC78E\uC5D0 \uB178\uB780 \uBE5B (\uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
     ["bokeh", "0.55 + 0.45\xB7A|B", (s) => `${(0.55 + 0.45 * s.a).toFixed(2)} \xB7 ${(0.55 + 0.45 * (1 - s.a)).toFixed(2)}`, "\uB4A4 \uD750\uB9B0 \uBD88\uBE5B 70\uAC1C\uB3C4 \uB450 \uBB34\uB9AC\uB85C, \uC870\uAE08\uB9CC"],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`],
@@ -21994,261 +22126,261 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors }) {
 
 // palette.js
 var COLORS = [
-  527877,
+  263939,
+  396036,
+  593413,
+  725254,
   1837314,
-  725510,
   1184264,
-  923144,
-  2297091,
-  1382157,
-  1120521,
-  2233864,
-  1252363,
-  1645325,
-  2887940,
-  1449740,
-  1842959,
-  1712148,
-  1647118,
-  1450764,
-  3347717,
-  2236176,
-  1778198,
+  857095,
+  1054217,
+  2362627,
+  1120265,
+  1447692,
+  1317643,
+  2168327,
+  1121545,
+  1776395,
+  2953476,
+  1515020,
+  1777426,
+  1384972,
+  2039565,
+  1646862,
   2825481,
-  1844248,
-  2171664,
-  1844496,
-  1714191,
-  2041368,
-  3872774,
-  3611917,
+  3544582,
+  1843991,
+  1844239,
+  2302735,
+  1648398,
+  1976081,
+  2172440,
+  2369297,
   3285258,
-  2369298,
-  2042129,
-  2173209,
-  2828050,
-  2435355,
-  2108185,
-  1977617,
-  2305042,
-  2632467,
-  4333065,
-  2567196,
-  3679755,
-  2371355,
-  2502676,
+  2173458,
+  2762513,
+  1911825,
+  4135943,
+  2239257,
+  2632211,
+  2501148,
+  2305299,
+  3745292,
+  3025939,
+  2567955,
+  2175251,
   2829852,
-  3157269,
-  2241043,
-  2961429,
-  4139278,
-  2568990,
-  4858379,
-  2700310,
-  3158556,
-  2570262,
-  3421210,
-  3225109,
-  4402960,
-  5318156,
-  2767137,
-  3029272,
-  4795919,
-  3553311,
-  2833688,
-  3750170,
-  3292441,
-  5777934,
-  4994066,
-  3620636,
-  3227931,
-  4209951,
-  6237455,
-  3818268,
+  4595721,
+  2502939,
+  3092501,
+  2634518,
+  4139534,
+  2438677,
+  3158812,
+  2962709,
+  5121035,
+  2832155,
+  3356183,
+  4599567,
+  3160344,
+  2767639,
+  5515277,
+  3553567,
+  3619609,
+  2965273,
+  3292699,
+  5059601,
+  5974798,
+  4144416,
+  3293980,
+  3752220,
   5519378,
-  3425821,
-  4866094,
-  4801059,
-  6828303,
-  4081694,
-  5717526,
-  3754783,
-  6306833,
-  4933421,
-  3952417,
-  5326885,
-  4476449,
-  7419409,
-  5457715,
+  6499855,
+  3949854,
+  3491869,
+  4866351,
+  5783062,
+  4867111,
+  3755039,
+  4213279,
+  7025424,
+  6438161,
+  5326642,
+  4018209,
+  5261608,
   6243097,
-  4346916,
-  7160595,
-  7944723,
+  4476706,
+  7550738,
+  4281379,
   6703131,
-  5852711,
+  5852712,
   5983286,
-  4936995,
-  4544806,
+  8076052,
+  4806181,
+  7357716,
+  4544805,
   6704669,
-  8470037,
-  7163165,
-  6378285,
-  4873512,
-  6574649,
-  5463334,
-  6314041,
-  8929815,
-  7492127,
-  8146199,
+  8535829,
+  4938793,
+  7228957,
+  6378540,
+  6574906,
+  4939557,
+  6379319,
+  8995351,
+  5333293,
   6838318,
-  5268011,
-  7231026,
-  7034943,
+  7623455,
+  8408600,
+  7100734,
+  5399848,
   9389336,
-  8932138,
-  8017697,
-  5662507,
-  6513217,
+  6381375,
+  8997930,
+  5728304,
+  8214817,
   9783321,
-  7691571,
-  7495235,
-  9588777,
-  8477733,
-  5991474,
-  9197082,
+  7691573,
+  5860138,
+  7561028,
+  9589031,
   10177306,
-  6057772,
-  8021300,
-  7955527,
+  6123060,
+  8806179,
+  7105095,
+  8021063,
+  8283191,
   10571291,
-  7170887,
-  8937765,
+  6320686,
   10310698,
-  8545597,
-  6452022,
+  7171170,
   10050105,
-  6583855,
-  8415563,
-  11031069,
-  9790241,
-  9332776,
-  7828042,
-  9071675,
+  9266470,
+  8481098,
+  6583864,
+  11031068,
+  9855262,
+  7828041,
+  6846771,
   11490590,
-  6978359,
-  8875597,
+  9137470,
+  8875598,
   11033652,
-  11164963,
-  9858347,
-  8288591,
-  12015903,
-  9270097,
-  7438905,
-  9794370,
+  11099426,
+  9792554,
+  11950111,
+  8025962,
+  7241784,
+  9335632,
+  8288851,
   10710564,
-  10318638,
+  10253102,
+  12475423,
   11887416,
-  12540959,
+  12018726,
+  7702074,
+  10057287,
   9664597,
-  12084262,
-  8683356,
-  9076300,
-  7899452,
-  9993045,
-  10844723,
-  13263136,
-  12806441,
-  10714699,
-  10322010,
-  11761703,
-  9341023,
-  8491325,
-  11370293,
-  13919778,
-  10716253,
-  9800788,
-  13594668,
-  11568712,
-  11110495,
-  11961909,
-  10195818,
-  9215041,
-  14904611,
-  11504995,
-  14448175,
-  12225867,
-  10590560,
-  11637587,
-  12684600,
-  11899493,
-  13601606,
-  15366700,
-  12359529,
-  12948815,
-  10070343,
-  11182195,
-  13407289,
-  14127690,
-  11642214,
+  8879950,
+  8946271,
+  8814960,
+  13066272,
+  10058839,
+  10844724,
+  8162620,
+  12740905,
+  10125639,
+  13656864,
+  9406808,
+  11827497,
+  10846287,
+  10453596,
+  11370549,
+  9603702,
+  13463340,
+  8754495,
+  10913631,
+  14247970,
+  9866855,
+  11634504,
+  12092981,
+  10261341,
+  11439202,
+  14251310,
+  15035682,
+  9412419,
+  10524027,
+  12291399,
+  10655856,
+  11833702,
+  13207622,
+  12881720,
+  15038765,
+  12424029,
+  12293995,
+  13014605,
+  11247978,
+  10201928,
+  11509882,
+  15695664,
+  13735738,
+  11314319,
   12819822,
-  13606223,
+  13606480,
   14522189,
-  14130236,
-  12102520,
-  13345650,
-  14132052,
-  15244624,
-  12628333,
-  14983997,
-  13871478,
-  14527063,
-  13873254,
-  12826499,
-  15117135,
+  12102503,
+  13280114,
+  12168058,
+  13674037,
+  14263633,
+  15310673,
+  13871477,
+  12300696,
+  14984254,
+  12826236,
+  13087879,
+  14920788,
   14397305,
-  15052892,
-  16426579,
+  14333802,
+  13155233,
   15118958,
-  13745527,
-  14988924,
-  16036421,
-  14334859,
-  14728044,
-  15317558,
-  15513435,
-  16625497,
-  13681294,
-  15580538,
-  14860944,
-  14861696,
-  14470037,
-  16498790,
-  15060341,
-  15517841,
-  15191687,
-  16304257,
-  16566381,
-  15127450,
-  16633409,
-  15782278,
-  16174997,
-  16568441,
-  15522208,
-  16373640,
-  15785380,
-  16637056,
-  16636832,
-  16506770,
+  16427863,
+  15970628,
+  14988923,
+  15382107,
+  13746062,
+  14140028,
+  13944230,
+  16366953,
+  15123597,
+  15712886,
+  16303431,
+  14601369,
+  15060343,
+  15191689,
+  14536624,
+  16501365,
+  16699200,
+  16043924,
+  15258536,
+  16241284,
+  15652767,
+  15391419,
+  16570751,
+  16374413,
+  16571036,
+  16507045,
+  16573074,
+  16114363,
   16770637,
-  16703910,
-  16705432,
-  16640943,
-  16707230,
-  16774485,
-  16774837,
+  16574894,
+  16706716,
+  16313291,
+  16642485,
+  16775095,
   16776793,
-  16710595,
-  16777179,
+  16776650,
+  16710875,
   16777212
 ];
 
