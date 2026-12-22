@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모닥불</title>
-<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 도트 점으로 가늘게 피어오르고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 화로는 절벽 위 바위 바닥에 놓여 있고, 오른쪽은 기둥처럼 갈라진 절벽 면 너머로 개울이 흐르는 골짜기가 내려다보입니다. 뒤로는 먼 산 세 겹과 소나무 한 그루, 은하수가 걸린 밤하늘이 있고, 별이 반짝이며 가끔 별똥별이 떨어집니다. 3분마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+<meta name="claude:search" content="밤 캠핑장의 사각 화로대 모닥불을 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 엇갈려 놓인 장작 위로 주황 불꽃이 여러 갈래로 일렁이고, 밑동에는 파랑·초록 색불이 섞여 타오릅니다. 불씨가 흔들리며 떠오르고, 가끔 장작이 탁 튀며 불똥이 흩어집니다. 연기는 도트 점으로 가늘게 피어오르고, 화로 안쪽 벽과 바닥 매트, 옆에 쌓아 둔 장작에 불빛이 깜빡이며 비칩니다. 화로는 절벽 위 바위 바닥에 놓여 있고, 오른쪽은 기둥처럼 갈라진 절벽 면 너머로 개울이 흐르는 골짜기가 내려다보입니다. 뒤로는 먼 산 세 겹과 소나무 한 그루, 은하수가 걸린 밤하늘이 있고, 별이 반짝이며 가끔 별똥별이 떨어집니다. 약 2분 51초(170.7초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 장작 타닥 소리·불길 소리·불똥이 탁 튀는 소리·오른쪽 골짜기 개울물 소리·밤바람을 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -22,6 +22,10 @@
   #bar button.on { color: #ffb13f; }
   #bit { color: #8fe39b; border: 1px solid #2f3a33 !important; padding: 4px 5px !important; min-height: 0 !important; }
   #bar button:focus-visible { outline: 2px solid #ffb13f; }
+  #snd:disabled { opacity: .4; cursor: default; }
+  #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
+  @keyframes sndwait { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { #snd.wait { animation: none; text-decoration: underline; } }
   #clock { min-width: 40px; text-align: center; color: #ffb13f; }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffb13f; }
   .speeds { display: flex; gap: 1px; }
@@ -53,6 +57,7 @@
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
   <button id="bit" aria-label="색 단계 전환 (8비트/16비트)">16비트</button>
+  <button id="snd" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true">♪켬</button>
   <span id="clock">00:00</span>
   <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
   <div class="speeds" aria-label="재생 속도">
@@ -60,6 +65,7 @@
   </div>
 </div>
 <div id="con" aria-live="off"></div>
+<audio id="bgm" src="../../06_사운드/모닥불_BGM_불소리믹스_Embers_Under_Open_Skies.m4a" loop preload="auto"></audio>
 
 <script id="vs" type="x-shader">
 attribute vec2 aPos;
@@ -69,7 +75,7 @@ void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }
 <script id="common" type="x-shader">
 precision highp float;
 #define PI2 6.283185307
-uniform float uLoop;           // 루프 위상 τ (0 → 1, 180초)
+uniform float uLoop;           // 루프 위상 τ (0 → 1, 약 170.67초 = 배경음 한 바퀴)
 uniform float uCX;             // 화면 가운데 x (화면 높이 = 1)
 float hash11(float p){ p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -630,7 +636,12 @@ void main(){
   const clamp01 = x => Math.min(1, Math.max(0, x));
 
   // ---------- 루프 ----------
-  const LOOP_SECONDS = 180;                       // 1배속 한 바퀴 (불멍용으로 길고 느긋하게)
+  // 소리 한 바퀴(06_사운드 배경음 파일의 샘플 수, 44.1kHz) = 그림 루프 BGM_LOOPS바퀴. 그림 루프 길이는 여기서 나온다.
+  // 곡을 바꾸면 tools/bgm/make_bgm.py --length-only 가 알려 주는 값으로 이 줄을 고치고 tools/bgm/export_cues.mjs 로 신호를 다시 뽑는다.
+  // 움직임 빠르기는 아래 PER()가 '초당 횟수'를 한 바퀴의 정수 칸으로 바꾸므로 루프 길이가 바뀌어도 거의 그대로다.
+  const BGM_SAMPLES = 7526571, BGM_LOOPS = 1;
+  const BGM_SECONDS = BGM_SAMPLES / 44100;
+  const LOOP_SECONDS = BGM_SECONDS / BGM_LOOPS;  // 1배속 한 바퀴 (곡에 맞추기 전 180초, 지금 약 170.67초)
   const PER = hz => Math.max(1, Math.round(hz * LOOP_SECONDS));   // 초당 횟수 → 한 바퀴에 들어가는 정수 칸 수
 
   // 셰이더 노이즈 흐름표: [가로 주파수, 세로 주파수, 위로 흐르는 속도(불 높이/초), 세로 주기 칸 수, 모양이 바뀌는 속도(칸/초)]
@@ -829,11 +840,11 @@ void main(){
   const lastBurst = [-1, -1, -1, -1];
 
   // ---------- 별똥별 3자리: 자리마다 한 바퀴를 k 차례로 나누고, 차례마다 확률 p 로 하나 떨어진다 ----------
-  //   (k·p 합 ≈ 9. 지금 씨앗으로는 3분에 작은 별똥별 10개 + 큰 불덩이 1개. 차례 안에서 시작·끝나므로 루프 이음매에 걸치지 않는다)
+  //   (k·p 합 ≈ 9. 지금 씨앗으로는 한 바퀴에 작은 별똥별 10개 + 큰 불덩이 1개. 차례 안에서 시작·끝나므로 루프 이음매에 걸치지 않는다)
   const METEORS = [
     { k: 9, p: 0.55, seed: 7001, big: false },
     { k: 6, p: 0.50, seed: 7002, big: false },
-    { k: 3, p: 0.34, seed: 7040, big: true },   // 가끔 오래 타는 큰 불덩이 (이 씨앗이면 한 바퀴에 1개, 1분쯤)
+    { k: 3, p: 0.34, seed: 7040, big: true },   // 가끔 오래 타는 큰 불덩이 (이 씨앗이면 한 바퀴에 1개, 위상 0.34쯤)
   ];
   const metA = new Float32Array(NMET * 4), metB = new Float32Array(NMET * 4);
   const lastMet = [-1, -1, -1];
@@ -950,31 +961,101 @@ void main(){
   const scrub = document.getElementById('scrub');
   if (qs.get('ui') === '0') { document.body.classList.add('bare'); }
 
-  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; }
+  // ---------- 배경음 (06_사운드: 곡 + 이 장면 소리를 미리 섞은 반복 파일) — 공통 블록 v2, 원본 tools/bgm/bgm_player.js ----------
+  // 운해(v1)와 같은 점: 기본 켬. 열리자마자 재생을 시도하고, 브라우저가 막으면 '♪대기'를 깜빡이며 첫 터치·클릭·키 입력에서 시작한다.
+  //   ♪ 버튼·M 키로 켜고 끔, ?bgm=0 이면 끈 채로 시작, 그림을 멈추면 소리도 멈춤.
+  // v2에서 더한 점: 소리 속 사건(불똥 '탁', 이음매 '덜컹', 지나가는 차, 돌풍)이 그림과 맞도록
+  //   1배속으로 재생하는 동안에는 그림 시계가 소리 시각을 따라간다(크게 어긋나면 바로, 조금이면 0.25초쯤에 걸쳐 맞춤).
+  //   사람이 그림을 옮기면(스크러버를 놓을 때·화살표·속도를 1배로 되돌릴 때·__hook.set) 소리를 그 자리로 옮긴다.
+  //   ¼~16배에서는 소리는 1배로 그냥 흐르고 그림만 빨라진다.
+  // 이 블록 앞에 tau·playing·speed·qs·fract·LOOP_SECONDS·BGM_SECONDS 가, 뒤에 scrubbing 이 있어야 한다.
+  const bgm = document.getElementById('bgm');
+  const sndBtn = document.getElementById('snd');
+  let bgmOn = qs.get('bgm') !== '0';       // ?bgm=0 이면 끈 채로 시작
+  let bgmBlocked = false;                   // 자동재생이 막혀 첫 입력을 기다리는 중
+  let bgmMissing = false;                   // 소리 파일을 못 찾음
+  const wrapHalf = x => x - Math.round(x);  // -0.5 ~ 0.5
+  function showBgm() {
+    sndBtn.textContent = bgmMissing ? '♪없음' : !bgmOn ? '♪끔' : bgmBlocked ? '♪대기' : '♪켬';
+    sndBtn.classList.toggle('on', bgmOn && !bgm.paused);
+    sndBtn.classList.toggle('wait', bgmOn && bgmBlocked && !bgmMissing);
+    sndBtn.setAttribute('aria-pressed', String(bgmOn));
+    sndBtn.title = bgmBlocked ? '화면을 한 번 누르거나 아무 키나 누르면 소리가 시작됩니다' : '배경음 켜기/끄기 (M)';
+  }
+  function bgmSeek() {                      // 소리를 그림 위치 tau 로 (소리 한 바퀴 안에서 지금 자리와 가장 가까운 같은 위상)
+    if (bgmMissing) return;
+    const cur = bgm.currentTime || 0;
+    const now = cur / LOOP_SECONDS;
+    const want = (now + wrapHalf(tau - now)) * LOOP_SECONDS;
+    const p = ((want % BGM_SECONDS) + BGM_SECONDS) % BGM_SECONDS;
+    if (Math.abs(p - cur) > 0.05) { try { bgm.currentTime = p; } catch (e) { /* 정보를 아직 못 읽음: 재생 시작 때 다시 맞춤 */ } }
+  }
+  function syncBgm() {
+    if (bgmMissing) return;
+    if (bgmOn && playing) {
+      if (bgm.paused) {
+        bgmSeek();
+        bgm.play().then(() => { bgmBlocked = false; showBgm(); }, err => {
+          if (err && err.name === 'NotAllowedError') { bgmBlocked = true; showBgm(); }
+        });
+      }
+    } else if (!bgm.paused) bgm.pause();
+    showBgm();
+  }
+  function toggleBgm() {
+    if (bgmOn && bgmBlocked) bgmBlocked = false;   // '대기' 상태에서 누르면 끄지 않고 바로 시작
+    else bgmOn = !bgmOn;
+    syncBgm();
+  }
+  bgm.addEventListener('play', showBgm);
+  bgm.addEventListener('pause', showBgm);
+  const bgmFail = () => { bgmMissing = true; sndBtn.disabled = true; showBgm(); };
+  bgm.addEventListener('error', bgmFail);
+  if (bgm.error) bgmFail();                // 스크립트가 돌기 전에 이미 실패한 경우
+  sndBtn.onclick = toggleBgm;
+  // 그림 시계 한 걸음: 1배속으로 소리가 흐르는 중이면 소리 시각을 따라가고, 아니면 스스로 간다
+  function advance(dt) {
+    const free = fract(tau + dt * speed / LOOP_SECONDS);
+    if (!(bgmOn && playing && speed === 1 && !scrubbing && !bgm.paused && !bgm.seeking && bgm.readyState >= 3)) return free;
+    const target = fract(bgm.currentTime / LOOP_SECONDS);
+    const d = wrapHalf(target - free) * LOOP_SECONDS;                 // 어긋남(초)
+    if (Math.abs(d) > 0.25) return target;                             // 시작·탭 전환·버벅임: 바로 맞춤
+    return fract(free + d * Math.min(1, dt * 4) / LOOP_SECONDS);      // 조금씩 따라감
+  }
+
+  function setPlaying(v) { playing = v; playBtn.textContent = v ? '❚❚' : '▶'; syncBgm(); }
   setPlaying(playing);
   playBtn.onclick = () => setPlaying(!playing);
   document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+    const was = speed;
     speed = parseFloat(b.dataset.s);
+    if (speed === 1 && was !== 1) bgmSeek();      // 1배로 돌아오면 소리를 그림 자리로
     document.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b));
   });
   let scrubbing = false;
   scrub.addEventListener('input', () => { scrubbing = true; tau = scrub.value / 1000; });
-  scrub.addEventListener('change', () => { scrubbing = false; });
+  scrub.addEventListener('change', () => { scrubbing = false; bgmSeek(); });
 
   addEventListener('keydown', ev => {
     if (ev.target === scrub && ev.code.startsWith('Arrow')) return;
     if (ev.code === 'Space') { ev.preventDefault(); setPlaying(!playing); }
-    else if (ev.code === 'ArrowRight') tau = fract(tau + 1 / LOOP_SECONDS);
-    else if (ev.code === 'ArrowLeft') tau = fract(tau - 1 / LOOP_SECONDS);
+    else if (ev.code === 'ArrowRight') { tau = fract(tau + 1 / LOOP_SECONDS); bgmSeek(); }
+    else if (ev.code === 'ArrowLeft') { tau = fract(tau - 1 / LOOP_SECONDS); bgmSeek(); }
+    else if (ev.code === 'KeyM') toggleBgm();               // 한글 입력 상태에서도 동작하도록 key 대신 code
     else if (ev.key === 'f' || ev.key === 'F') {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.();
     }
   });
+  // 첫 터치·클릭·키 입력 때 막혀 있던 소리를 시작 (버튼·키 처리가 끝난 뒤에 실행됨).
+  // 브라우저마다 '사람이 눌렀다'로 쳐 주는 이벤트가 달라 여러 개에 건다. 허락 안 된 이벤트면 play()가 거절되고 대기가 유지된다.
+  // ♪ 버튼 자체는 toggleBgm이 처리하므로 건너뛴다(먼저 켜 놓으면 이어지는 click이 다시 꺼 버림).
+  const unlockBgm = ev => { if (bgmBlocked && !sndBtn.contains(ev.target)) syncBgm(); };
+  for (const type of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(type, unlockBgm);
 
   // ---------- 콘솔: 그림이 바뀔 때마다 그 프레임을 만든 함수와 값 ----------
   const con = document.getElementById('con');
-  const TOTAL = String(Math.floor(LOOP_SECONDS / 60)).padStart(2, '0') + ':' + String(LOOP_SECONDS % 60).padStart(2, '0');
+  const TOTAL = String(Math.floor(Math.round(LOOP_SECONDS) / 60)).padStart(2, '0') + ':' + String(Math.round(LOOP_SECONDS) % 60).padStart(2, '0');   // 한 바퀴 길이(초 반올림)
   const mmss = t => { const s = t * LOOP_SECONDS; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0'); };
   const f2 = x => (x < 0 ? '' : ' ') + x.toFixed(2);
   const f3 = x => (x < 0 ? '' : ' ') + x.toFixed(3);
@@ -982,7 +1063,7 @@ void main(){
     '#' + c.map(v => Math.round(Math.round(clamp01(v) * MODE.L) / MODE.L * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
   // [이름, 식, 값 계산, 주석]
   const ROWS = [
-    ['τ',      'fract(t / 180s)',                    s => f3(s.tau),                                '루프 위상 (0 → 1, 이음매 없음)'],
+    ['τ',      `fract(t / ${LOOP_SECONDS.toFixed(1)}s)`, s => f3(s.tau),                             '루프 위상 (0 → 1, 이음매 없음)'],
     ['flick',  '.55n(.8Hz)+.30n(2.3Hz)+.15n(7Hz)',  s => f2(s.flick),                              '불빛 일렁임 (되풀이 노이즈)'],
     ['breath', 'n(τ·11)',                            s => f2(s.breath),                             '불 크기 숨결 (약 17초)'],
     ['L',      '(.78 + .30·flick)(.88 + .16·breath)', s => f2(s.L),                                 '화로 벽·매트·장작에 비치는 불빛'],
@@ -992,16 +1073,16 @@ void main(){
     ['lean',   '.05 + .16(n(τ·7) − .5)',             s => f2(s.gLean),                              '불꽃 휨 (+ 오른쪽)'],
     ['chem',   '.55 + .45·n(τ·9)',                   s => f2(s.chem),                               '파랑·초록 색불 양'],
     ['color',  'cut = 1.25·chem·S(n(τ·13)) − .3 (띠마다 문턱 다름)', s => `${s.colored}/${NTONG}`,                  '밑동이 색불인 띠 (cut > .2)'],
-    ['rise',   `K·주기 / (주파수·${LOOP_SECONDS}s)`,  () => `${f2(FLOWI.D3.rise)}H/s`,               '불꽃 결이 솟는 속도 (H = 불 높이, K 는 정수)'],
+    ['rise',   `K·주기 / (주파수·${LOOP_SECONDS.toFixed(2)}s)`,  () => `${f2(FLOWI.D3.rise)}H/s`,               '불꽃 결이 솟는 속도 (H = 불 높이, K 는 정수)'],
     ['spark',  'u = kτ + φ, 차례 = ⌊u⌋ mod k',       s => `${s.sparkOn}/${NSPARK}`,                 '떠오르는 불씨 (화면 안)'],
-    ['meteor', 'u = kτ, 차례 = ⌊u⌋ mod k, 확률 p',  s => `${s.metOn}/${NMET}`,                    '떨어지는 별똥별 (3분에 11개)'],
+    ['meteor', 'u = kτ, 차례 = ⌊u⌋ mod k, 확률 p',  s => `${s.metOn}/${NMET}`,                    '떨어지는 별똥별 (한 바퀴에 11개)'],
     ['core',   'fireRamp(T ≥ .85)',                  () => 'SW' + q8([1.00, 0.96, 0.80]),           '불꽃 심지 색 (가장 뜨거운 곳)'],
     ['blue',   'chemRamp(T ≈ .3)',                   () => 'SW' + q8([0.36, 0.52, 0.98]),           '파란 색불 색'],
   ];
   const NO_FLASH = new Set(['τ', 'flick', 'breath', 'L', 'flame', 'lean', 'chem', 'wave', 'spark']);   // 매 프레임 바뀌는 값은 깜빡이지 않음
   const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   con.innerHTML =
-    `<span class="c">// bonfire.render() — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${TOTAL} · 불꽃 갈래 ${NTONG} · 불씨 ${NSPARK} · 장작 ${NLOG}+${NWOOD}</span>\n` +
+    `<span class="c">// bonfire.render() — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${TOTAL} · 배경음 ${BGM_SECONDS.toFixed(1)}초 = ${BGM_LOOPS}바퀴 · 불꽃 갈래 ${NTONG} · 불씨 ${NSPARK} · 장작 ${NLOG}+${NWOOD}</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
     `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 불똥 기록</span>\n<span id="log"></span>`;
@@ -1050,14 +1131,32 @@ void main(){
   bitBtn.onclick = () => { MODE = MODE.bits === 16 ? MODES[8] : MODES[16]; applyMode(); };
   applyMode();
 
+  // 배경음용: 한 바퀴 안에서 불똥 4개 묶음이 '탁' 튀는 순간 (sceneState의 불씨 32~47번과 같은 규칙으로 정확한 위상을 계산).
+  //   tau = 그 차례가 시작하는 위상, x = 튀는 장작 자리(화면 가운데 기준, 화면 높이 단위), group = 묶음 번호
+  function burstCues() {
+    const out = [];
+    SPARKS.forEach(s => {
+      if (s.burst < 0 || s.m !== 0) return;
+      for (let c = 1; c <= s.k; c++) {                  // u = kτ + φ 가 정수 c 를 지나는 순간 = 차례 c 의 시작
+        const cyc = c % s.k;
+        const hg = j => hashI(cyc * 16 + j, 4242 + s.burst * 31);
+        if (hg(0) > 0.05) continue;                       // sceneState와 같은 문턱 (드물게 탁!)
+        out.push({ tau: fract((c - s.ph) / s.k), x: FIRE[0] + (hg(1) - 0.5) * 1.1 * FIRE[2], group: s.burst });
+      }
+    });
+    return out.sort((a, b) => a.tau - b.tau);
+  }
+
   // 테스트용 연결 고리
-  window.__bonfire = { set(t) { tau = t; }, pause() { setPlaying(false); }, state: () => lastState, size: () => [W, H] };
+  window.__bonfire = { set(t) { tau = t; bgmSeek(); }, probe: t => sceneState(t), bursts: burstCues,
+                       bgm: { samples: BGM_SAMPLES, loops: BGM_LOOPS, loop: LOOP_SECONDS },
+                       pause() { setPlaying(false); }, state: () => lastState, size: () => [W, H] };
 
   // ---------- 렌더 루프 ----------
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (playing && !scrubbing) tau = fract(tau + dt * speed / LOOP_SECONDS);
+    if (playing && !scrubbing) tau = advance(dt);        // 1배속 재생 중에는 소리 시각을 따라감 (배경음 블록)
     const s = sceneState(tau);
     lastState = s;
 

@@ -9,7 +9,8 @@
 | `bgmlib.py` | 공통 부품: 반복 음악 만들기, 음량 재기·맞추기(LUFS), 장면 소리 고르기(`settle`), 덕킹 곡선, 한 바퀴로 이어지는 잡음·필터·잔향, 짧은 소리 놓기, 저장 |
 | `scenes/unhae.py` | 운해(A01) 바람 (`--no-settle --rel -11`이면 v1.2와 샘플 하나까지 같은 결과) |
 | `scenes/malti.py` | 말티재(A02) 숲 바람·잎·새·먼 차 |
-| `export_cues.mjs` | 페이지에서 그림 신호(돌풍 세기, 차 위치 등)를 뽑아 `작품/03_코드/lib/bgm_cues.json`으로 저장 (node + playwright) |
+| `scenes/bonfire.py` | 모닥불(A03) 잔 타닥·불길·쉭·불똥 '탁'(그림의 불똥 묶음에 맞춤)·오른쪽 개울·밤바람 |
+| `export_cues.mjs` | 페이지에서 그림 신호(돌풍 세기, 차 위치, 불빛 세기 등)를 뽑아 `작품/03_코드/lib/bgm_cues.json`으로 저장 (node + playwright). 프레임 간격(1/30초)보다 정확해야 하는 사건(모닥불 불똥 '탁')은 장면의 `events`로 정확한 위상을 따로 받는다 |
 | `bgm_player.js` | 페이지에 넣는 배경음 블록의 원본(♪ 버튼·자동재생·그림을 소리에 맞추기). 각 index.html 안에 같은 내용이 들어 있다 |
 
 필요한 것: python3, numpy, ffmpeg. 그림 신호를 다시 뽑을 때만 node와 playwright.
