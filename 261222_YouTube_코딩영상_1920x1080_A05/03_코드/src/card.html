@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.5</title>
+<title>크리스마스 카드 v-1.6</title>
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
-     트리를 누르면 사라진다(card.js). 배경음은 왼쪽 아래 반투명 음표 아이콘(#snd)으로 켜고 끈다 — 인트로가 끝난 뒤 나타남 */
+     트리를 누르면 사라진다(card.js). 왼쪽 아래 반투명 아이콘: 화살표(#back, 인트로로) · 음표(#snd, 배경음) — 인트로가 끝난 뒤 나타남 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); }
   #stage { position: relative; flex: 1 1 auto; min-height: 96px; overflow: hidden; background: #000; }
@@ -15,21 +15,22 @@
   body.intro #view { visibility: hidden; }            /* 인트로 동안 아래 그림은 숨김 (트리를 누르면 보임) */
   #intro { position: absolute; left: 0; top: 0; z-index: 2; display: block; outline: none; touch-action: manipulation;
            image-rendering: pixelated; image-rendering: crisp-edges; -webkit-tap-highlight-color: transparent; }
-  /* 배경음 음표: 도트 12×11을 정수 배(휴대폰 2배, 큰 화면 3배)로. 누르는 자리는 44px 이상 */
-  #snd { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); bottom: 6px; width: 44px; height: 44px; padding: 8px;
-         box-sizing: border-box; border: 0; background: none; cursor: pointer; opacity: .45; transition: opacity .6s;
-         -webkit-tap-highlight-color: transparent; }
-  #snd svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; overflow: visible; }
+  /* 왼쪽 아래 아이콘 줄(v-1.6): 화살표(인트로로 돌아가기) · 음표(배경음). 도트 12×11을 정수 배(휴대폰 2배, 큰 화면 3배)로, 누르는 자리는 44px 이상 */
+  #dock { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); bottom: 6px; display: flex; transition: opacity .6s; }
+  .ic { display: block; width: 44px; height: 44px; padding: 8px; box-sizing: border-box; border: 0; background: none; cursor: pointer;
+        opacity: .45; transition: opacity .3s; -webkit-tap-highlight-color: transparent; }
+  .ic svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; overflow: visible; }
+  .ic:hover, .ic:focus-visible { opacity: .9; }
+  .ic:focus-visible { outline: 2px solid #ffd76a; outline-offset: -2px; }
   #snd .slash { display: none; }
   #snd.off { opacity: .3; }
   #snd.off .slash { display: inline; }
-  #snd:hover, #snd:focus-visible { opacity: .9; }
-  #snd:focus-visible { outline: 2px solid #ffd76a; outline-offset: -2px; }
+  #snd.off:hover, #snd.off:focus-visible { opacity: .9; }
   #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
   @keyframes sndwait { 50% { opacity: .12; } }
   #snd.missing { display: none; }
-  body:not(.opened) #snd { opacity: 0; pointer-events: none; transition: none; }   /* 인트로가 다 사라진 뒤(opened) 0.6초에 걸쳐 나타남 */
-  @media (min-width: 1100px) and (min-height: 700px) { #snd { width: 56px; height: 56px; padding: 7px; left: calc(10px + env(safe-area-inset-left)); bottom: 10px; } }
+  body:not(.opened) #dock { opacity: 0; pointer-events: none; transition: none; }   /* 인트로가 다 사라진 뒤(opened) 0.6초에 걸쳐 나타남 */
+  @media (min-width: 1100px) and (min-height: 700px) { #dock { left: calc(10px + env(safe-area-inset-left)); bottom: 10px; } .ic { width: 56px; height: 56px; padding: 7px; } }
   @media (prefers-reduced-motion: reduce) { #snd.wait { animation: none; opacity: .9; } }
   #err { position: fixed; left: 8px; top: 8px; z-index: 9; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
   /* 저작권 띠: 그림 아래 검은 띠 (아래 스크립트가 도트로 그림, ?ui=0에선 숨김) */
@@ -42,7 +43,10 @@
 <div id="stage">
   <canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas>
   <canvas id="intro" role="button" tabindex="0" aria-label="크리스마스 카드: 트리를 누르면 열립니다 (Enter)"></canvas>
-  <button id="snd" type="button" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 1h8v1h-8zM5 2h8v1h-8zM5 3h1v1h-1zM12 3h1v1h-1zM5 4h1v1h-1zM12 4h1v1h-1zM5 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM12 6h1v1h-1zM5 7h1v1h-1zM12 7h1v1h-1zM2 8h4v1h-4zM9 8h4v1h-4zM1 9h5v1h-5zM8 9h5v1h-5zM1 10h5v1h-5zM8 10h5v1h-5zM2 11h3v1h-3zM9 11h3v1h-3z"/><path class="slash" fill="#000" fill-opacity=".55" d="M0 -1h1v1h-1zM1 0h1v1h-1zM2 1h1v1h-1zM3 2h1v1h-1zM4 3h1v1h-1zM5 4h1v1h-1zM6 5h1v1h-1zM7 6h1v1h-1zM8 7h1v1h-1zM9 8h1v1h-1zM10 9h1v1h-1zM11 10h1v1h-1zM12 11h1v1h-1zM13 12h1v1h-1z"/><path fill="#fff" d="M4 0h8v1h-8zM4 1h8v1h-8zM4 2h1v1h-1zM11 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM1 7h4v1h-4zM8 7h4v1h-4zM0 8h5v1h-5zM7 8h5v1h-5zM0 9h5v1h-5zM7 9h5v1h-5zM1 10h3v1h-3zM8 10h3v1h-3z"/><path class="slash" fill="#fff" d="M-1 -1h1v1h-1zM0 0h1v1h-1zM1 1h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1zM4 4h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1zM8 8h1v1h-1zM9 9h1v1h-1zM10 10h1v1h-1zM11 11h1v1h-1zM12 12h1v1h-1z"/></svg></button>
+  <div id="dock">
+    <button id="back" class="ic" type="button" aria-label="인트로로 돌아가기 (Esc)" title="인트로로 돌아가기 (Esc)"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 2h1v1h-1zM4 3h2v1h-2zM3 4h3v1h-3zM2 5h10v1h-10zM1 6h11v1h-11zM2 7h10v1h-10zM3 8h3v1h-3zM4 9h2v1h-2zM5 10h1v1h-1z"/><path fill="#fff" d="M4 1h1v1h-1zM3 2h2v1h-2zM2 3h3v1h-3zM1 4h10v1h-10zM0 5h11v1h-11zM1 6h10v1h-10zM2 7h3v1h-3zM3 8h2v1h-2zM4 9h1v1h-1z"/></svg></button>
+  <button id="snd" class="ic" type="button" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 1h8v1h-8zM5 2h8v1h-8zM5 3h1v1h-1zM12 3h1v1h-1zM5 4h1v1h-1zM12 4h1v1h-1zM5 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM12 6h1v1h-1zM5 7h1v1h-1zM12 7h1v1h-1zM2 8h4v1h-4zM9 8h4v1h-4zM1 9h5v1h-5zM8 9h5v1h-5zM1 10h5v1h-5zM8 10h5v1h-5zM2 11h3v1h-3zM9 11h3v1h-3z"/><path class="slash" fill="#000" fill-opacity=".55" d="M0 -1h1v1h-1zM1 0h1v1h-1zM2 1h1v1h-1zM3 2h1v1h-1zM4 3h1v1h-1zM5 4h1v1h-1zM6 5h1v1h-1zM7 6h1v1h-1zM8 7h1v1h-1zM9 8h1v1h-1zM10 9h1v1h-1zM11 10h1v1h-1zM12 11h1v1h-1zM13 12h1v1h-1z"/><path fill="#fff" d="M4 0h8v1h-8zM4 1h8v1h-8zM4 2h1v1h-1zM11 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM1 7h4v1h-4zM8 7h4v1h-4zM0 8h5v1h-5zM7 8h5v1h-5zM0 9h5v1h-5zM7 9h5v1h-5zM1 10h3v1h-3zM8 10h3v1h-3z"/><path class="slash" fill="#fff" d="M-1 -1h1v1h-1zM0 0h1v1h-1zM1 1h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1zM4 4h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1zM8 8h1v1h-1zM9 9h1v1h-1zM10 10h1v1h-1zM11 11h1v1h-1zM12 12h1v1h-1z"/></svg></button>
+  </div>
 </div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <pre id="err"></pre>

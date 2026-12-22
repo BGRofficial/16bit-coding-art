@@ -1,13 +1,13 @@
 // @ts-check
-// A05 크리스마스 카드판(v-1.5)의 인트로: 검은 화면 → 종이 결이 빛을 받아 서서히 드러남 → 픽셀 황금색 MERRY CHRISTMAS →
-// 트리 아이콘(사용자가 준 트리 그림을 90도트로 줄인 것)이 나타나 장식 점이 조명처럼 번갈아 깜빡임. 글자 → 아이콘 순서로 0.5초씩 페이드 인.
-// 트리를 누르면 글자 → 아이콘 순서로 0.5초씩 페이드 아웃하고 기본 화면(트리 그림)으로.
+// A05 크리스마스 카드판의 인트로: 검은 화면 → 종이 결이 빛을 받아 서서히 드러남 → 트리 아이콘(사용자가 준 트리 그림을 64도트로 줄인 것)이
+// 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡임 → 트리를 누르면 트리가 0.5초 페이드 아웃 → 픽셀 황금색 MERRY CHRISTMAS가 0.5초 페이드 인,
+// 잠시 머물다 0.5초 페이드 아웃 → 종이가 사라지며 기본 화면(트리 그림)으로 (v-1.6. v-1.5는 글자 → 아이콘이 같이 보이고 누르면 둘 다 사라졌음).
 // 그림은 도트 하나 = 기기 픽셀 k개(정수)인 작은 캔버스에 직접 찍고 CSS로 키운다(image-rendering: pixelated). 엔진(pixelcore)은 쓰지 않는다.
 // 모든 그림은 시각 t(초)의 함수: 같은 t면 같은 그림(캡처·시험용 ?introt=).
 import { clamp, hash, rng, mix } from './period.js';
 
 /** 카드판 버전. 카드 화면(card.html·card.js·card_intro.js)을 고칠 때만 올린다(v-1.5 → v-1.6 …). 기본 트리 판(v1.x)을 고쳐도 그대로 */
-export const CARD_VERSION = 'v-1.5';
+export const CARD_VERSION = 'v-1.6';
 
 // ---- 글자: 직접 그린 12줄 로마 대문자 (굵은 세로획 2도트, 가는 획 1도트, 세리프) ----
 /** @type {Record<string, string[]>} */
@@ -136,14 +136,14 @@ export const FONT = {
 export const LINES = ['MERRY', 'CHRISTMAS'];
 const GAP = 2, LEAD = 6;                     // 글자 사이, 줄 사이 (도트)
 
-// ---- 트리 아이콘: 사용자 그림(2048×2048, 투명 바탕)의 불투명 부분을 90줄로 줄여 반을 넘게 덮은 도트만 남김.
-// 트리 속 가는 띠(흰 줄)는 둘레가 거의 다 초록인 칸이면 종이로 남겨 끊기지 않게. 줄마다 '.'·'#' 번갈아 이어진 수 (첫 수는 '.'), 0~11줄은 별
-const TREE_RLE = '64/31,2,31/31,2,31/30,4,30/26,12,26/26,12,26/27,10,27/28,8,28/29,6,29/28,8,28/28,8,28/28,2,4,2,28/64/31,2,31/31,2,31/30,4,30/30,4,30/29,6,29/28,8,28/28,8,28/27,10,27/27,10,27/26,12,26/25,13,26/24,13,2,1,24/23,13,2,3,23/22,13,3,4,22/21,13,3,6,21/20,12,3,9,20/19,12,3,11,19/18,11,4,13,18/20,5,6,13,20/28,12,24/24,17,23/23,19,22/24,19,21/21,2,2,18,21/20,4,2,18,20/19,6,2,18,19/18,8,2,18,18/17,10,3,18,16/15,13,4,17,15/14,16,4,16,14/13,19,4,15,13/14,20,6,10,14/20,16,28/19,21,24/18,25,21/18,24,2,2,18/17,24,2,4,17/16,23,3,6,16/15,23,3,8,15/14,23,3,10,14/13,22,4,12,13/12,22,3,15,12/10,22,4,18,10/9,21,4,21,9/8,19,5,24,8/7,17,6,27,7/8,13,6,29,8/24,25,15/20,28,16/14,33,17/13,32,3,3,13/12,32,3,5,12/11,31,4,7,11/10,30,4,10,10/9,29,4,13,9/8,28,4,16,8/7,26,5,19,7/6,24,6,22,6/11,13,9,27,4/3,4,22,32,3/2,11,10,40,1/0,64/1,63/3,12,2,30,2,12,3/16,12,1,6,1,12,16/15,11,3,6,3,11,15/14,9,6,6,6,9,14/29,6,29/29,6,29/29,6,29/29,6,29/29,6,29/28,8,28/28,8,28/26,12,26/22,20,22/20,24,20';
-export const TREE = { w: 64, h: 90, star: 12, sx: 31.5, sy: 6 };   // sx, sy: 별 가운데
+// ---- 트리 아이콘: 사용자 그림(2048×2048, 투명 바탕)의 불투명 부분을 64줄로 줄여 반을 넘게 덮은 도트만 남김 (v-1.5는 90줄).
+// 트리 속 가는 띠(흰 줄)는 둘레가 거의 다 초록인 칸이면 종이로 남겨 끊기지 않게. 줄마다 '.'·'#' 번갈아 이어진 수 (첫 수는 '.'), 0~8줄은 별
+const TREE_RLE = '22,1,22/22,1,22/21,3,21/18,9,18/19,7,19/20,5,20/20,5,20/20,2,1,2,20/20,1,3,1,20/22,1,22/21,3,21/21,3,21/20,5,20/20,5,20/19,7,19/19,8,18/18,9,18/17,9,19/16,9,2,2,16/15,9,2,4,15/14,8,3,6,14/13,8,2,9,13/14,3,4,7,1,2,14/19,10,16/16,13,16/15,1,1,13,15/14,2,2,13,14/13,4,2,13,13/12,7,2,12,12/11,9,2,12,11/10,11,3,11,10/10,13,4,8,10/14,12,19/13,17,15/12,17,2,2,12/12,16,2,3,12/11,16,2,5,11/10,16,2,7,10/9,15,2,11,8/7,15,3,13,7/6,14,3,16,6/5,13,3,19,5/6,7,5,21,6/15,19,11/10,23,12/9,22,2,3,9/8,22,2,5,8/7,21,2,8,7/6,20,3,10,6/5,18,4,13,5/6,13,5,18,3/2,3,16,22,2/1,43,1/0,45/2,8,2,21,2,8,2/11,8,2,4,1,8,11/10,6,4,5,4,6,10/20,5,20/20,5,20/20,5,20/20,5,20/20,5,20/17,11,17/14,17,14';
+export const TREE = { w: 45, h: 64, star: 9, sx: 22, sy: 4, sr: 4.5 };   // sx, sy: 별 가운데, sr: 별 반지름
 /** 장식 점 7개 (원본 구멍 자리를 줄인 것): 중심, 반지름(도트), 무리(0·1이 번갈아 켜짐) */
 export const BULBS = [
-  { x: 28.6, y: 24.8, r: 1.2, g: 0 }, { x: 37.9, y: 38.0, r: 1.1, g: 1 }, { x: 23.1, y: 51.4, r: 1.8, g: 0 }, { x: 42.8, y: 55.7, r: 1.8, g: 1 },
-  { x: 31.0, y: 63.0, r: 1.2, g: 0 }, { x: 17.2, y: 68.0, r: 1.7, g: 1 }, { x: 48.1, y: 69.5, r: 1.2, g: 0 },
+  { x: 20.3, y: 17.6, r: 0.85, g: 0 }, { x: 26.9, y: 27.0, r: 0.8, g: 1 }, { x: 16.5, y: 36.5, r: 1.25, g: 0 }, { x: 30.5, y: 39.6, r: 1.25, g: 1 },
+  { x: 22.0, y: 44.8, r: 0.83, g: 0 }, { x: 12.2, y: 48.3, r: 1.22, g: 1 }, { x: 34.2, y: 49.4, r: 0.83, g: 0 },
 ];
 
 // ---- 색 ----
@@ -163,13 +163,17 @@ export const FADE = 0.5;
 export const TL = {
   black: 0.5,                 // 처음 검은 화면
   paper: [0.5, 3.4],          // 종이에 빛이 번져 오는 동안 (오른쪽 위부터)
-  text: 3.0,                  // 금박 글자 페이드 인 시작 (FADE초)
-  icon: 3.5,                  // 그다음 트리 아이콘 페이드 인 시작 (FADE초)
-  ready: 4.0,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
-  star: 4.0, blink: 4.3,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
-  shine: 4.6, shineEvery: 7,  // 금박 반짝 띠 (처음, 이후 주기)
-  hint: 6.5,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
-  enter: 1.5,                 // 누른 뒤: 글자 페이드 아웃(0~0.5) → 아이콘 페이드 아웃(0.5~1.0) → 종이가 사라지며 기본 화면(1.0~1.5, card.js)
+  icon: 3.0,                  // 트리 아이콘 페이드 인 시작 (FADE초)
+  ready: 3.5,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
+  star: 3.5, blink: 3.8,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
+  hint: 6.0,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
+  // ↓ 누른 뒤 지난 초(enter) 기준
+  iconOut: 0,                 // 트리 아이콘 페이드 아웃 (장식 점은 다 켜진 채)
+  text: 0.5,                  // 그다음 금박 MERRY CHRISTMAS 페이드 인
+  shine: 1.1,                 // 글씨에 반짝 띠가 한 번 지나감 (1초)
+  textOut: 2.6,               // 글씨 페이드 아웃
+  paperOut: 3.1,              // 종이가 FADE초에 걸쳐 투명해지며 아래 기본 화면 (card.js)
+  enter: 3.6,                 // 누른 뒤 인트로가 다 사라지는 때
 };
 export const BLINK = { half: 1.2, fade: 0.18 };   // 장식 점: 한 무리가 켜져 있는 시간, 바뀌는 페이드
 
@@ -231,8 +235,8 @@ export function createPainter(lw, lh) {
   }
   // ---- 자리: 글자 두 줄 + 트리, 화면 가운데에 한 덩어리 ----
   const lineW = LINES.map((ln) => [...ln].reduce((s, c) => s + FONT[c][0].length + GAP, -GAP));
-  const treeGap = 12, blockH = 12 * 2 + LEAD + treeGap + TREE.h;
-  const top = Math.max(2, Math.round((lh - blockH) / 2 - lh * 0.02));
+  // 트리와 글씨는 따로 나오므로 둘 다 화면 가운데(조금 위)
+  const top = Math.max(2, Math.round((lh - (24 + LEAD)) / 2 - lh * 0.03));
   /** @type {{x:number,y:number,row:number,letter:number,edge:number}[]} */ const text = [];
   const isText = new Uint8Array(N);
   let letter = 0;
@@ -253,7 +257,7 @@ export function createPainter(lw, lh) {
     const dn = p.y < lh - 1 && !isText[(p.y + 1) * lw + p.x], left = p.x > 0 && !isText[p.y * lw + p.x - 1];
     p.edge = (up || right ? 1 : 0) - (dn || left ? 1 : 0);
   }
-  const tree = decodeTree(), tx = Math.round((lw - TREE.w) / 2), ty = top + 24 + LEAD + treeGap;
+  const tree = decodeTree(), tx = Math.round((lw - TREE.w) / 2), ty = Math.max(2, Math.round((lh - TREE.h) / 2 - lh * 0.03));
   const isTree = new Uint8Array(N);
   for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) if (tree[y * TREE.w + x]) {
     const X = tx + x, Y = ty + y; if (X >= 0 && X < lw && Y >= 0 && Y < lh) isTree[Y * lw + X] = y < TREE.star ? 2 : 1;
@@ -265,21 +269,21 @@ export function createPainter(lw, lh) {
   /** 종이 한 도트의 색 번호 (0~16) @param {number} i @param {number} x @param {number} y @param {number} lit 빛 0~1 */
   const paperIdx = (i, x, y, lit) => Math.max(0, Math.min(16, Math.floor(base[i] * lit * 15.4 + bay(x, y))));
 
-  /** 글자·아이콘이 보이는 몫(0~1): 글자 → 아이콘 순서로 0.5초씩 페이드 인, 누른 뒤엔 같은 순서로 0.5초씩 페이드 아웃
+  /** 글자(a)·트리 아이콘(b)이 보이는 몫(0~1): 아이콘 0.5초 페이드 인 → (누르면) 아이콘 0.5초 페이드 아웃 → 글자 0.5초 페이드 인 → 머묾 → 글자 0.5초 페이드 아웃
    * @param {number} t @param {number} enter */
   function alphas(t, enter) {
-    const a = ease((t - TL.text) / FADE), b = ease((t - TL.icon) / FADE);
-    if (enter < 0) return { a, b };
-    return { a: a * (1 - ease(enter / FADE)), b: b * (1 - ease((enter - FADE) / FADE)) };
+    const b = ease((t - TL.icon) / FADE);
+    if (enter < 0) return { a: 0, b };
+    return { a: ease((enter - TL.text) / FADE) * (1 - ease((enter - TL.textOut) / FADE)), b: b * (1 - ease((enter - TL.iconOut) / FADE)) };
   }
 
   /**
    * t초의 그림을 buf(Uint32, lw×lh, ABGR)에 찍는다
-   * @param {Uint32Array} buf @param {number} t @param {{ enter: number }} st enter: 누른 뒤 지난 초 (−1 = 아직)
+   * @param {Uint32Array} buf @param {number} t @param {{ enter: number, full?: boolean }} st enter: 누른 뒤 지난 초 (−1 = 아직) · full: 종이가 처음부터 다 밝음 (기본 화면에서 돌아왔을 때)
    */
   function draw(buf, t, st) {
     const enter = st.enter, { a, b } = alphas(t, enter);
-    const lightT = (/** @type {number} */ i) => ease((t - TL.paper[0] - delay[i] * 1.3) / 1.5);
+    const lightT = st.full ? () => 1 : (/** @type {number} */ i) => ease((t - TL.paper[0] - delay[i] * 1.3) / 1.5);
     const all = enter >= 0 ? 1 : 0;
     const hintK = t > TL.hint && enter < 0 ? 0.5 - 0.5 * Math.cos(((t - TL.hint) / 2.4) * Math.PI * 2) : 0;
     const glowK = (0.10 * hintK + 0.25 * all * ease(enter / 0.3)) * b;
@@ -299,7 +303,7 @@ export function createPainter(lw, lh) {
       buf[i] = rgba(c);
     }
     // 금박 글자 (종이 위에 a만큼)
-    const shineP = t < TL.shine || a < 1 ? -1 : ((t - TL.shine) % TL.shineEvery) / 1.1;
+    const shineP = a < 1 ? -1 : (enter - TL.shine) / 1.0;
     if (a > 0) for (const p of text) {
       const i = p.y * lw + p.x;
       let g = p.row < 3 ? 4 : p.row < 6 ? 3 : p.row < 9 ? 3 : 2;   // 위가 밝은 금박 (종이가 밝아 조금 깊은 금색)
@@ -312,10 +316,10 @@ export function createPainter(lw, lh) {
       const G = GOLD[clamp(g, 0, 7)], k = a * lightT(i);             // 금박도 빛이 닿은 만큼만
       buf[i] = rgba(k >= 0.999 ? G : mix(abgr2rgb(buf[i]), G, k));
     }
-    // 금박 위 작은 반짝임 (+ 모양, 1.3초마다 한 곳) — 글자가 다 보일 때만
+    // 금박 위 작은 반짝임 (+ 모양, 0.55초마다 한 곳) — 글자가 다 보일 때만
     const sp0 = TL.text + FADE;
-    if (t > sp0 && a >= 1) {
-      const n = Math.floor((t - sp0) / 1.3), ph = ((t - sp0) % 1.3) / 0.45;
+    if (enter > sp0 && a >= 1) {
+      const n = Math.floor((enter - sp0) / 0.55), ph = ((enter - sp0) % 0.55) / 0.45;
       if (ph < 1) {
         const s = sparks[n % sparks.length], v = Math.sin(ph * Math.PI), arm = v > 0.66 ? 2 : v > 0.25 ? 1 : 0;
         put(buf, s.x, s.y, GOLD[7], 1);
@@ -335,14 +339,14 @@ export function createPainter(lw, lh) {
     }
     // 별 끝 반짝임 (밝을 때 네 갈래)
     if (b > 0 && (twinkle > 0.8 || all)) {
-      const sx = Math.round(tx + TREE.sx), sy = Math.round(ty + TREE.sy), arm = all ? 4 : twinkle > 0.95 ? 3 : 2;
-      for (let d = 1; d <= arm; d++) { const c = GOLD[d < arm ? 6 : 5]; put(buf, sx + d + 6, sy, c, b); put(buf, sx - d - 7, sy, c, b); put(buf, sx, sy - d - 5, c, b); }
+      const sx = Math.round(tx + TREE.sx), sy = Math.round(ty + TREE.sy), arm = all ? 3 : twinkle > 0.95 ? 2 : 1, R = Math.round(TREE.sr);
+      for (let d = 1; d <= arm; d++) { const c = GOLD[d < arm ? 6 : 5]; put(buf, sx + d + R, sy, c, b); put(buf, sx - d - R, sy, c, b); put(buf, sx, sy - d - R, c, b); }
     }
     // 장식 점 = 조명: 두 무리가 번갈아 (꺼지면 원래 그림처럼 종이색 점), 누르면 다 켜짐
     if (b > 0) for (const bl of BULBS) {
       const X = tx + bl.x, Y = ty + bl.y;
       const lv = all ? 1 : t < TL.blink ? 0 : bulbLevel(bl.g, t - TL.blink);
-      const rr = Math.max(1.6, bl.r + 0.4), glow = rr + 3;
+      const rr = Math.max(1.6, bl.r + 0.4), glow = rr + 2.5;
       for (let y = Math.floor(Y - glow); y <= Y + glow; y++) for (let x = Math.floor(X - glow); x <= X + glow; x++) {
         if (x < 0 || y < 0 || x >= lw || y >= lh) continue;
         const d = Math.hypot(x + 0.5 - X, y + 0.5 - Y), i = y * lw + x;

@@ -80,3 +80,8 @@
   a click on the tree box starts the audio inside the gesture (never blocked), unpauses and starts the app, fades text
   then icon out (0.5 s each), then the canvas opacity (0.5 s), then removes the canvas. Card version `CARD_VERSION`
   bumps only when these three files change.
+- **Card v-1.6:** order icon → (tap) → text: alphas b = icon in (3.0 s) and out on tap (enter 0–0.5), a = text in at
+  enter 0.5, out at 2.6, canvas opacity out at 3.1–3.6. Icon re-sampled to 64 rows (star rows 0–8 touch the tip, so the
+  star is the first 9 rows by index, not by a blank row). A back arrow (and Esc) hides the dock, pauses the clock and
+  the audio (ui.setPlaying(false)), shows the canvas over the running picture with opacity 0 → 1 (paper drawn fully lit,
+  `full`), then stops the engine loop (app.stop) once covered; the next tap resumes from the paused second.
