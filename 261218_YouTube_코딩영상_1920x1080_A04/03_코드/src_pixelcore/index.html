@@ -67,8 +67,8 @@
 </script>
 <script type="module" src="main.js"></script>
 <script>
-// 저작권 띠: 그림과 조작 막대 사이의 검은 띠. 도트 글자 "© server_7095"가 줄지어 있고,
-// 2초마다 한 칸씩 왼쪽으로 밀려 새 글자가 오른쪽에서 들어온다. 글자는 직접 그린 5×7 도트 글꼴(외부 글꼴 없음).
+// 저작권 띠: 그림과 조작 막대 사이의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로
+// 멈추지 않고 일정한 속도로 왼쪽으로 흐른다. 글자는 직접 그린 5×7 도트 글꼴(외부 글꼴 없음).
 // ?ui=0(그림만)에서는 숨긴다. 움직임 줄이기 설정이면 멈춘 채로 둔다.
 (() => {
   const cv = document.getElementById('credit');
@@ -112,8 +112,8 @@
   paint(1, 1, C_SHADOW, C_SHADOW);
   paint(0, 0, C_TEXT, C_COPY);
 
-  const HOLD = 1.5, PUSH = 0.5, BEAT = HOLD + PUSH;     // 1.5초 멈춤 + 0.5초 밀기 = 2초마다 한 칸
-  const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const PERIOD = 4;                                     // 한 칸(97도트)이 4초에 지나감 = 초당 24.25도트, 멈춤 없음
+  const SPEED = ITEM / PERIOD;                          // 도트/초 (배율이 커지면 화면 속도도 같은 비율로 커짐)
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const ctx = cv.getContext('2d');
   let k = 1, last = -1;
@@ -128,15 +128,15 @@
     if (cv.width !== w || cv.height !== H * k) { cv.width = w; cv.height = H * k; }
     last = -1;
   }
-  function draw(off) {                                    // off: 밀린 양(도트, 0..ITEM-1)
+  function draw(off) {                                    // off: 밀린 양(기기 픽셀, 0..ITEM*k-1)
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
     const step = ITEM * k;
-    for (let x = -off * k; x < cv.width; x += step) ctx.drawImage(item, 0, 0, ITEM, H, x, 0, step, H * k);
+    for (let x = -off; x < cv.width; x += step) ctx.drawImage(item, 0, 0, ITEM, H, x, 0, step, H * k);
   }
-  function offsetAt(sec) {
-    const f = sec % BEAT;
-    return f < HOLD ? 0 : Math.round(ease((f - HOLD) / PUSH) * ITEM) % ITEM;
+  function offsetAt(sec) {                                // 기기 픽셀 단위로 움직여 고해상도 화면에서도 부드럽게.
+    const n = ITEM * k;                                   // 한 칸만큼 가면 처음과 똑같은 그림 → 이음매 없이 반복
+    return Math.round(((sec % PERIOD) / PERIOD) * n) % n;
   }
   let raf = 0;
   function frame(now) {
@@ -149,7 +149,7 @@
   addEventListener('resize', restart);
   reduce.addEventListener?.('change', restart);
   restart();
-  window.__credit = { ITEM, H, BEAT, offsetAt, scale: () => k / (window.devicePixelRatio || 1), draw: (o) => { draw(o); last = o; } };   // 시험용 훅
+  window.__credit = { ITEM, H, PERIOD, SPEED, offsetAt, scale: () => k / (window.devicePixelRatio || 1), draw: (o) => { draw(o); last = o; } };   // 시험용 훅
 })();
 </script>
 </body>
