@@ -1,5 +1,6 @@
 // @ts-check
-// A05 크리스마스 카드판 (card.html) — v1.5 트리에서 갈라진 한정판. 버전은 이 카드 화면(card.html·card.js·card_intro.js)을 고칠 때만 올린다(v-1.5 → v-1.6 …).
+// A05 크리스마스 카드판 (card.html) — v1.5 트리에서 갈라진 한정판. 버전은 이 카드 화면(card.html·card.js·card_intro.js, 카드에서 보이는 그림)을 고칠 때만 올린다(v-1.5 → v-1.6 …).
+// v-1.7: 휴대폰 세로(그림 칸이 세로)면 기본 화면은 세로로 다시 짠 트리 그림(period.js PORT, tree.js *_PORT). 열어 둔 채 돌려 방향이 바뀌면 다시 연다(아래)
 // 순서(v-1.6): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 종이 질감이 서서히 드러나고 트리 아이콘이 0.5초 페이드 인,
 // 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도) 장식 점이 다 켜진 채 트리가 0.5초 페이드 아웃 → 황금색 MERRY CHRISTMAS가
 // 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 종이가 0.5초에 걸쳐 사라지며 기본 화면(v1.5 트리)이 돈다.
@@ -7,6 +8,7 @@
 // 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 종이가 덮인 뒤 트리 아이콘부터 다시(트리를 누르면 이어서 재생).
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
+import { PORT, wantPort } from './period.js';
 import './main.js';
 
 const q = new URLSearchParams(location.search);
@@ -120,9 +122,23 @@ function onKey(ev) {
 }
 addEventListener('keydown', onKey, true);
 /** @type {HTMLElement} */ (document.getElementById('back')).addEventListener('click', back);
-new ResizeObserver(() => { if (done) return; layout(); paint(); }).observe(stage);
+// 화면을 돌려 그림 칸 방향(가로·세로)이 바뀌면 그 방향 그림으로 다시 연다(그림은 열 때 한 번 굽기 때문). 기본 화면이었으면 인트로 없이 바로
+// (배경음은 한 번 눌러야 다시 나옴), 인트로 중이었으면 인트로부터. 사파리 주소창처럼 조금 바뀌는 것은 방향이 그대로라 다시 열지 않음
+const SKIP = 'xmas-card-skip-intro';
+let turnTimer = 0;
+new ResizeObserver(() => {
+  if (!done) { layout(); paint(); }
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(() => {
+    if (fixT !== null || wantPort() === PORT) return;
+    try { if (done) sessionStorage.setItem(SKIP, '1'); } catch { /* 저장소를 못 쓰는 곳이면 인트로부터 */ }
+    location.reload();
+  }, 500);
+}).observe(stage);
+let skip = q.get('intro') === '0';
+try { if (sessionStorage.getItem(SKIP)) { skip = true; sessionStorage.removeItem(SKIP); } } catch { /* 위와 같음 */ }
 
-if (q.get('intro') === '0') { t = TL.ready; open(); enter = TL.enter; finish(); }
+if (skip) { t = TL.ready; open(); enter = TL.enter; finish(); }
 else {
   if (fixT !== null) t = fixT;
   layout(); paint();                                     // 첫 장을 바로 그려 기본 화면이 비치는 틈이 없게

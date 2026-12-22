@@ -6,7 +6,7 @@
 // v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
 // 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
-import { W, H, T, fract, tierLevel } from './period.js';
+import { W, H, PORT, T, fract, tierLevel } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
 import { createSwing } from './orn.js';
 import { ENV as BASE, LAMP_COLOR } from './light.js';
@@ -39,10 +39,11 @@ function fitCover(rd) {
 }
 
 // 줄마다 점 조명 3개 (왼쪽·가운데·오른쪽): 그 줄 전구가 켜진 만큼 볼과 솔잎에 노란 빛이 내린다. 3 × 5 = 15개 (엔진 한도 16)
+// 세로 그림(카드판 v-1.7)은 줄이 최대 8개라 줄마다 2개(왼쪽·오른쪽) → 최대 16개
 const LIGHTS = [];
 for (let i = 0; i < TIERS; i++) {
   const P = tierPath(i);
-  for (const fx of [0.17, 0.5, 0.83]) {
+  for (const fx of PORT ? [0.25, 0.75] : [0.17, 0.5, 0.83]) {
     // 볼(빛을 막는 덩어리) 위에 놓이면 빛이 갇힌다 → 그 x에서 가장 가까운, 볼 밖의 전선 점
     const free = P.filter((p) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy, i = (y * W + x) * 4 + 3; if (x < 0 || x >= W || y < 0 || y >= H || baked.play.albedo[i] >= 128 || baked.orn.albedo[i] >= 128) return false; } return true; });
     let best = free[0]; for (const p of free) if (Math.abs(p.x - fx * W) < Math.abs(best.x - fx * W)) best = p;

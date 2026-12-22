@@ -11,7 +11,7 @@ if (!mp3) { console.error('쓰기: node tools/make-app.mjs <앱용 mp3 이름>')
 const esb = process.env.ESBUILD || 'esbuild';
 const SEARCH = {
   index: '크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.',
-  card: '검은 화면에서 종이 질감이 서서히 드러나고 픽셀 황금색 MERRY CHRISTMAS와 트리 아이콘이 차례로 페이드 인하는 도트 크리스마스 카드입니다. 트리의 장식 점이 조명처럼 번갈아 깜빡이고, 트리를 누르면 글씨와 아이콘이 사라지며 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 왼쪽 아래 음표로 배경음을 켜고 끕니다.',
+  card: '검은 화면에서 종이 질감이 서서히 드러나고 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리가 사라지고 픽셀 황금색 MERRY CHRISTMAS가 나왔다 사라진 뒤, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.',
 };
 const which = process.argv[3] === 'card' ? 'card' : 'index';
 const entry = which === 'card' ? 'card.js' : 'main.js';
@@ -21,7 +21,8 @@ let s = readFileSync(which + '.html', 'utf8');
 const title = /<title>([^<]*)<\/title>/.exec(s)?.[1] ?? '';
 const one = (/** @type {string} */ a, /** @type {string} */ b) => { if (s.split(a).length !== 2) throw new Error('하나로 찾지 못함: ' + a.slice(0, 60)); s = s.replace(a, () => b); };
 one('<meta charset="utf-8">\n', `<meta charset="utf-8">\n<!--\n${title} — 앱(claude.ai)용 한 파일. dist/${which}.html과 같은 코드를 스크립트 하나로 묶은 것.\n이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.\n\n${MIT}\n-->\n`);
-one('</title>\n', `</title>\n<meta name="claude:search" content="${SEARCH[which]}">\n`);
+// 앱 페이지 썸네일(2026-12-23 썸네일 작업): 앱 페이지에 thumb.png(1200×630)를 같이 올려 두었다 → 이 줄이 빠지면 썸네일이 안 보임(파일 첫 8 KB 안)
+one('</title>\n', `</title>\n<meta name="claude:search" content="${SEARCH[which]}">\n<link rel="artifact-thumbnail" href="thumb.png">\n`);
 one(/src="\.\.\/\.\.\/06_사운드\/[^"]+"/.exec(s)?.[0] ?? '@@', `src="${mp3}"`);
 one(`<script type="module" src="${entry}"></script>`, '<script type="module">\n' + bundle + '</script>');
 const out = `dist/${which}_앱용.html`;

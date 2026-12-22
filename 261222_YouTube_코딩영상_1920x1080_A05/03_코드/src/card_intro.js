@@ -6,8 +6,9 @@
 // 모든 그림은 시각 t(초)의 함수: 같은 t면 같은 그림(캡처·시험용 ?introt=).
 import { clamp, hash, rng, mix } from './period.js';
 
-/** 카드판 버전. 카드 화면(card.html·card.js·card_intro.js)을 고칠 때만 올린다(v-1.5 → v-1.6 …). 기본 트리 판(v1.x)을 고쳐도 그대로 */
-export const CARD_VERSION = 'v-1.6';
+/** 카드판 버전. 카드 화면(card.html·card.js·card_intro.js, 카드에서 보이는 그림)을 고칠 때만 올린다(v-1.5 → v-1.6 …). 기본 트리 판(v1.x)만 고치면 그대로.
+ * v-1.7: 휴대폰 세로면 기본 화면이 세로로 다시 짠 트리 그림(tree.js *_PORT, 가로 그림은 그대로) */
+export const CARD_VERSION = 'v-1.7';
 
 // ---- 글자: 직접 그린 12줄 로마 대문자 (굵은 세로획 2도트, 가는 획 1도트, 세리프) ----
 /** @type {Record<string, string[]>} */

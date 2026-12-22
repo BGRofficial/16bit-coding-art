@@ -4,7 +4,15 @@
 // 사진은 붙이지 않는다(배치·색 분위기만 잰 값): 모든 도트는 아래 식으로 그린다.
 import { PixelBuf, OCC_CAST } from './engine/pixelcore.js';
 import { zToByte } from './engine/gfx/depth.js';
-import { W, H, TAU, clamp, hash, rng, mix } from './period.js';
+import { W, H, PORT, TAU, clamp, hash, rng, mix } from './period.js';
+
+// ---- 세로 그림 (카드판 v-1.7) ----
+// 세로 배치는 폭 360 × 높이 760(아이폰 세로 비율)에서 손으로 짰다. 실제 높이 H가 다르면 세로 자리만 H/760배로 늘이고 줄인다
+// (크기·반지름은 그대로). 볼 걸이 길이는 걸린 가지 높이가 같은 비율로 옮겨 가도록 다시 잰다(hookFit)
+const PH = 760;
+const PY = (/** @type {number} */ y) => Math.round((y * H) / PH);
+/** @param {{y:number,r:number,hook:number}} b 세로 설계 자리 */
+const hookFit = (b) => { const ch = Math.max(5, Math.round(b.r * 0.13)), f = H / PH; return Math.max(6, Math.round(f * (b.hook + b.r + ch) - b.r - ch)); };
 
 // ---- 깊이 (작을수록 앞) ----
 // v1.3: 볼이 맨 앞(볼·뚜껑·걸이 > 눈송이 > 앞 솔잎 > 전구 > 전선 > 솔잎 > 뒤 가지)
@@ -35,12 +43,26 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (u
 
 // =====================================================================================================
 // 장식 볼: [가운데 x, y, 반지름, 재질, 고리 길이]
-export const BALLS = [
-  { id: 'gold', x: 128, y: 120, r: 54, kind: 'glossy', base: 0xae8c48, hi: 0xc4a462, lo: 0x6e5226, hook: 30 },
-  { id: 'copper', x: 550, y: 72, r: 50, kind: 'glossy', base: 0x8c4a22, hi: 0xa86430, lo: 0x4a2412, hook: 40 },
-  { id: 'champagne', x: 336, y: 228, r: 64, kind: 'matte', base: 0xb4a088, hi: 0xb9a58d, lo: 0xae9a82, hook: 26 },
-  { id: 'orange', x: 590, y: 336, r: 56, kind: 'matte', base: 0x9c5424, hi: 0xa25827, lo: 0x965021, hook: 18 },
+const BALL_C = {
+  gold: { kind: 'glossy', base: 0xae8c48, hi: 0xc4a462, lo: 0x6e5226 },
+  copper: { kind: 'glossy', base: 0x8c4a22, hi: 0xa86430, lo: 0x4a2412 },
+  champagne: { kind: 'matte', base: 0xb4a088, hi: 0xb9a58d, lo: 0xae9a82 },
+  orange: { kind: 'matte', base: 0x9c5424, hi: 0xa25827, lo: 0x965021 },
+};
+const BALLS_LAND = [
+  { id: 'gold', x: 128, y: 120, r: 54, ...BALL_C.gold, hook: 30 },
+  { id: 'copper', x: 550, y: 72, r: 50, ...BALL_C.copper, hook: 40 },
+  { id: 'champagne', x: 336, y: 228, r: 64, ...BALL_C.champagne, hook: 26 },
+  { id: 'orange', x: 590, y: 336, r: 56, ...BALL_C.orange, hook: 18 },
 ];
+// 세로: 위 오른쪽 구리(가지는 화면 위 밖) · 위 왼쪽 금 · 가운데 샴페인 · 아래 오른쪽 주황. 좁은 폭이라 반지름을 조금(4도트씩) 줄임
+const BALLS_PORT = [
+  { id: 'gold', x: 92, y: 196, r: 50, ...BALL_C.gold, hook: 30 },
+  { id: 'copper', x: 282, y: 96, r: 46, ...BALL_C.copper, hook: 58 },
+  { id: 'champagne', x: 178, y: 430, r: 60, ...BALL_C.champagne, hook: 26 },
+  { id: 'orange', x: 268, y: 650, r: 52, ...BALL_C.orange, hook: 18 },
+].map((b) => ({ ...b, y: PY(b.y), hook: b.id === 'copper' ? b.hook : hookFit(b) }));
+export const BALLS = PORT ? BALLS_PORT : BALLS_LAND;
 const MAT_GLOSSY = { receive: 0.8, gloss: 0.08 }, MAT_MATTE = { receive: 1, gloss: 0 }, MAT_CAP = { receive: 0.9, gloss: 0.6 };
 
 /** @param {PixelBuf} pb @param {typeof BALLS[number]} b */
@@ -85,7 +107,7 @@ function paintBall(pb, b) {
 // 솔잎 가지. 줄기를 따라 한 걸음(1.2도트)마다 솔잎 4개가 줄기 둘레로 비스듬히 나고, 끝과 곁가지 끝은 둥근 다발(별처럼 퍼짐)
 /** @typedef {{ pts: number[][], seed: number, len?: number, frost?: number, layer?: 'play'|'mid', front?: number }} Branch */
 /** @type {Branch[]} */
-export const BRANCHES = [
+const BRANCHES_LAND = [
   { pts: [[-12, 196], [90, 172], [200, 150], [300, 128], [400, 112], [478, 104]], seed: 1, len: 1.15, front: 0.35 },   // 가운데를 가로지르는 큰 가지 (샴페인 볼이 매달림)
   { pts: [[-12, 52], [70, 44], [160, 34], [250, 28]], seed: 2, len: 1.0 },                                      // 왼쪽 위 (금 볼)
   { pts: [[652, 150], [590, 128], [520, 96], [452, 60], [410, 40]], seed: 3, len: 1.05, front: 0.25 },          // 오른쪽 위
@@ -123,6 +145,44 @@ export const BRANCHES = [
   { pts: [[652, 290], [610, 300], [560, 320]], seed: 42, len: 1.0, layer: 'mid' },
   { pts: [[400, 372], [390, 330], [400, 300]], seed: 43, len: 0.9, layer: 'mid' },
 ];
+// 세로 (360 × 760 설계): 가지는 화면 왼쪽·오른쪽 끝에서 들어와 가로지르거나 짧게 끝난다. 씨앗(seed)과 쓰임은 가로와 같다
+// (1 샴페인 볼 · 2 금 볼과 눈송이 · 5 주황 볼 · 6 끝이 하얀 다발). 남는 빈 곳은 가로처럼 fillBranches가 87 %까지 메운다
+/** @type {Branch[]} */
+const BRANCHES_PORT = /** @type {Branch[]} */ ([
+  { pts: [[-12, 384], [70, 364], [150, 344], [230, 328], [300, 316], [372, 310]], seed: 1, len: 1.1, front: 0.35 },   // 가운데를 가로지르는 큰 가지 (샴페인 볼)
+  { pts: [[-12, 124], [60, 114], [140, 104], [232, 94]], seed: 2, len: 1.0 },                                    // 위 왼쪽 (금 볼, 끝에 눈송이)
+  { pts: [[372, 226], [330, 216], [290, 210], [244, 208]], seed: 3, len: 1.0, front: 0.25 },                     // 오른쪽 위 (눈송이)
+  { pts: [[-12, 690], [50, 676], [110, 664], [168, 656]], seed: 4, len: 1.05, front: 0.3 },                      // 왼쪽 아래
+  { pts: [[372, 556], [330, 562], [284, 570], [226, 584]], seed: 5, len: 0.95 },                                 // 오른쪽 아래 (주황 볼)
+  { pts: [[118, 772], [168, 750], [218, 738], [262, 734]], seed: 6, len: 0.9, frost: 1 },                        // 아래 가운데 (끝이 하얀 다발)
+  { pts: [[112, -10], [120, 16], [138, 34], [162, 44]], seed: 7, len: 0.8 },                                     // 위 왼쪽 가운데 (아래로 늘어짐)
+  { pts: [[372, 386], [336, 380], [300, 372]], seed: 8, len: 0.85, frost: 0.6 },                                 // 오른쪽 가운데 짧은 끝
+  { pts: [[-12, 296], [28, 290], [66, 280]], seed: 9, len: 0.8 },                                                // 왼쪽 가운데 짧은 끝
+  { pts: [[-12, 548], [40, 538], [96, 528], [150, 522], [204, 526]], seed: 10, len: 0.95, front: 0.2 },          // 왼쪽 아래 가운데 (눈송이, 샴페인 볼 아래까지)
+  { pts: [[262, -10], [252, 14], [228, 32], [198, 40]], seed: 11, len: 0.85 },                                   // 위 가운데 (아래로 늘어짐)
+  { pts: [[372, 482], [338, 476], [304, 480]], seed: 12, len: 0.85 },                                            // 오른쪽 가운데 아래 짧은 끝
+  { pts: [[372, 772], [342, 742], [304, 728]], seed: 13, len: 0.9 },                                             // 아래 오른쪽 (주황 볼 아래)
+  // 뒤 가지 (흐린 층)
+  { pts: [[-12, 180], [70, 160], [150, 150], [220, 158]], seed: 21, len: 1.2, layer: 'mid' },
+  { pts: [[372, 40], [310, 50], [250, 30]], seed: 22, len: 1.1, layer: 'mid' },
+  { pts: [[-12, 460], [70, 440], [130, 420], [160, 400]], seed: 23, len: 1.2, layer: 'mid' },
+  { pts: [[372, 600], [320, 580], [280, 530], [260, 490]], seed: 24, len: 1.2, layer: 'mid' },
+  { pts: [[230, 772], [250, 730], [256, 680]], seed: 25, len: 1.0, layer: 'mid' },
+  { pts: [[40, 772], [60, 730], [100, 700]], seed: 26, len: 1.0, layer: 'mid' },
+  { pts: [[372, 140], [330, 170], [280, 186]], seed: 27, len: 1.0, layer: 'mid' },
+  { pts: [[100, -10], [90, 30], [70, 56]], seed: 28, len: 0.9, layer: 'mid' },
+  { pts: [[-12, 250], [60, 236], [120, 228]], seed: 29, len: 1.1, layer: 'mid' },
+  { pts: [[170, 772], [190, 720], [220, 690], [250, 670]], seed: 30, len: 1.1, layer: 'mid' },
+  { pts: [[372, 330], [320, 326], [270, 316]], seed: 31, len: 1.0, layer: 'mid' },
+  { pts: [[-12, 620], [50, 610], [90, 592]], seed: 32, len: 1.0, layer: 'mid' },
+  { pts: [[180, -10], [196, 30], [226, 60], [262, 72]], seed: 33, len: 1.0, layer: 'mid' },
+  { pts: [[150, 260], [120, 290], [100, 330]], seed: 34, len: 0.9, layer: 'mid' },
+  { pts: [[-12, 20], [40, 14], [90, 2]], seed: 35, len: 1.0, layer: 'mid' },
+  { pts: [[372, 690], [330, 670], [300, 640]], seed: 36, len: 1.0, layer: 'mid' },
+  { pts: [[200, 520], [240, 500], [290, 490]], seed: 37, len: 0.9, layer: 'mid' },
+  { pts: [[-12, 380], [30, 396], [70, 410]], seed: 38, len: 0.9, layer: 'mid' },
+]).map((b) => ({ ...b, pts: b.pts.map(([x, y]) => [x, PY(y)]) }));
+export const BRANCHES = PORT ? BRANCHES_PORT : BRANCHES_LAND;
 
 /** 꺾은선 위를 고르게 걷는다 @param {number[][]} pts @param {number} step */
 function walk(pts, step) {
@@ -222,10 +282,11 @@ const sstepLocal = (/** @type {number} */ a, /** @type {number} */ b, /** @type 
 
 // =====================================================================================================
 // 전선 5줄 (층층이) + 노란 전구. 줄 0·2·4 와 1·3 이 번갈아 켜진다 (period.js tierLevel)
-export const TIERS = 5;
+// 세로: 같은 줄 간격(약 80도트)이 되게 줄 수를 늘린다(높이 760 → 8줄). 점 조명이 줄마다 2개라 8줄이 엔진 한도(16)
+export const TIERS = PORT ? clamp(Math.round((H - 60) / 84) + 1, 6, 8) : 5;
 /** 줄 i 의 받침점: 가지에 걸쳐 처지는 곳 */
 function tierAnchors(i) {
-  const R = rng(500 + i), y0 = 30 + i * 74, pts = [];
+  const R = rng(500 + i), y0 = PORT ? 30 + (i * (H - 64)) / (TIERS - 1) : 30 + i * 74, pts = [];
   for (let x = -24, j = 0; x < W + 120; j++) { pts.push([x, y0 + (j % 2 ? 10 : -8) + (R() - 0.5) * 12 - x * 0.05]); x += 96 + 40 * R(); }
   return pts;
 }
@@ -328,11 +389,18 @@ function fillBranches(mid, play, more) {
 // 6갈래 팔, 팔마다 곁가지 두 쌍, 가운데 육각 고리, 팔 끝 작은 마름모. 은빛 유광, 팔의 양쪽 면이 서로 다른 쪽을 봐서(깎은 결정처럼)
 // 빛을 받는 쪽과 그늘진 쪽이 갈린다. 볼보다는 뒤, 솔잎보다는 앞. 위 팔 끝에서 가는 은실로 가지에 걸린다.
 // 팔 끝·고리의 몇 점은 가까운 전구 줄과 같이 반짝인다(glints에 kind 'flake'로 들어간다)
-export const FLAKES = [
+const FLAKES_LAND = [
   { x: 236, y: 52, r: 16, rot: 0.17, hook: 14 },
   { x: 474, y: 214, r: 21, rot: 0.45, hook: 20 },
   { x: 90, y: 288, r: 15, rot: -0.28, hook: 12 },
 ];
+// 세로: 금 볼 가지 끝(위 가운데) · 오른쪽 위 가지 · 왼쪽 아래 가지
+const FLAKES_PORT = [
+  { x: 206, y: 128, r: 16, rot: 0.17, hook: 14 },
+  { x: 300, y: 252, r: 20, rot: 0.45, hook: 18 },
+  { x: 74, y: 560, r: 15, rot: -0.28, hook: 12 },
+].map((f) => ({ ...f, y: PY(f.y), hook: Math.max(6, Math.round(((f.hook + f.r) * H) / PH - f.r)) }));
+export const FLAKES = PORT ? FLAKES_PORT : FLAKES_LAND;
 const FLAKE_C = { body: 0xd6dce2, edge: 0xaab4be, tip: 0xf0f3f5, thread: 0xa2aab2 };
 const MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
 /** @param {PixelBuf} pb @param {typeof FLAKES[number]} f @param {{cx:number,cy:number,tier:number}[]} bulbs @param {any[]} out */
@@ -392,9 +460,11 @@ function paintFlake(pb, f, bulbs, out) {
 // 뒤: 어두운 방과 흐린 트리 안쪽 (v1.4: 흐린 불빛 원(보케)은 뺐다)
 /** 뒤 밝기 바탕 (0~1): 오른쪽 가운데가 밝은 방, 왼쪽은 짙은 트리 속 */
 function backField(x, y) {
-  const a = 0.6 * Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));   // v1.4: 오른쪽 밝은 방을 낮춤(가지 틈이 밝은 점으로 튀지 않게)
-  const b = 0.55 * Math.exp(-(((x - 300) / 200) ** 2 + ((y - 20) / 120) ** 2));
-  const c = 0.35 * Math.exp(-(((x - 120) / 140) ** 2 + ((y - 330) / 90) ** 2));
+  // 세로: 밝은 방은 오른쪽 가운데 위, 위 가운데가 조금 밝고, 왼쪽 아래에 옅은 빛
+  const [ax, ay, bx, by, cx, cy] = PORT ? [W, H * 0.42, 170, 20, 70, H * 0.86] : [640, 170, 300, 20, 120, 330];
+  const a = 0.6 * Math.exp(-(((x - ax) / 260) ** 2 + ((y - ay) / 200) ** 2));   // v1.4: 오른쪽 밝은 방을 낮춤(가지 틈이 밝은 점으로 튀지 않게)
+  const b = 0.55 * Math.exp(-(((x - bx) / 200) ** 2 + ((y - by) / 120) ** 2));
+  const c = 0.35 * Math.exp(-(((x - cx) / 140) ** 2 + ((y - cy) / 90) ** 2));
   return clamp(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
 }
 function paintBack() {
@@ -463,7 +533,9 @@ function paintGlints(pb, bulbs, balls = BALLS) {
 // 씨앗이 같으면 늘 같은 자리(루프·캡처가 매번 같게).
 // 볼이 걸린 가지(SWING)에 걸리면 그 볼을 끌 때 가지와 같이 내려간다(orn 층), 아니면 play에 굽는다.
 // 깊이: 눈송이와 같은 줄(볼보다 뒤, 솔잎·전구보다 앞), 볼 그늘은 받지 않는다
-export const DECO = { seed: 99, cones: 4, canes: 5, gap: 72, tries: 12 };
+// 세로 그림(카드판 v-1.7)은 씨앗 184: 세로 높이 600·650·700·769·800 모두에서 간격을 줄이지 않고 다 놓이고, 같은 종류끼리
+// 가장 가까운 거리가 가장 먼 것(같은 종류가 한 줄로 서지 않게). 씨앗 400개 중에서 고름
+export const DECO = { seed: PORT ? 184 : 99, cones: 4, canes: 5, gap: 72, tries: 12 };
 const CONE_C = [0x1e1009, 0x3a2111, 0x55321a, 0x6e4323, 0x8c5a2e, 0xa8743e];   // 솔방울: 틈 → 비늘 몸 → 비늘 끝(밝음)
 const CONE_FROST = 0xd8dccf;                                                    // 비늘 끝에 앉은 서리(하얀 끝)
 export const CANE_C = { white: 0xeee6da, red: 0xc0242b, edge: 0x8e1a20 };
@@ -550,6 +622,7 @@ function paintCane(pb, c) {
  */
 export function placeDeco(bulbs) {
   const R = rng(DECO.seed), front = BRANCHES.filter((b) => b.layer !== 'mid');
+  const gap = PORT ? DECO.gap * Math.min(1, H / PH) : DECO.gap;                                            // 세로가 낮은 화면(760 아래)은 간격도 그만큼 좁게
   /** @type {('cone'|'cane')[]} */ const kinds = [];
   for (let i = 0; i < DECO.cones; i++) kinds.push('cone');
   for (let i = 0; i < DECO.canes; i++) kinds.push('cane');
@@ -557,7 +630,8 @@ export function placeDeco(bulbs) {
   const out = /** @type {any[]} */ ([]);
   for (const kind of kinds) {
     const cand = /** @type {any[]} */ ([]);
-    for (let tries = 0; tries < 4000; tries++) {
+    // 자리가 하나도 없으면(세로가 낮은 화면) 서로 떨어진 거리를 15 %씩 줄여 다시(3번까지). 가로 그림은 첫 번에 늘 찾는다
+    for (let g = gap, round = 0; !cand.length && round < 4; round++, g *= 0.85) for (let tries = 0; tries < 4000; tries++) {
       const br = front[Math.floor(R() * front.length)], P = walk(br.pts, 1), p = P[Math.floor((0.08 + 0.84 * R()) * (P.length - 1))];
       const hx = Math.round(p.x), hy = Math.round(p.y);
       let c, box;
@@ -572,11 +646,12 @@ export function placeDeco(bulbs) {
       }
       const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, rad = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
       if (box[0] < 6 || box[1] < 4 || box[2] > W - 6 || box[3] > H - 4) continue;                         // 화면 안에 다 보이게
+      if (PORT && box[0] < 96 && box[3] > H - 48) continue;                                              // 세로(카드판)는 왼쪽 아래 화살표·음표 자리를 비운다
       if (bulbs.some((u) => u.x - 1 <= box[2] && u.x + u.w + 1 >= box[0] && u.y - 1 <= box[3] && u.y + u.h + 1 >= box[1])) continue;   // 전구 알을 가리지 않게
       if (BALLS.some((b) => Math.abs(b.x - mx) < (box[2] - box[0]) / 2 + 5 && box[1] < b.y - b.r * 0.8 && box[3] > b.y - b.r - b.hook - 8)) continue;   // 볼 걸이 철사도
       if (BALLS.some((b) => Math.hypot(mx - b.x, my - b.y) < b.r + rad * 0.8 + 6)) continue;            // 볼과 겹치지 않게
       if (FLAKES.some((f) => Math.hypot(mx - f.x, my - f.y) < f.r + rad * 0.8 + 6)) continue;           // 눈송이와도
-      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < DECO.gap)) continue;                       // 서로 떨어지게
+      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < g)) continue;                              // 서로 떨어지게
       // 되는 자리 후보 DECO.tries개 중에서 이미 놓인 장식(볼·눈송이·앞서 놓은 것)과 가장 먼 곳 → 한쪽에 몰리지 않게
       // (화면 가장자리도 밀어내는 쪽으로 친다: 안 그러면 '가장 먼 곳'이 늘 왼쪽·오른쪽 끝이 된다)
       const far = Math.min(...out.map((o) => Math.hypot(mx - o.mx, my - o.my)), ...BALLS.map((b) => Math.hypot(mx - b.x, my - b.y) - b.r), ...FLAKES.map((f) => Math.hypot(mx - f.x, my - f.y) - f.r),
@@ -602,7 +677,7 @@ export const SWING = [
   { ball: 'gold', branch: 2, pin: -40, flakes: [0] },        // 왼쪽 위 가지(밑동은 화면 왼쪽 밖) + 같은 가지에 걸린 눈송이
   { ball: 'copper', branch: 0, pin: 0 },                     // 걸린 가지가 화면 위 밖: 볼과 걸이만 내려간다(걸이 위끝은 여백까지 그려 둠)
   { ball: 'champagne', branch: 1, pin: -60 },                // 가운데를 가로지르는 큰 가지
-  { ball: 'orange', branch: 5, pin: 712 },                   // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖)
+  { ball: 'orange', branch: 5, pin: W + 72 },                // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖). 세로도 같은 짝
 ];
 SWING.forEach((w, i) => { if (BALLS[i].id !== w.ball) throw new Error('SWING 순서가 BALLS와 다름'); });
 /** 가지가 내려가는 몫 (볼 걸린 곳 = 1): 밑동 → 걸린 곳은 u^1.5 (밑동 쪽이 덜 휜다), 그 너머는 곧게 조금 더 @param {Swing} w @param {number} x */

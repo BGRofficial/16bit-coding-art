@@ -85,3 +85,11 @@
   star is the first 9 rows by index, not by a blank row). A back arrow (and Esc) hides the dock, pauses the clock and
   the audio (ui.setPlaying(false)), shows the canvas over the running picture with opacity 0 → 1 (paper drawn fully lit,
   `full`), then stops the engine loop (app.stop) once covered; the next tap resumes from the paused second.
+- **Card v-1.7 (portrait):** period.js decides the layout once at load: card page + stage taller than wide → PORT, W 360,
+  H = 360·(stage h / w) clamped to 520–820 (`?layout=`, `?h=` override). tree.js keeps the landscape tables untouched
+  (`*_LAND`, bake verified byte-identical: 17 hashes) and adds hand-placed `*_PORT` tables designed at 360×760; y scales
+  by H/760 (sizes do not), ball hooks are re-measured so the hook still reaches its branch. Tiers 6–8 (~80 dots apart),
+  2 point lights per tier (≤ 16). Deco seed 184 chosen over 400 seeds for heights 600–800 (all placed at full gap, best
+  same-kind spacing); the dock corner is kept free; the gap shrinks with H and retries at 85 % if nothing fits.
+  Re-baking at runtime would mean rebuilding the engine app, so card.js reloads when the stage orientation flips
+  (sessionStorage flag skips the intro if the base screen was showing).

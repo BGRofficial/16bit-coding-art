@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.6 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.7 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.6</title>
-<meta name="claude:search" content="검은 화면에서 종이 질감이 서서히 드러나고 픽셀 황금색 MERRY CHRISTMAS와 트리 아이콘이 차례로 페이드 인하는 도트 크리스마스 카드입니다. 트리의 장식 점이 조명처럼 번갈아 깜빡이고, 트리를 누르면 글씨와 아이콘이 사라지며 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 왼쪽 아래 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.7</title>
+<meta name="claude:search" content="검은 화면에서 종이 질감이 서서히 드러나고 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리가 사라지고 픽셀 황금색 MERRY CHRISTMAS가 나왔다 사라진 뒤, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
      트리를 누르면 사라진다(card.js). 왼쪽 아래 반투명 아이콘: 화살표(#back, 인트로로) · 음표(#snd, 배경음) — 인트로가 끝난 뒤 나타남 */
@@ -9577,7 +9578,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     /** the last frame took its sky light from the scene's sky map (ctx.skyMap) */
     skyMap: false
   };
-  const skip = { prep: false, field: false, link: false, casc: false, final: false, mask: 0 };
+  const skip2 = { prep: false, field: false, link: false, casc: false, final: false, mask: 0 };
   function envSig(env) {
     const s = env.sky;
     GS[ENV_SIG] = (env.bounce != null ? +env.bounce : 1) * 1.37 + (env.sceneScale != null ? +env.sceneScale : 1) * 2.11 + (env.emitMin != null ? +env.emitMin : 0.02) * 31.7 + (env.opaqueAt != null ? +env.opaqueAt : 0.5) * 5.3 + (env.skyBelow != null ? +env.skyBelow : 1) * 7.9 + (env.absorption != null ? +env.absorption : 8e-3) * 113.1 + (env.solidDepth != null ? +env.solidDepth : 4) * 0.61 + (env.emitterOpacity != null ? +env.emitterOpacity : 0.1) * 17.3 + (env.bgOpacity != null ? +env.bgOpacity : 0) * 23.9 + (env.lightGain != null ? +env.lightGain : 0.35) * 3.3 + (env.edgeFade != null ? +env.edgeFade * 0.0731 : 0) + (env.lowPool != null ? +env.lowPool * 0.0519 : 0) + (env.lowShadows === false ? 0.77 : 0) + (env.cadence != null ? +env.cadence : 2) * 0.013 + (env.cadenceFrom != null ? +env.cadenceFrom : 0) * 0.0171 + (s ? (+s[0] || 0) * 41.3 + (+s[1] || 0) * 57.1 + (+s[2] || 0) * 71.9 : 0);
@@ -9656,7 +9657,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     tier.lastUsed = callNo;
     sharedUsed = callNo;
     if (tm) tm.begin("gi.prep");
-    if (!skip.prep) {
+    if (!skip2.prep) {
       S.prep.bind();
       use(pPrep);
       bind(UNITS.u_scene, scene2);
@@ -9683,7 +9684,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     bind(UNITS.u_surf, S.prep.tex[0]);
     bind(UNITS.u_vol, volTex);
     if (tier.pWide) {
-      if (!skip.prep) {
+      if (!skip2.prep) {
         S.vol2.bind();
         use(tier.pWide);
         drawFullscreen(gl);
@@ -9694,7 +9695,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     if (tm) tm.end();
     const stat = !bake && (again || ctx2.fieldStatic === true) && fieldTier === tier.name && fieldOx === ox && fieldOy === oy;
     stats.fieldSkipped = stat;
-    if (!stat && !skip.field) {
+    if (!stat && !skip2.field) {
       if (tm) tm.begin("gi.field");
       S.jfa[0].bind();
       pSeed.use();
@@ -9724,10 +9725,10 @@ function createGIPass(gl, caps, size, opts = {}) {
       const per = altFrom >= 0 ? c >= altFrom ? 2 : 1 : moving && k2.perM > 0 ? k2.perM : k2.per;
       const ph = moving && k2.perM > 0 ? k2.phM : k2.ph;
       due[c] = bake || full2 || cadence < 2 || !k2.valid || per < 2 || (idx + ph) % per === 0 ? 1 : 0;
-      if (due[c] && !(skip.casc || skip.mask & 1 << c)) traced |= 1 << c;
+      if (due[c] && !(skip2.casc || skip2.mask & 1 << c)) traced |= 1 << c;
     }
     if (!bake) stats.traced = traced;
-    if (!skip.link) {
+    if (!skip2.link) {
       if (tm) tm.begin("gi.link");
       const p = tier.pLink;
       let used = false;
@@ -9824,10 +9825,10 @@ function createGIPass(gl, caps, size, opts = {}) {
     ) : outT).bind();
     use(pf);
     bind(UNITS.u_c0, k0.target.tex[0]);
-    if (!skip.final) gl.generateMipmap(gl.TEXTURE_2D);
+    if (!skip2.final) gl.generateMipmap(gl.TEXTURE_2D);
     if (isFloat) {
       bind(UNITS.u_c0dir, k0.target.tex[1]);
-      if (!skip.final) gl.generateMipmap(gl.TEXTURE_2D);
+      if (!skip2.final) gl.generateMipmap(gl.TEXTURE_2D);
     }
     setProbe(pf, k0, ox, oy);
     gl.uniform2i(pf.loc.u_c0Off, mod(Math.floor(ox / k0.s), k0.pad), mod(Math.floor(oy / k0.s), k0.pad));
@@ -9838,7 +9839,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     FP[6] = Math.max(0.05, (env.solidDepth != null ? +env.solidDepth : 4) / CELL_PX);
     gl.uniform1fv(pf.loc.u_solidDepth, FP, 6, 1);
     setSky(pf, map, ctx2, env, ox, oy);
-    if (!skip.final) drawFullscreen(gl);
+    if (!skip2.final) drawFullscreen(gl);
     if (tm) tm.end();
     if (bake) {
       for (let c = 0; c < n; c++) casc[c].valid = false;
@@ -10137,7 +10138,7 @@ function createGIPass(gl, caps, size, opts = {}) {
       height: H2,
       isFloat,
       stats,
-      skip,
+      skip: skip2,
       get quality() {
         return quality;
       },
@@ -14663,8 +14664,21 @@ var init_renderer = __esm({
 });
 
 // period.js
-var W = 640;
-var H = 360;
+var PAGE = typeof document !== "undefined" && typeof location !== "undefined";
+var QS = PAGE ? new URLSearchParams(location.search) : null;
+function pickLayout() {
+  if (!PAGE || !QS) return { port: false, h: 360 };
+  const st = document.getElementById("stage"), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
+  const lay = QS.get("layout");
+  const port = lay ? lay === "port" : document.body.classList.contains("card") && h > w * 1.05;
+  const want = Number(QS.get("h")) || Math.round(360 * h / Math.max(1, w));
+  return { port, h: port ? Math.min(820, Math.max(520, want)) : 360 };
+}
+var LAYOUT = pickLayout();
+var PORT = LAYOUT.port;
+var wantPort = () => PAGE && QS && !QS.get("layout") ? pickLayout().port : PORT;
+var W = PORT ? 360 : 640;
+var H = LAYOUT.h;
 var TAU = Math.PI * 2;
 var BGM_SAMPLES = 7656359;
 var BGM_LOOPS = 3;
@@ -14702,7 +14716,7 @@ function chanA(tau) {
 var tierLevel = (tier, tau) => tier % 2 === 0 ? chanA(tau) : 1 - chanA(tau);
 
 // card_intro.js
-var CARD_VERSION = "v-1.6";
+var CARD_VERSION = "v-1.7";
 var FONT = {
   M: [
     "###.......###",
@@ -21736,6 +21750,12 @@ init_depth();
 
 // tree.js
 init_depth();
+var PH = 760;
+var PY = (y) => Math.round(y * H / PH);
+var hookFit = (b) => {
+  const ch = Math.max(5, Math.round(b.r * 0.13)), f4 = H / PH;
+  return Math.max(6, Math.round(f4 * (b.hook + b.r + ch) - b.r - ch));
+};
 var ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.5, wire: 0.47, bulb: 0.465, needleFront: 0.46, flake: 0.44, ball: 0.43, cap: 0.405 };
 var NEEDLE = [1319956, 1781530, 2243360, 2902056, 3692082, 4744764, 6060620];
 var FROST = [9411708, 11779230, 13685948];
@@ -21762,12 +21782,25 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   pb.brush(b);
   pb.put(x, by, c);
 }
-var BALLS = [
-  { id: "gold", x: 128, y: 120, r: 54, kind: "glossy", base: 11439176, hi: 12887138, lo: 7229990, hook: 30 },
-  { id: "copper", x: 550, y: 72, r: 50, kind: "glossy", base: 9194018, hi: 11035696, lo: 4858898, hook: 40 },
-  { id: "champagne", x: 336, y: 228, r: 64, kind: "matte", base: 11837576, hi: 12166541, lo: 11442818, hook: 26 },
-  { id: "orange", x: 590, y: 336, r: 56, kind: "matte", base: 10245156, hi: 10639399, lo: 9850913, hook: 18 }
+var BALL_C = {
+  gold: { kind: "glossy", base: 11439176, hi: 12887138, lo: 7229990 },
+  copper: { kind: "glossy", base: 9194018, hi: 11035696, lo: 4858898 },
+  champagne: { kind: "matte", base: 11837576, hi: 12166541, lo: 11442818 },
+  orange: { kind: "matte", base: 10245156, hi: 10639399, lo: 9850913 }
+};
+var BALLS_LAND = [
+  { id: "gold", x: 128, y: 120, r: 54, ...BALL_C.gold, hook: 30 },
+  { id: "copper", x: 550, y: 72, r: 50, ...BALL_C.copper, hook: 40 },
+  { id: "champagne", x: 336, y: 228, r: 64, ...BALL_C.champagne, hook: 26 },
+  { id: "orange", x: 590, y: 336, r: 56, ...BALL_C.orange, hook: 18 }
 ];
+var BALLS_PORT = [
+  { id: "gold", x: 92, y: 196, r: 50, ...BALL_C.gold, hook: 30 },
+  { id: "copper", x: 282, y: 96, r: 46, ...BALL_C.copper, hook: 58 },
+  { id: "champagne", x: 178, y: 430, r: 60, ...BALL_C.champagne, hook: 26 },
+  { id: "orange", x: 268, y: 650, r: 52, ...BALL_C.orange, hook: 18 }
+].map((b) => ({ ...b, y: PY(b.y), hook: b.id === "copper" ? b.hook : hookFit(b) }));
+var BALLS = PORT ? BALLS_PORT : BALLS_LAND;
 var MAT_GLOSSY = { receive: 0.8, gloss: 0.08 };
 var MAT_MATTE = { receive: 1, gloss: 0 };
 var MAT_CAP = { receive: 0.9, gloss: 0.6 };
@@ -21812,7 +21845,7 @@ function paintBall(pb, b) {
   for (let k2 = 5; k2 < b.hook; k2++) dot(pb, lx + Math.round(Math.sin(k2 * 0.12) * 1.2), ly - k2, 9075800, 0.5, 0, ZB.cap + 0.01);
   pb.brush({ mat: null });
 }
-var BRANCHES = [
+var BRANCHES_LAND = [
   { pts: [[-12, 196], [90, 172], [200, 150], [300, 128], [400, 112], [478, 104]], seed: 1, len: 1.15, front: 0.35 },
   // 가운데를 가로지르는 큰 가지 (샴페인 볼이 매달림)
   { pts: [[-12, 52], [70, 44], [160, 34], [250, 28]], seed: 2, len: 1 },
@@ -21863,6 +21896,57 @@ var BRANCHES = [
   { pts: [[652, 290], [610, 300], [560, 320]], seed: 42, len: 1, layer: "mid" },
   { pts: [[400, 372], [390, 330], [400, 300]], seed: 43, len: 0.9, layer: "mid" }
 ];
+var BRANCHES_PORT = (
+  /** @type {Branch[]} */
+  [
+    { pts: [[-12, 384], [70, 364], [150, 344], [230, 328], [300, 316], [372, 310]], seed: 1, len: 1.1, front: 0.35 },
+    // 가운데를 가로지르는 큰 가지 (샴페인 볼)
+    { pts: [[-12, 124], [60, 114], [140, 104], [232, 94]], seed: 2, len: 1 },
+    // 위 왼쪽 (금 볼, 끝에 눈송이)
+    { pts: [[372, 226], [330, 216], [290, 210], [244, 208]], seed: 3, len: 1, front: 0.25 },
+    // 오른쪽 위 (눈송이)
+    { pts: [[-12, 690], [50, 676], [110, 664], [168, 656]], seed: 4, len: 1.05, front: 0.3 },
+    // 왼쪽 아래
+    { pts: [[372, 556], [330, 562], [284, 570], [226, 584]], seed: 5, len: 0.95 },
+    // 오른쪽 아래 (주황 볼)
+    { pts: [[118, 772], [168, 750], [218, 738], [262, 734]], seed: 6, len: 0.9, frost: 1 },
+    // 아래 가운데 (끝이 하얀 다발)
+    { pts: [[112, -10], [120, 16], [138, 34], [162, 44]], seed: 7, len: 0.8 },
+    // 위 왼쪽 가운데 (아래로 늘어짐)
+    { pts: [[372, 386], [336, 380], [300, 372]], seed: 8, len: 0.85, frost: 0.6 },
+    // 오른쪽 가운데 짧은 끝
+    { pts: [[-12, 296], [28, 290], [66, 280]], seed: 9, len: 0.8 },
+    // 왼쪽 가운데 짧은 끝
+    { pts: [[-12, 548], [40, 538], [96, 528], [150, 522], [204, 526]], seed: 10, len: 0.95, front: 0.2 },
+    // 왼쪽 아래 가운데 (눈송이, 샴페인 볼 아래까지)
+    { pts: [[262, -10], [252, 14], [228, 32], [198, 40]], seed: 11, len: 0.85 },
+    // 위 가운데 (아래로 늘어짐)
+    { pts: [[372, 482], [338, 476], [304, 480]], seed: 12, len: 0.85 },
+    // 오른쪽 가운데 아래 짧은 끝
+    { pts: [[372, 772], [342, 742], [304, 728]], seed: 13, len: 0.9 },
+    // 아래 오른쪽 (주황 볼 아래)
+    // 뒤 가지 (흐린 층)
+    { pts: [[-12, 180], [70, 160], [150, 150], [220, 158]], seed: 21, len: 1.2, layer: "mid" },
+    { pts: [[372, 40], [310, 50], [250, 30]], seed: 22, len: 1.1, layer: "mid" },
+    { pts: [[-12, 460], [70, 440], [130, 420], [160, 400]], seed: 23, len: 1.2, layer: "mid" },
+    { pts: [[372, 600], [320, 580], [280, 530], [260, 490]], seed: 24, len: 1.2, layer: "mid" },
+    { pts: [[230, 772], [250, 730], [256, 680]], seed: 25, len: 1, layer: "mid" },
+    { pts: [[40, 772], [60, 730], [100, 700]], seed: 26, len: 1, layer: "mid" },
+    { pts: [[372, 140], [330, 170], [280, 186]], seed: 27, len: 1, layer: "mid" },
+    { pts: [[100, -10], [90, 30], [70, 56]], seed: 28, len: 0.9, layer: "mid" },
+    { pts: [[-12, 250], [60, 236], [120, 228]], seed: 29, len: 1.1, layer: "mid" },
+    { pts: [[170, 772], [190, 720], [220, 690], [250, 670]], seed: 30, len: 1.1, layer: "mid" },
+    { pts: [[372, 330], [320, 326], [270, 316]], seed: 31, len: 1, layer: "mid" },
+    { pts: [[-12, 620], [50, 610], [90, 592]], seed: 32, len: 1, layer: "mid" },
+    { pts: [[180, -10], [196, 30], [226, 60], [262, 72]], seed: 33, len: 1, layer: "mid" },
+    { pts: [[150, 260], [120, 290], [100, 330]], seed: 34, len: 0.9, layer: "mid" },
+    { pts: [[-12, 20], [40, 14], [90, 2]], seed: 35, len: 1, layer: "mid" },
+    { pts: [[372, 690], [330, 670], [300, 640]], seed: 36, len: 1, layer: "mid" },
+    { pts: [[200, 520], [240, 500], [290, 490]], seed: 37, len: 0.9, layer: "mid" },
+    { pts: [[-12, 380], [30, 396], [70, 410]], seed: 38, len: 0.9, layer: "mid" }
+  ].map((b) => ({ ...b, pts: b.pts.map(([x, y]) => [x, PY(y)]) }))
+);
+var BRANCHES = PORT ? BRANCHES_PORT : BRANCHES_LAND;
 function walk(pts, step) {
   const out = [];
   let total = 0;
@@ -21957,9 +22041,9 @@ var sstepLocal = (a, b, x) => {
   const t2 = clamp((x - a) / (b - a));
   return t2 * t2 * (3 - 2 * t2);
 };
-var TIERS2 = 5;
+var TIERS2 = PORT ? clamp(Math.round((H - 60) / 84) + 1, 6, 8) : 5;
 function tierAnchors(i) {
-  const R2 = rng(500 + i), y0 = 30 + i * 74, pts = [];
+  const R2 = rng(500 + i), y0 = PORT ? 30 + i * (H - 64) / (TIERS2 - 1) : 30 + i * 74, pts = [];
   for (let x = -24, j = 0; x < W + 120; j++) {
     pts.push([x, y0 + (j % 2 ? 10 : -8) + (R2() - 0.5) * 12 - x * 0.05]);
     x += 96 + 40 * R2();
@@ -22065,11 +22149,17 @@ function fillBranches(mid, play, more) {
   }
   return { cover: cov, added };
 }
-var FLAKES = [
+var FLAKES_LAND = [
   { x: 236, y: 52, r: 16, rot: 0.17, hook: 14 },
   { x: 474, y: 214, r: 21, rot: 0.45, hook: 20 },
   { x: 90, y: 288, r: 15, rot: -0.28, hook: 12 }
 ];
+var FLAKES_PORT = [
+  { x: 206, y: 128, r: 16, rot: 0.17, hook: 14 },
+  { x: 300, y: 252, r: 20, rot: 0.45, hook: 18 },
+  { x: 74, y: 560, r: 15, rot: -0.28, hook: 12 }
+].map((f4) => ({ ...f4, y: PY(f4.y), hook: Math.max(6, Math.round((f4.hook + f4.r) * H / PH - f4.r)) }));
+var FLAKES = PORT ? FLAKES_PORT : FLAKES_LAND;
 var FLAKE_C = { body: 14081250, edge: 11187390, tip: 15791093, thread: 10660530 };
 var MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
 function paintFlake(pb, f4, bulbs, out) {
@@ -22141,9 +22231,10 @@ function paintFlake(pb, f4, bulbs, out) {
   pb.brush({ emis: 0, occ: 0, mat: null, ao: 0 });
 }
 function backField(x, y) {
-  const a = 0.6 * Math.exp(-(((x - 640) / 260) ** 2 + ((y - 170) / 200) ** 2));
-  const b = 0.55 * Math.exp(-(((x - 300) / 200) ** 2 + ((y - 20) / 120) ** 2));
-  const c = 0.35 * Math.exp(-(((x - 120) / 140) ** 2 + ((y - 330) / 90) ** 2));
+  const [ax, ay, bx, by, cx, cy] = PORT ? [W, H * 0.42, 170, 20, 70, H * 0.86] : [640, 170, 300, 20, 120, 330];
+  const a = 0.6 * Math.exp(-(((x - ax) / 260) ** 2 + ((y - ay) / 200) ** 2));
+  const b = 0.55 * Math.exp(-(((x - bx) / 200) ** 2 + ((y - by) / 120) ** 2));
+  const c = 0.35 * Math.exp(-(((x - cx) / 140) ** 2 + ((y - cy) / 90) ** 2));
   return clamp(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
 }
 function paintBack() {
@@ -22200,7 +22291,7 @@ function paintGlints(pb, bulbs, balls = BALLS) {
   pb.brush({ emis: 0, occ: 0, mat: null });
   return out;
 }
-var DECO = { seed: 99, cones: 4, canes: 5, gap: 72, tries: 12 };
+var DECO = { seed: PORT ? 184 : 99, cones: 4, canes: 5, gap: 72, tries: 12 };
 var CONE_C = [1970185, 3809553, 5583386, 7226147, 9198126, 11039806];
 var CONE_FROST = 14212303;
 var CANE_C = { white: 15656666, red: 12592171, edge: 9312800 };
@@ -22290,6 +22381,7 @@ function paintCane(pb, c) {
 }
 function placeDeco(bulbs) {
   const R2 = rng(DECO.seed), front = BRANCHES.filter((b) => b.layer !== "mid");
+  const gap = PORT ? DECO.gap * Math.min(1, H / PH) : DECO.gap;
   const kinds = [];
   for (let i = 0; i < DECO.cones; i++) kinds.push("cone");
   for (let i = 0; i < DECO.canes; i++) kinds.push("cane");
@@ -22306,7 +22398,7 @@ function placeDeco(bulbs) {
       /** @type {any[]} */
       []
     );
-    for (let tries = 0; tries < 4e3; tries++) {
+    for (let g = gap, round = 0; !cand.length && round < 4; round++, g *= 0.85) for (let tries = 0; tries < 4e3; tries++) {
       const br = front[Math.floor(R2() * front.length)], P3 = walk(br.pts, 1), p = P3[Math.floor((0.08 + 0.84 * R2()) * (P3.length - 1))];
       const hx = Math.round(p.x), hy = Math.round(p.y);
       let c, box;
@@ -22327,11 +22419,12 @@ function placeDeco(bulbs) {
       }
       const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, rad = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
       if (box[0] < 6 || box[1] < 4 || box[2] > W - 6 || box[3] > H - 4) continue;
+      if (PORT && box[0] < 96 && box[3] > H - 48) continue;
       if (bulbs.some((u) => u.x - 1 <= box[2] && u.x + u.w + 1 >= box[0] && u.y - 1 <= box[3] && u.y + u.h + 1 >= box[1])) continue;
       if (BALLS.some((b) => Math.abs(b.x - mx) < (box[2] - box[0]) / 2 + 5 && box[1] < b.y - b.r * 0.8 && box[3] > b.y - b.r - b.hook - 8)) continue;
       if (BALLS.some((b) => Math.hypot(mx - b.x, my - b.y) < b.r + rad * 0.8 + 6)) continue;
       if (FLAKES.some((f4) => Math.hypot(mx - f4.x, my - f4.y) < f4.r + rad * 0.8 + 6)) continue;
-      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < DECO.gap)) continue;
+      if (out.some((o) => Math.hypot(mx - o.mx, my - o.my) < g)) continue;
       const far = Math.min(
         ...out.map((o) => Math.hypot(mx - o.mx, my - o.my)),
         ...BALLS.map((b) => Math.hypot(mx - b.x, my - b.y) - b.r),
@@ -22355,8 +22448,8 @@ var SWING = [
   // 걸린 가지가 화면 위 밖: 볼과 걸이만 내려간다(걸이 위끝은 여백까지 그려 둠)
   { ball: "champagne", branch: 1, pin: -60 },
   // 가운데를 가로지르는 큰 가지
-  { ball: "orange", branch: 5, pin: 712 }
-  // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖)
+  { ball: "orange", branch: 5, pin: W + 72 }
+  // 오른쪽 아래 가지(밑동은 화면 오른쪽 밖). 세로도 같은 짝
 ];
 SWING.forEach((w, i) => {
   if (BALLS[i].id !== w.ball) throw new Error("SWING \uC21C\uC11C\uAC00 BALLS\uC640 \uB2E4\uB984");
@@ -23293,7 +23386,7 @@ function fitCover(rd) {
 var LIGHTS = [];
 for (let i = 0; i < TIERS2; i++) {
   const P3 = tierPath(i);
-  for (const fx of [0.17, 0.5, 0.83]) {
+  for (const fx of PORT ? [0.25, 0.75] : [0.17, 0.5, 0.83]) {
     const free = P3.filter((p) => {
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
         const x = Math.floor(p.x) + dx, y = Math.floor(p.y) + 3 + dy, i2 = (y * W + x) * 4 + 3;
@@ -23533,12 +23626,32 @@ function onKey(ev) {
 }
 addEventListener("keydown", onKey, true);
 document.getElementById("back").addEventListener("click", back);
+var SKIP = "xmas-card-skip-intro";
+var turnTimer = 0;
 new ResizeObserver(() => {
-  if (done) return;
-  layout();
-  paint();
+  if (!done) {
+    layout();
+    paint();
+  }
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(() => {
+    if (fixT !== null || wantPort() === PORT) return;
+    try {
+      if (done) sessionStorage.setItem(SKIP, "1");
+    } catch {
+    }
+    location.reload();
+  }, 500);
 }).observe(stage);
-if (q2.get("intro") === "0") {
+var skip = q2.get("intro") === "0";
+try {
+  if (sessionStorage.getItem(SKIP)) {
+    skip = true;
+    sessionStorage.removeItem(SKIP);
+  }
+} catch {
+}
+if (skip) {
   t = TL.ready;
   open2();
   enter = TL.enter;
