@@ -62,6 +62,12 @@ python3 tools/organize.py create --preset mediaart --name "YYMMDD_YouTube_코딩
 - 주소에 `?ui=0`을 붙인 그림만 화면(영상·캡처용)에는 나오지 않습니다. 기기 설정에서 움직임 줄이기를 켜면 멈춘 채로 보입니다
 - 넣는 법: `python3 tools/credit/add_credit.py <작품>/03_코드/src/index.html` (그리는 코드는 `tools/credit/credit_band.js`). pixelcore 작품은 `index.html`과 `dist/`의 결과 파일에 모두 넣습니다
 
+## 배경음 (곡 + 코드로 합성한 장면 소리)
+
+장면마다 사용자 곡에 코드로 합성한 장면 소리(바람·새·장작 등)를 섞어 그림과 같이 이음매 없이 반복되는 파일을 만듭니다.
+공용 도구는 [`tools/bgm`](tools/bgm) (사용법은 그 폴더의 README).
+음량은 모든 작품 공통: 곡 -20 LUFS, 장면 소리(ASMR) 평균 -37 LUFS(곡보다 17 dB 작게), 센 돌풍·새소리도 3초 음량 -34 LUFS를 넘지 않게(2026-12-20).
+
 ## 작품 폴더 구조
 
 | 폴더 | 넣는 것 |
