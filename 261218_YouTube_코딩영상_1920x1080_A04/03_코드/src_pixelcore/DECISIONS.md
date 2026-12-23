@@ -33,7 +33,7 @@
 - **Motion:** loop 180 s = 10,800 ticks; every mover is a pure function of the tick. Layers move by whole px, rounded (never
   floored). Wheels 306 turns (no slip). Engine shake 288 cycles + 36 road joints, each wheel kicks and settles; rider .09 s
   late, helmet later still. Poncho: 3 travelling waves (378, 648, 1314 cycles) + gusts (15 a loop), 15 poses a second (2700),
-  collar pinned, freedom ≥ .3 everywhere below it. Backpack (v1.1, 201 px cut out of the poncho part): its own plane in
+  collar pinned, freedom ≥ .3 everywhere below it. Backpack (v1.1–v1.5, removed in v1.6; 201 px cut out of the poncho part): its own plane in
   front of the cloth, follows the torso half a beat late, blended .6 → 0 px 47 %, 1 px 51 %, 2 px 1 % of the time, pushed back 1 px
   in strong gusts (9 %); the cloth under it moves 35 % as much. Reeds: one wind wave across the frame (63) + flutter (306, 414), the
   same gust as the poncho.
@@ -67,4 +67,10 @@
   (its own fade-out ends at 179.5 s, so one song = one picture loop with no stretch; it ends and restarts every 3 min), plus
   a synthesized ride bed (tools/bgm/scenes/riding.py): wind on gustAt, road rumble, a small engine, and a thud at every
   seam crossing at the bike.js kick times. BGM_SAMPLES 7,938,000, BGM_LOOPS 1. At 1× the integer tick follows the audio.
+- **v1.6 (2026-12-23, "delete the bag — only the bag stays still, it looks off"):** the backpack is gone. Its pack plane
+  (0–2 px half a beat behind the torso) and the 65 % damping of the cloth around it made the back stand still while the
+  hem flaps. The part of the poncho left of a new back line is cleared (`backX`: collar end (168.5, 99) → waist (154.5, 117),
+  bowed out 2 px in the middle); the rest of the old pack area is plain cloth (base step, no strap pattern) and sways like
+  the rest (back edge travel 1–3 → 3–5 px over the loop). Console row `pack` removed. Only x 143–176 × y 95–131 and 1–6 px
+  of road shadow differ from v1.5.
 - **Out of scope:** the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).

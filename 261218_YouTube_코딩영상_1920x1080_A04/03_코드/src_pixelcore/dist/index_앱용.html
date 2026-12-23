@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-라이딩 (pixelcore판) v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+라이딩 (pixelcore판) v1.6 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>라이딩 (pixelcore판) v1.5</title>
+<title>라이딩 (pixelcore판) v1.6</title>
 <meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 화면 모양에 맞춰 하늘·강·풀 둑을 더 그려 검은 여백 없이 꽉 채우고, 도트는 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 어쿠스틱 포크 곡과 달리는 바람·노면·작은 엔진 소리가 함께 흐르고 바퀴가 도로 이음매를 넘을 때마다 덜컹 소리가 납니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되고, 재생·배속·시간 막대로 조작하는 레트로 게임 화면 같은 코딩 아트입니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
@@ -22075,7 +22075,6 @@ var Z_WHEEL = 0.41;
 var Z_BODY = 0.4;
 var Z_RIDER = 0.39;
 var Z_PONCHO = 0.375;
-var Z_PACK = 0.37;
 var Z_HEAD = 0.36;
 var lum = (c) => 0.299 * (c >> 16) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255);
 function group(c) {
@@ -22254,20 +22253,17 @@ function inPack(ax, ay) {
   const [y0, x0] = E2[k], [y1, x1] = E2[k + 1];
   return ax <= (ay <= y0 ? x0 : x0 + (x1 - x0) * (ay - y0) / (y1 - y0)) + 0.5;
 }
-var packSoft = new Float32Array(0);
-var packAt = (ax, ay) => {
-  if (!packSoft.length) return 0;
-  const x = Math.round(ax * SC - PX0 - 0.5), y = Math.round(ay * SC - PY0 - 0.5);
-  return x >= 0 && y >= 0 && x < PWD && y < PHT ? packSoft[y * PWD + x] : 0;
+var BACK = { y0: 99, y1: 117, x0: 168.5, dx: 14, bulge: 2 };
+var backX = (y) => {
+  const s = (y - BACK.y0) / (BACK.y1 - BACK.y0);
+  return s <= 0 || s > 1 ? -Infinity : BACK.x0 - BACK.dx * s - BACK.bulge * Math.sin(Math.PI * s);
 };
 function sway(ax, ay, pt, g, out) {
-  const damp2 = 1 - 0.65 * packAt(ax, ay), w = freeW(ax, ay), u = (ax - P0[0]) * FD[0] + (ay - P0[1]) * FD[1], A = 3 * g, hem = sstep(84, 93, ay) * sstep(98, 104, ax);
+  const w = freeW(ax, ay), u = (ax - P0[0]) * FD[0] + (ay - P0[1]) * FD[1], A = 3 * g, hem = sstep(84, 93, ay) * sstep(98, 104, ax);
   const p1 = TAU26 * (K1 * pt - u / 42), p2 = TAU26 * (K2 * pt - u / 25) + 0.3, p3 = TAU26 * (K3 * pt - u / 17), w2 = Math.pow(w, 1.35) * (1 - 0.15 * hem);
   out[1] = -(w2 * A * (0.72 * Math.sin(p1) + 0.34 * Math.sin(p2)) + Math.pow(w, 4) * 0.6 * Math.sin(p3));
   const stretch = 4 * clamp2((g - 0.95) / 0.4) * Math.pow(w, 3) * sstep(106, 97, ax);
   out[0] = w2 * A * (0.34 * Math.sin(p1 + 1.9) + 0.16 * Math.sin(p2 + 1.2)) - stretch;
-  out[0] *= damp2;
-  out[1] *= damp2;
   return out;
 }
 function contour(inn, w, h) {
@@ -22384,6 +22380,7 @@ function sleeveAsCloth(L, idx, CLOTH) {
 function createBike() {
   const raw = artParts(), BODY2 = dress(raw[0], 1), LIMB = dress(raw[1], 2), HEAD3 = dress(raw[3], 4);
   const play = new PixelBuf(W, H), PR = raw[2];
+  for (let sy = 0; sy < SH; sy++) for (let sx = 0; sx < SW; sx++) if (sx + OX + 0.5 < backX(sy + OY + 0.5)) PR[sy * SW + sx] = -1;
   play.needMat();
   const MAT = { glossy: 0 };
   play.brush({ mat: { gloss: 0.5 } });
@@ -22432,48 +22429,7 @@ function createBike() {
   }
   const CLOTH = [2302758, 3816255, 5197651];
   sleeveAsCloth(LIMB, raw[1], CLOTH);
-  const PACK = new Uint8Array(PWD * PHT), packTone = new Int8Array(PWD * PHT).fill(-1), pkN = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) };
-  for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (inP(x, y) && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) PACK[y * PWD + x] = 1;
-  {
-    const id = new Int32Array(PWD * PHT);
-    let best = 0, bn = 0, nid = 0;
-    for (let p = 0; p < PWD * PHT; p++) if (PACK[p] && !id[p]) {
-      nid++;
-      let c = 0;
-      const st = [p];
-      id[p] = nid;
-      while (st.length) {
-        const q2 = (
-          /** @type {number} */
-          st.pop()
-        );
-        c++;
-        for (const r of [q2 - 1, q2 + 1, q2 - PWD, q2 + PWD]) if (PACK[r] && !id[r]) {
-          id[r] = nid;
-          st.push(r);
-        }
-      }
-      if (c > bn) {
-        bn = c;
-        best = nid;
-      }
-    }
-    for (let p = 0; p < PWD * PHT; p++) if (PACK[p] && id[p] !== best) PACK[p] = 0;
-    const m = new Float32Array(PWD * PHT);
-    for (let i = 0; i < m.length; i++) m[i] = PACK[i];
-    packSoft = blur(blur(m, PWD, PHT, 2), PWD, PHT, 2);
-    for (let i = 0; i < m.length; i++) packSoft[i] = Math.min(1, packSoft[i] * 1.6);
-  }
-  for (let i = 0; i < PWD * PHT; i++) if (PACK[i]) {
-    packTone[i] = tone2[i] < 0 ? 1 : tone2[i];
-    tone2[i] = 1;
-  }
-  inflate((i) => PACK[i] === 1, PWD, PHT, pkN.x, pkN.y, 2, 2.4);
-  for (let i = 0; i < PWD * PHT; i++) {
-    pkN.x[i] = pkN.x[i] > 0.34 ? 0.5 : pkN.x[i] < -0.34 ? -0.5 : 0;
-    pkN.y[i] = pkN.y[i] > 0.4 ? 0.5 : pkN.y[i] < -0.4 ? -0.5 : 0;
-  }
-  const PACKC = [1710880, 2763827, 4672083];
+  for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (tone2[y * PWD + x] >= 0 && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) tone2[y * PWD + x] = 1;
   const mask = new Uint8Array(PWD * PHT), tmp = new Uint8Array(PWD * PHT), pn = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) }, pc = new Int32Array(PWD * PHT), pa = new Uint8Array(PWD * PHT);
   const under = new Uint8Array(PWD * PHT);
   for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
@@ -22483,7 +22439,7 @@ function createBike() {
   }
   const GX0 = 130, GX1 = 212, GY0 = 112, GY1 = 152, GW = GX1 - GX0, seenGap = new Uint8Array(GW * (GY1 - GY0));
   let poseKey = -1;
-  const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0], body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
+  const stat = { loose: 0, filled: 0, size: 0, body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
   function poncho(pose) {
     if (pose === poseKey) return;
     poseKey = pose;
@@ -22698,7 +22654,7 @@ function createBike() {
   };
   const gc = /* @__PURE__ */ new Map();
   for (let i = 0; i < BODY2.col.length; i++) if (BODY2.g[i] === 2 && BODY2.col[i] >= 0) gc.set(BODY2.col[i], (gc.get(BODY2.col[i]) || 0) + 1);
-  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 8165994, cloth: CLOTH[1], pack: PACKC[1] };
+  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 8165994, cloth: CLOTH[1] };
   const heave = (tau) => {
     const D = fract(tau) * PTOT;
     return 0.55 * Math.sin(TAU26 * KB * tau) * (0.4 + 0.8 * nP(fract(tau) * per4, per4, 62)) + 0.8 * kick(since(D, FW[0] - W / 2)) + 0.8 * kick(since(D, RW[0] - W / 2));
@@ -22713,7 +22669,6 @@ function createBike() {
     },
     ponchoSize: [PWD, PHT],
     under,
-    pack: PACK,
     /** @param {number} tau */
     draw(tau) {
       const b = heave(tau), lag = heave(fract(tau - 0.09 / T) + (tau < 0.09 / T ? 0 : 0)), bodyDy = Math.round(b), riderDy = Math.round(0.9 * lag + 0.35 * Math.sin(TAU26 * KB * tau - 0.9));
@@ -22750,15 +22705,6 @@ function createBike() {
         const i = y * PWD + x;
         if (mask[i]) put(x + PX0, y + PY0 - riderDy, pc[i], pn.x[i], pn.y[i], 0, pa[i]);
       }
-      const torso = 0.9 * lag + 0.35 * Math.sin(TAU26 * KB * tau - 0.9), late = 0.9 * heave(fract(tau - 0.4 / T)) + 0.35 * Math.sin(TAU26 * KB * tau - 0.9 - Math.PI);
-      const packDy = riderDy + clamp2(Math.round(torso + 0.6 * (late - torso)) - riderDy, -2, 2);
-      const packDx = Math.round(-0.75 * clamp2((gustAt(fract(tau)) - 0.95) / 0.4));
-      Z2(Z_PACK);
-      for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
-        const i = y * PWD + x;
-        if (PACK[i]) put(x + PX0 + packDx, y + PY0 - packDy, PACKC[packTone[i]], pkN.x[i], pkN.y[i]);
-      }
-      stat.pack = [packDx, packDy - riderDy];
       Z2(Z_RIDER);
       seenGap.fill(0);
       for (let y = GY0; y < GY1; y++) for (let x = GX0; x < GX1; x++) {
@@ -23252,7 +23198,6 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     ["wheel", `\u03B8 = 2\u03C0\xB7fract(${REV}\u03C4)`, (s) => `${String(Math.round(fract(REV * s.tau) * 360) % 360).padStart(3, " ")}\xB0 \xB7 ${(REV / T).toFixed(2)}rps`, "\uBC14\uD034 \uD68C\uC804 (\uBBF8\uB044\uB7FC \uC5C6\uC74C, \uBC14\uD034\uC0B4 10\uAC1C)"],
     ["body", "round(.55 sin 2\u03C0\xB7288\u03C4\xB7n + .8\xB7kick)", (s) => `${sg(s.st.body)}dot`, "\uCC28\uCCB4 \uCD9C\uB801\uC784 (\uC5D4\uC9C4 \uB5A8\uB9BC + \uC774\uC74C\uB9E4)"],
     ["rider", "body(t \u2212 0.09s)", (s) => `${sg(s.st.rider)}dot`, "\uB77C\uC774\uB354\uB294 \uD55C \uBC15\uC790 \uB2A6\uAC8C"],
-    ["pack", "torso + .6\xB7(torso(t \u2212 .40s) \u2212 torso)", (s) => `${sg(s.st.pack[0])}, ${sg(s.st.pack[1])}dot`, "\uBC30\uB0AD\uC740 \uBAB8\uD1B5\uBCF4\uB2E4 \uBC18 \uBC15\uC790 \uB2A6\uAC8C (\uAC00\uB85C, \uC138\uB85C: \uBAB8\uD1B5 \uAE30\uC900)"],
     ["bump", "e^(\u22127\u0394)\xB7sin 2\u03C0(3.2\u0394)", (s) => `\uC55E ${s.st.bump.f[0].toFixed(1)}s \xB7 \uB4A4 ${s.st.bump.r[0].toFixed(1)}s`, "\uC774\uC74C\uB9E4 \uB118\uC740 \uB4A4 \uC9C0\uB09C \uC2DC\uAC04"],
     ["flap", `pose = \u230A\u03C4\xB7${POSES2}\u230B`, (s) => `#${String(s.st.pose).padStart(4, "0")}/${POSES2}`, "\uD310\uCD08 \uC790\uC138 (\uCD08\uB2F9 15\uC7A5, \uB5A8\uC5B4\uC9C4 \uB3C4\uD2B8 0)"],
     ["gust", ".70 + .65\xB7n(\u03C4\xB715)", (s) => f2(s.w.g), "\uB3CC\uD48D (\uD310\uCD08\xB7\uC5B5\uC0C8\uAC00 \uAC19\uC774 \uBC1B\uB294\uB2E4)"],
@@ -23266,7 +23211,7 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     ["sky", "SKY[7] (\uC9C0\uD3C9\uC120 \uC704)", () => "SW" + hex(SWATCH.sky), "\uB178\uC744"],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmssS(bgm.currentTime || 0)} / ${mmss(TICKS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "tick", "road", "wheel", "body", "rider", "pack", "bump", "flap", "gust", "sway", "layer", "near", "sound"]);
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "tick", "road", "wheel", "body", "rider", "bump", "flap", "gust", "sway", "layer", "near", "sound"]);
   con.innerHTML = `<span class="c">// riding.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 3 (\uB4A4 \uD48D\uACBD\xB7\uC624\uD1A0\uBC14\uC774\xB7\uC55E \uC5B5\uC0C8) \xB7 \uBC14\uD034 ${REV}\uBC14\uD034/\uB8E8\uD504 \xB7 \uC774\uC74C\uB9E4 ${SEAMS.length} \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: 1920\xD71080 \uD654\uBA74 = 384\xD7216 \uB3C4\uD2B8 \xD75 (\uB2E4\uB978 \uD654\uBA74\uC740 \uCE78\uC5D0 \uB9DE\uCD98 \uD504\uB808\uC784, \uC704 frame \uC904) \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>
 <span class="c">// \uAE38 \uAE30\uB85D</span>

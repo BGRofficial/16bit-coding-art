@@ -132,7 +132,6 @@ export function createUI({ app, ctl, bike, colors, fit = () => null }) {
     ['wheel',  `θ = 2π·fract(${REV}τ)`,                      (s) => `${String(Math.round(fract(REV * s.tau) * 360) % 360).padStart(3, ' ')}° · ${(REV / T).toFixed(2)}rps`, '바퀴 회전 (미끄럼 없음, 바퀴살 10개)'],
     ['body',   'round(.55 sin 2π·288τ·n + .8·kick)',         (s) => `${sg(s.st.body)}dot`,                                       '차체 출렁임 (엔진 떨림 + 이음매)'],
     ['rider',  'body(t − 0.09s)',                            (s) => `${sg(s.st.rider)}dot`,                                      '라이더는 한 박자 늦게'],
-    ['pack',   'torso + .6·(torso(t − .40s) − torso)',       (s) => `${sg(s.st.pack[0])}, ${sg(s.st.pack[1])}dot`,              '배낭은 몸통보다 반 박자 늦게 (가로, 세로: 몸통 기준)'],
     ['bump',   'e^(−7Δ)·sin 2π(3.2Δ)',                       (s) => `앞 ${s.st.bump.f[0].toFixed(1)}s · 뒤 ${s.st.bump.r[0].toFixed(1)}s`, '이음매 넘은 뒤 지난 시간'],
     ['flap',   `pose = ⌊τ·${POSES}⌋`,                        (s) => `#${String(s.st.pose).padStart(4, '0')}/${POSES}`,           '판초 자세 (초당 15장, 떨어진 도트 0)'],
     ['gust',   '.70 + .65·n(τ·15)',                          (s) => f2(s.w.g),                                                   '돌풍 (판초·억새가 같이 받는다)'],
@@ -146,7 +145,7 @@ export function createUI({ app, ctl, bike, colors, fit = () => null }) {
     ['sky',    'SKY[7] (지평선 위)',                          () => 'SW' + hex(SWATCH.sky),                                       '노을'],
     ['sound',  `t mod ${BGM_SECONDS.toFixed(2)}`,               () => (bgmMissing ? '없음' : `${mmssS(bgm.currentTime || 0)} / ${mmss(TICKS)}`), `곡 한 바퀴 = 그림 ${BGM_LOOPS}바퀴 (1배속에서 그림이 소리를 따라감)`],
   ];
-  const NO_FLASH = new Set(['τ', 'tick', 'road', 'wheel', 'body', 'rider', 'pack', 'bump', 'flap', 'gust', 'sway', 'layer', 'near', 'sound']);
+  const NO_FLASH = new Set(['τ', 'tick', 'road', 'wheel', 'body', 'rider', 'bump', 'flap', 'gust', 'sway', 'layer', 'near', 'sound']);
   con.innerHTML =
     `<span class="c">// riding.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 3 (뒤 풍경·오토바이·앞 억새) · 바퀴 ${REV}바퀴/루프 · 이음매 ${SEAMS.length} · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +

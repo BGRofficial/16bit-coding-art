@@ -72,3 +72,10 @@ HANDOVER EARLY (min 36/90, 40 %): the work asked for is complete and recorded; t
 - v1.5.3 page: ♪ button / M / ?bgm=0 / autoplay → ♪대기 → first input; the integer tick follows bgm.currentTime at 1× (jump > 15 ticks, else 1 tick a frame when ≥ 2 off); bgmSeek on scrub, arrows, back to 1×; console row `sound`; build-single re-points <audio> for dist/, make-app takes the mp3 name and keeps the thumbnail link
 - checks: dist `?ui=0&fit=1920x1080&bgm=0` t=0/60/120 0 px different from v1.4; mp3 decodes to exactly 7,938,000 samples (m4a +48 AAC padding); wrap step 0.003
 - still open: not heard by a person; most of the scene sound is under 300 Hz (phone speakers); the song now ends and restarts every 3 min (0.6 s gap) instead of a seamless loop
+
+## v1.6 · 2026-12-23 · 사용자 "가방을 삭제해줘. 가방만 고정되어 있어서 어색해"
+- cause: the v1.1 pack is its own plane that only bobs 0–2 px with the torso, and `packSoft` damped the cloth around it by up to 65 %, so the back edge travelled 1–3 px a loop while the hem flaps several px
+- v1.6.1 removed: pack plane, PACKC/packTone/pkN, Z_PACK, packSoft/packAt damping in `sway`, `stat.pack`, `swatch.pack`, console row `pack`
+- v1.6.2 back line: the poncho part (raw[2]) is cleared left of `backX(y)` for y 99–117 (collar end 168.5 → waist 154.5, 2 px bow; the first try with a 1 px bow read as a straight tent line). Old pack area keeps tone 1 (no strap lines). 0–4 px cleared a row
+- checks: 1920x1080 t=0/12/47/90/120 differ from v1.5 only in x 143–176 × y 95–131 (230–285 px) + road shadow 1–6 px; t=180 = t=0; poncho 2,700 poses 1 piece / 0 holes / 0 lone px, seam change 93 (median 100); gaps 0 over 1,200 frames; back edge travel rows 104–116: 3–5 px (was 1–3); dist and app = source (t=0/47); history v1.5 file = v1.5 (t=0)
+- still open: the back is a plain 12x18-dot cloth plane (no folds — a fold line there would read as a strap); the back line is my guess, the reference has no back without the pack
