@@ -31,6 +31,7 @@
 //         그 아래 = 기본 화면처럼 가장 빈 곳에 가지를 하나씩 불규칙하게(아래로 갈수록 바깥으로 펼침). 선물 상자를 32비트풍으로 세밀하게(card_below.js)
 // v-1.19: 아래 장면에서 밝은 솔잎 끝은 화면 높이 30 %, 어두운 솔잎 끝은 40 %까지만(휴대폰 세로·데스크톱 가로 모두, 가지 모양 그대로, 아랫단·상자도 그만큼 올라감)
 // v-1.20: 아래 장면에서 밝은 솔잎이 양끝 위로 갈수록 많아지게(card_below.js FRONT·CORNER)
+// v-1.21: 아래 장면 밝은 솔잎을 사용자가 휴대폰 화면에 그린 칸대로: 오른쪽 위 삼각형 +70 %·가운데 위 삼각형 +40 % 더, 왼쪽 위 −30 %(card_below.js ACCENT)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';

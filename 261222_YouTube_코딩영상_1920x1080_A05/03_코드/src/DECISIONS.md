@@ -287,3 +287,22 @@
   fade read as a checker band; no fade read as a straight cut). Separate RNG seeds (7070/7171) so the fill sequence is unchanged.
   Result: top 10 % band portrait 90/81/28/67/95 %, landscape 78/86/69/72/99 %; bright area 12.6–13.2 % → 15.7–16.3 %; caps hold
   (landscape bright 28.1 %, dark 37.8 %; portrait H 600–820 bright 25.7–29.3 %, dark 38.2–39.0 %).
+- **Card v-1.21 (bright needles by the user's drawn regions):** the user drew a red and a blue triangle on an iPhone
+  screenshot of the below scene and asked, marked as a priority edit: red (top right) "+70 % bright needles, sparsely",
+  left "−30 %, slightly, sparse", blue (top centre, apex at the top middle) "+40 %". Interpretation (mine, doubt medium):
+  % = relative change of the share of the region covered by bright (front, `bplay`) needles; regions are stored as
+  fractions of W and H (measured on the screenshot: the art was 360 × 634 dots), so landscape uses the same relative
+  places (the user asked in v-1.19 that desktop follow the phone). Red/blue (`paintAccents`): short front branches
+  (50–90 K) are added one by one, each placed at the sparsest of 24 random candidate spots (bright share within 18 K) and
+  grown outward from the trunk so a red branch does not reach into blue; a branch is rejected if it pushes the other
+  triangle more than 1.5 points past its goal or its own past goal + 1.5. Goal = v-1.20 share × 1.7 / × 1.4, capped at
+  90 % (on the user's height the red triangle was 58.8 %, so +70 % would need 100 % — a solid fill, not "sparse").
+  Left (`thinLeft`): every front play pixel now records the branch that drew it (`OWN`: fill branches by diffing the
+  play rectangle around each branch, corner branches by repainting each alone and matching the final pixel); front
+  branches with ≥ 60 % of their visible pixels inside the left box are demoted whole, in hash order, until the box
+  holds 70 % of its v-1.20 bright pixels — their visible pixels move to `bmid` with the same-rank MIDN colour. The first
+  try moved single pixels in value-noise order and broke the needle strokes into static, so whole branches it is. The
+  continued base-tree branches are never demoted (the seam with the base screen stays the same).
+  Result on the user's height (634): red 58.8 → 90.6 % (×1.54, capped), blue 21.4 → 31.0 % (×1.45), left 68.7 → 47.6 %
+  (×0.69); by rendered luminance ≥ 50: ×1.55 / ×1.46 / ×0.80. Landscape: red 80.6 → 90.5, blue 53.4 → 75.4, left ×0.68.
+  Other heights 600–820: blue ×1.41–1.45, left ×0.68–0.70, red reaches the 90 % cap. Bake 0.4 → 0.45–0.55 s.

@@ -24,10 +24,13 @@
 //   + "핸드폰 화면뿐만 아니라 데스크탑에도 같이 적용해줘": 세로·가로 모두. 솔잎 끝이 내려오는 높이를 막음 — 밝은 솔잎(앞 가지) 화면 높이 30 %, 어두운 솔잎(뒤 가지·트리 속) 40 % (FILLP·capAt). 아랫단·상자도 그만큼 올라감
 // v-1.20 (사용자 "밝은 솔잎은 양끝 상단으로 갈수록 많아지게 배치해줘"): 빈 곳 채우기 가지가 밝은 가지가 될 몫을 자리마다 다르게(FRONT·frontAt: 가운데 아래 적게 … 양끝 위 많이)
 //   + 양끝 위에 밝은 가지를 더 놓음(CORNER·paintCorners, 맨 위는 세로 결로 성기게 해 기본 화면과 맞닿는 줄이 곧게 잘리지 않음). 30 %·40 % 선은 그대로
+// v-1.21 (사용자가 휴대폰 아래 장면 화면에 빨간·파란 삼각형을 그려 줌, "[우선 편집] 붉은색 삼각형 영역엔 밝은 솔잎을 더 듬성듬성 추가(전체 비율 +70%),
+//   왼쪽에 밝은 솔잎은 살짝만 줄여서 듬성듬성(-30%), 파란 삼각형 영역에는 밝은 솔잎(+40%) 조금 더"): ACCENT·paintAccents·thinLeft.
+//   빨간·파란 = 작은 앞 가지를 가장 성긴 자리부터 하나씩 더해 몫을 ×1.7·×1.4까지(90 %가 끝), 왼쪽 위 = 앞 가지를 통째로 어두운 가지로 바꿔 ×0.7
 // 빛·그늘은 칠하지 않고(면 방향 + 가림 ao만) 엔진이 계산한다(마루에 번진 따뜻한 빛 점 조명은 card_hi.js가 넣음)
 import { PixelBuf } from './engine/pixelcore.js';
 import { W, H, PORT, clamp, hash, rng, mix, sstep } from './period.js';
-import { paintTreeBelow, paintBranchesBelow, ZB, MIDN } from './tree.js';
+import { paintTreeBelow, paintBranchesBelow, ZB, MIDN, NEEDLE } from './tree.js';
 
 /** 사진 한 칸(512칸 기준) = 도트. 가로 화면은 높이, 세로 화면은 너비에 맞춤 */
 const K = (PORT ? W : H) / 512;
@@ -83,6 +86,29 @@ const capAt = (cap, x) => {
  * e = 가운데 0 … 양끝 1, v = 밝은 선(capAt) 0 … 맨 위 1 → 몫 = base + top·v + side·e^pe·(½ + ½v): 가운데 아래 .1 · 가운데 위 .22 · 양끝 위 .92.
  * v-1.19까지는 어디서나 .4 (그래서 밝은 솔잎이 가운데 위에 몰리고 양끝 위는 성겼음: 세로 화면 맨 윗줄 양끝 11 %·17 %) */
 export const FRONT = { base: 0.1, top: 0.12, side: 0.7, pe: 1.2 };
+/** v-1.21 (사용자가 휴대폰 아래 장면 화면에 삼각형을 그려 줌, "[우선 편집] 붉은색 삼각형 영역엔 밝은 솔잎을 더 듬성듬성 추가(전체 비율 +70%) 해주고
+ * 왼쪽에 밝은 솔잎은 살짝만 줄여서 듬성듬성(-30%) 나올수 있게 해줘. 파란 삼각형 영역에는 밝은 솔잎(+40%) 조금 더 추가해줘"):
+ * 꼭짓점은 화면 너비·높이 비율(스크린샷에서 잼, 가로 화면도 같은 비율 자리). red = 오른쪽 위, blue = 가운데 위(맨 위 가운데가 꼭짓점), left = 왼쪽 위 네모(파란 삼각형 뺌).
+ * 몫 = 그 칸에서 밝은 솔잎(앞 가지 play)이 덮는 비율. red·blue는 v-1.20 몫 × (1 + gain)까지 작은 앞 가지를 하나씩 더함(넘치면 max까지):
+ * 가지마다 후보 자리 cand개 중 밝은 솔잎이 가장 성긴 곳(반지름 rad 안 몫이 가장 작은 곳)에 놓아 한곳에 몰리지 않고 듬성듬성. 길이 len + lenR·무작위(K)로 짧게.
+ * 가지는 고른 자리에서 바깥쪽(몸통 반대)으로 뻗고, 빨간 삼각형에 더한 가지가 파란 삼각형으로 넘어가 그 몫을 spill 넘게 넘기면 안 놓음(파란 쪽 +40 %를 지킴, 반대도).
+ * left는 v-1.20 몫의 drop(30 %)만큼 밝은 가지를 통째로 어두운 가지로 바꿈: 그 칸에 대부분(inside 이상) 들어 있는 앞 가지(빈 곳 채우기·양끝 위 가지)를
+ * 무작위 순서로 골라, 그 가지에서 보이는 도트를 뒤 가지 층(bmid)에 같은 단계의 어두운 색(MIDN)으로 옮김 → 가지 모양은 그대로, 밝은 가지가 듬성듬성 남음.
+ * (처음엔 도트를 얼룩으로 골라 옮겼는데 솔잎 결이 깨져 잡음처럼 보였음) 기본 화면에서 이어 그린 가지는 그대로(맞닿는 줄이 안 바뀌게) */
+export const ACCENT = {
+  red: { tri: [[0.606, 0.014], [0.983, 0.013], [0.922, 0.3]], gain: 0.7 },
+  blue: { tri: [[0.508, 0.013], [0.217, 0.21], [0.703, 0.18]], gain: 0.4 },
+  left: { x: 0.3, y: 0.33, drop: 0.3, inside: 0.6 },
+  max: 0.9, len: 50, lenR: 40, cand: 24, rad: 18, tries: 160, spill: 0.015,
+};
+/** 점 (화면 비율 u, v)이 삼각형 안인지 @param {number[][]} t @param {number} u @param {number} v */
+const inTri = (t, u, v) => {
+  const s = (/** @type {number[]} */ a, /** @type {number[]} */ b) => (u - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (v - b[1]);
+  const d1 = s(t[0], t[1]), d2 = s(t[1], t[2]), d3 = s(t[2], t[0]);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+};
+/** 왼쪽 위 칸인지 (아래 장면 도트) @param {number} x @param {number} y */
+const inLeft = (x, y) => x < W * ACCENT.left.x && y < H * ACCENT.left.y && !inTri(ACCENT.blue.tri, x / W, y / H);
 /** @param {number} x @param {number} y (가지 가운데) */
 const frontAt = (x, y) => {
   const e = Math.abs(x - W / 2) / (W / 2), v = clamp(1 - y / capAt(FILLP.bright, x));
@@ -111,19 +137,165 @@ function paintCorners(play) {
     list.push({ pts, seed: 8000 + list.length, len: 0.85 + 0.3 * R(), layer: /** @type {'play'} */ ('play') });
     k++;
   }
-  // 맨 위 fade·K 줄은 세로 결 무늬로 차츰 성기게 → 화면이 내려가는 동안 기본 화면 아래 끝과 맞닿는 줄이 곧게 잘려 보이지 않음
-  const tmp = new PixelBuf(W, H), F = CORNER.fade * K;
+  stampFront(play, list);
+  const tmp = /** @type {PixelBuf} */ (TMP);
+  list.forEach((br, j) => {                                                         // v-1.21: 어느 가지 도트인지 (나중 가지가 이김)
+    tmp.clear(); paintBranchesBelow(tmp, [br]);
+    const pad = 60 * K, xs = br.pts.map((p) => p[0]), ys = br.pts.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
+    for (let y = Math.max(0, Math.floor(Math.min(...ys) - pad)); y < Math.min(H, Math.ceil(Math.max(...ys) + pad)); y++) for (let x = x0; x < x1; x++) {
+      const i = y * W + x, o = i * 4;
+      if (!tmp.aux[o] || tmp.aux[o] !== play.aux[o]) continue;
+      if (tmp.albedo[o] === play.albedo[o] && tmp.albedo[o + 1] === play.albedo[o + 1] && tmp.albedo[o + 2] === play.albedo[o + 2]) OWN[i] = 10000 + j;
+    }
+  });
+  return list.length;
+}
+/** 앞 가지들을 임시 버퍼에 그려 play에 옮김. 맨 위 fade·K 줄은 세로 결 무늬로 차츰 성기게 → 화면이 내려가는 동안 기본 화면 아래 끝과 맞닿는 줄이
+ * 곧게 잘려 보이지 않음. 앞에 있는 것(이어 그린 볼 등)은 그대로. dry면 옮기지 않고 새로 밝아질 도트 번호만 셈(v-1.21)
+ * @param {PixelBuf} play @param {any[]} list @param {boolean} [dry] @returns {number[]} 새로 밝아진(dry면 밝아질) 도트 번호 */
+function stampFront(play, list, dry = false) {
+  const tmp = TMP || (TMP = new PixelBuf(W, H)), F = CORNER.fade * K, pad = 60 * K;
+  tmp.clear();
   paintBranchesBelow(tmp, list);
-  const tm = tmp.mat, pm = tm ? play.needMat() : null;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const xs = list.flatMap((b) => b.pts.map((/** @type {number[]} */ p) => p[0])), ys = list.flatMap((b) => b.pts.map((/** @type {number[]} */ p) => p[1]));
+  const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+  const tm = tmp.mat, pm = tm && !dry ? play.needMat() : null, lit = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const i = (y * W + x) * 4, z = tmp.aux[i];
     if (!z || (y < F && 0.7 * hash(x, 77) + 0.3 * hash(x * 991 + y, 78) > y / F)) continue;   // 세로 줄 결로 성기게(솔잎 끝처럼)
     const d = play.aux[i];
-    if (d && d < z) continue;                                                       // 앞에 있는 것(이어 그린 볼 등)은 그대로
+    if (d && d < z) continue;
+    if (!d) lit.push(i >> 2);
+    if (dry) continue;
     for (let c = 0; c < 4; c++) { play.albedo[i + c] = tmp.albedo[i + c]; play.aux[i + c] = tmp.aux[i + c]; }
     if (tm && pm) { pm[i >> 1] = tm[i >> 1]; pm[(i >> 1) + 1] = tm[(i >> 1) + 1]; }
   }
-  return list.length;
+  return lit;
+}
+/** @type {PixelBuf | null} 임시 버퍼 (한 번 만들어 다시 씀) */ let TMP = null;
+/** v-1.21: play 도트마다 그것을 그린 앞 가지 번호 (−1 = 기본 화면에서 이어 그린 것 등, 바꾸지 않음). 빈 곳 채우기 = added, 양끝 위 = 10000 + 차례 */
+let OWN = new Int32Array(0);
+/** 가지 하나를 그리기 전 play 범위를 적어 두고(before), 그린 뒤 바뀐 도트를 그 가지 것으로 (after) */
+const own = {
+  /** @type {{ x0: number, y0: number, x1: number, y1: number, alb: Uint8Array, aux: Uint8Array } | null} */ snap: null,
+  /** @param {PixelBuf} play @param {number[][]} pts */
+  before(play, pts) {
+    const pad = 60 * K, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), x1 = Math.min(W, Math.ceil(Math.max(...xs) + pad));
+    const y0 = Math.max(0, Math.floor(Math.min(...ys) - pad)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + pad));
+    const n = Math.max(0, x1 - x0) * Math.max(0, y1 - y0), alb = new Uint8Array(n * 4), aux = new Uint8Array(n * 4);
+    for (let y = y0, k = 0; y < y1; y++, k += (x1 - x0) * 4) { const o = (y * W + x0) * 4; alb.set(play.albedo.subarray(o, o + (x1 - x0) * 4), k); aux.set(play.aux.subarray(o, o + (x1 - x0) * 4), k); }
+    this.snap = { x0, y0, x1, y1, alb, aux };
+  },
+  /** @param {PixelBuf} play @param {number} id */
+  after(play, id) {
+    const S = this.snap; if (!S) return;
+    for (let y = S.y0, k = 0; y < S.y1; y++) for (let x = S.x0; x < S.x1; x++, k += 4) {
+      const o = (y * W + x) * 4;
+      if (!play.aux[o]) continue;
+      let ch = false;
+      for (let c = 0; c < 4 && !ch; c++) ch = play.albedo[o + c] !== S.alb[k + c] || play.aux[o + c] !== S.aux[k + c];
+      if (ch) OWN[o >> 2] = id;
+    }
+    this.snap = null;
+  },
+};
+/** v-1.21: 빨간·파란 삼각형에 작은 앞 가지를 하나씩 더해 밝은 솔잎 몫을 v-1.20의 (1 + gain)배까지 (ACCENT). 놓은 가지 수와 몫(전·후)을 돌려줌
+ * @param {PixelBuf} play */
+function paintAccents(play) {
+  const S = SPOT, R = rng(PORT ? 7373 : 7272), oy = S.trunkY - 40 * K, rad = ACCENT.rad * K;
+  /** 칸 = 삼각형 안 도트 번호 @param {number[][]} tri */
+  const cellsOf = (tri) => {
+    const xs = tri.map((p) => p[0] * W), ys = tri.map((p) => p[1] * H), out = [];
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(H, Math.ceil(Math.max(...ys))); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(W, Math.ceil(Math.max(...xs))); x++) if (inTri(tri, (x + 0.5) / W, (y + 0.5) / H)) out.push(y * W + x);
+    return out;
+  };
+  const reg = { red: cellsOf(ACCENT.red.tri), blue: cellsOf(ACCENT.blue.tri) };
+  const inReg = { red: new Uint8Array(W * H), blue: new Uint8Array(W * H) };
+  for (const k of /** @type {const} */ (['red', 'blue'])) for (const i of reg[k]) inReg[k][i] = 1;
+  const lit = (/** @type {number[]} */ cells) => { let c = 0; for (const i of cells) if (play.aux[i * 4]) c++; return c; };
+  const before = { red: lit(reg.red) / reg.red.length, blue: lit(reg.blue) / reg.blue.length };
+  const goal = { red: Math.min(ACCENT.max, before.red * (1 + ACCENT.red.gain)), blue: Math.min(ACCENT.max, before.blue * (1 + ACCENT.blue.gain)) };
+  let n = 0;
+  for (const key of /** @type {const} */ (['red', 'blue'])) {
+    const cells = reg[key], other = key === 'red' ? 'blue' : 'red';
+    /** 반지름 rad 안 밝은 몫 (2칸마다 하나씩 봄) @param {number} cx @param {number} cy */
+    const local = (cx, cy) => {
+      let a = 0, b = 0;
+      for (let y = Math.max(0, Math.round(cy - rad)); y < Math.min(H, cy + rad); y += 2) for (let x = Math.max(0, Math.round(cx - rad)); x < Math.min(W, cx + rad); x += 2) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 > rad * rad) continue;
+        b++; if (play.aux[(y * W + x) * 4]) a++;
+      }
+      return a / Math.max(1, b);
+    };
+    let have = lit(cells), haveO = lit(reg[other]);
+    for (let t = 0; t < ACCENT.tries && have < goal[key] * cells.length; t++) {
+      let bx = 0, by = 0, bv = 2;
+      for (let c = 0; c < ACCENT.cand; c++) {
+        const i = cells[Math.floor(R() * cells.length)], x = i % W, y = Math.floor(i / W), v = local(x, y) + 0.04 * R();
+        if (v < bv) { bv = v; bx = x; by = y; }
+      }
+      const a = Math.atan2(by - oy, bx - S.cx) + (R() - 0.5) * 1.3, L = (ACCENT.len + ACCENT.lenR * R()) * K, bend = (R() - 0.5) * 16, len = 0.7 + 0.25 * R();
+      const dx = Math.cos(a), dy = Math.sin(a), pts = [];
+      for (let j = 0; j < 4; j++) { const g = j / 3 - 0.5, b = bend * (1 - 4 * g * g); pts.push([bx + dx * L * (g + 0.35) - dy * b, by + dy * L * (g + 0.35) + dx * b]); }   // 고른 자리에서 바깥쪽으로 뻗음
+      const top = Math.min(...pts.map((p) => p[1]));
+      if (top < CORNER.top * K) for (const p of pts) p[1] += CORNER.top * K - top;
+      const lo = pts.reduce((m, p) => (p[1] > m[1] ? p : m)), ob = lo[1] + FILLP.reach * K - capAt(FILLP.bright, lo[0]);
+      if (ob > 40 * K) continue;
+      if (ob > 0) for (const p of pts) p[1] -= ob;
+      const br = [{ pts, seed: 9600 + n, len, layer: 'play' }];
+      const add = stampFront(play, br, true);
+      let gain = 0, spill = 0;
+      for (const i of add) { if (inReg[key][i]) gain++; if (inReg[other][i]) spill++; }
+      if (!gain || (haveO + spill) / reg[other].length > goal[other] + ACCENT.spill) continue;   // 다른 삼각형 몫을 넘기면 안 놓음
+      if ((have + gain) / cells.length > goal[key] + ACCENT.spill) continue;                       // 제 몫을 크게 넘겨도 다른 자리로
+      stampFront(play, br);
+      have += gain; haveO += spill; n++;
+    }
+  }
+  return { n, before, goal, after: { red: lit(reg.red) / reg.red.length, blue: lit(reg.blue) / reg.blue.length } };
+}
+/** v-1.21: 왼쪽 위 칸의 밝은 솔잎이 base(v-1.20 도트 수)의 (1 − drop)이 될 때까지 앞 가지를 통째로 어두운 가지로 (ACCENT.left)
+ * @param {PixelBuf} mid @param {PixelBuf} play @param {number} base @returns {{ before: number, after: number, moved: number, branches: number }} */
+function thinLeft(mid, play, base) {
+  const A = ACCENT.left, inC = new Map(), all = new Map();
+  let now = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (!play.aux[i * 4]) continue;
+    const L = inLeft(x, y), id = OWN[i];
+    if (L) now++;
+    if (id < 0) continue;
+    all.set(id, (all.get(id) || 0) + 1);
+    if (L) inC.set(id, (inC.get(id) || 0) + 1);
+  }
+  const want = Math.max(0, now - Math.round(base * (1 - A.drop)));
+  const cand = [...inC.keys()].filter((id) => inC.get(id) / all.get(id) >= A.inside).sort((p, q) => hash(p, 4303) - hash(q, 4303));
+  /** @type {Set<number>} */ const pick = new Set();
+  let moved = 0;
+  for (const id of cand) {
+    if (moved >= want) break;
+    const c = inC.get(id);
+    if (moved + c > want + Math.max(150, want * 0.08)) continue;                     // 크게 넘치는 가지는 건너뜀 (작은 것으로)
+    pick.add(id); moved += c;
+  }
+  const mm = mid.needMat(), pmat = play.mat, zb = Math.round(ZB.mid * 255);
+  for (let i = 0; i < W * H; i++) {
+    if (!pick.has(OWN[i]) || !play.aux[i * 4]) continue;
+    const o = i * 4, r = play.albedo[o], g = play.albedo[o + 1], b = play.albedo[o + 2];
+    let best = 0, bd = 1e9;                                                         // 가장 가까운 솔잎 색 단계 → 뒤 가지 같은 단계
+    for (let k = 0; k < NEEDLE.length; k++) { const c = NEEDLE[k], d = Math.abs(r - (c >> 16)) + Math.abs(g - ((c >> 8) & 255)) + Math.abs(b - (c & 255)); if (d < bd) { bd = d; best = k; } }
+    const c = bd > 90 ? (r << 16) | (g << 8) | b : MIDN[Math.round((best * (MIDN.length - 1)) / (NEEDLE.length - 1))];   // 솔잎 색이 아니면(하얀 끝) 그대로
+    mid.albedo[o] = c >> 16; mid.albedo[o + 1] = (c >> 8) & 255; mid.albedo[o + 2] = c & 255; mid.albedo[o + 3] = play.albedo[o + 3];
+    for (let k = 0; k < 4; k++) mid.aux[o + k] = play.aux[o + k];
+    mid.aux[o] = zb; mm[i * 2] = 0; mm[i * 2 + 1] = 0;
+    for (let k = 0; k < 4; k++) { play.albedo[o + k] = 0; play.aux[o + k] = 0; }
+    if (pmat) { pmat[i * 2] = 0; pmat[i * 2 + 1] = 0; }
+  }
+  return { before: now, after: now - moved, moved, branches: pick.size };
 }
 /** 트리 둥근 지붕 안인지 (아래 장면 좌표) @param {number} x @param {number} y */
 const inDome = (x, y) => {
@@ -171,7 +343,9 @@ function paintNeedles(mid, play) {
       const over = (front ? tip - Math.max(0, ob) : tip) - capAt(FILLP.dark, lo[0]);
       if (over > 0) for (const p of pts) p[1] -= over;
     }
+    if (front) own.before(play, pts);
     paintBranchesBelow(front ? play : mid, [{ pts, seed: 5000 + added, len: (0.8 + 0.35 * R()) * (1 - 0.15 * f), layer: front ? 'play' : 'mid' }]);
+    if (front) own.after(play, added);
     added++;
     // 이 가지가 닿은 칸만 다시 셈
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), pad = 45;
@@ -443,16 +617,21 @@ function paintGift(pb) {
 
 /**
  * 아래 장면을 굽는다 (기본 화면 굽기와 별개, 카드판에서 한 번)
- * @returns {{ layers: any[], bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number,i?:number,r?:number}[], spot: typeof SPOT, dots: number, cover: number, ms: number }}
+ * @returns {{ layers: any[], bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number,i?:number,r?:number}[], spot: typeof SPOT, dots: number, cover: number, accent: ReturnType<typeof paintAccents>, left: ReturnType<typeof thinLeft>, ms: number }}
  */
 export function bakeBelow() {
   const t0 = performance.now();
   const back = new PixelBuf(W, H), mid = new PixelBuf(W, H), play = new PixelBuf(W, H);
   // 맨 위 = 기본 화면 아래 끝에서 잘려 있던 가지·볼을 같은 씨앗으로 끝까지 이어 그림(v-1.18: 자르지 않음 — 기본 화면 솔잎이 그대로 내려옴,
   // 경계에 걸친 가로 화면 주황 볼도 숨기지 않고 그대로 이어서 내려가는 동안 볼이 잘려 보이지 않음. 아래 장면에 따로 놓는 장식은 없음)
+  OWN = new Int32Array(W * H).fill(-1);                    // v-1.21: play 도트의 주인 가지 (왼쪽 위 줄이기)
   paintTreeBelow(back, mid, play);
   const fill = paintNeedles(mid, play);                     // 그 아래 = 기본 화면 FILL과 같은 셈으로 불규칙하게
   paintCorners(play);                                       // v-1.20: 양끝 위에 밝은 솔잎(앞 가지)을 더
+  let baseL = 0;                                            // v-1.21: 왼쪽 위 밝은 솔잎 도트 수 (v-1.20 그대로일 때)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inLeft(x, y) && play.aux[(y * W + x) * 4]) baseL++;
+  const accent = paintAccents(play);                        // v-1.21: 사용자가 그린 빨간 삼각형 +70 %·파란 삼각형 +40 % 밝은 솔잎
+  const left = thinLeft(mid, play, baseL);                  //         왼쪽 위 밝은 솔잎 −30 % (어두운 솔잎으로)
   paintCarpet(mid);
   paintFloor(back);
   castShade(play, [mid, back]);
@@ -463,5 +642,5 @@ export function bakeBelow() {
   // 산타가 내려설 곳·상자 둘레에 퍼진 따뜻한 빛 (전구 빛이 마루에 고인 것, 심 없는 부드러운 빛)
   lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back.toLayer('bback', ZB.back, [1, 1], 0, H), mid.toLayer('bmid', ZB.mid, [1, 1], 0, H), play.toLayer('bplay', 0.45, [1, 1], 0, H)];
-  return { layers, bulbs: /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]), lights, spot: SPOT, dots: fill.added, cover: fill.cover, ms: performance.now() - t0 };
+  return { layers, bulbs: /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]), lights, spot: SPOT, dots: fill.added, cover: fill.cover, accent, left, ms: performance.now() - t0 };
 }
