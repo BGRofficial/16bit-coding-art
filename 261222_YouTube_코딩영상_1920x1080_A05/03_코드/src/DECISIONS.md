@@ -179,3 +179,15 @@
   drawn needle fringe over it. Bottom-scene bulb lights are added only while that band is on screen and the base
   LIGHTS are culled by camera y, keeping the pan under the 16-light budget (max 15 measured). The base bake hash is
   unchanged, and `dist/index.html` is not rebuilt again (a rebuild renders within run-to-run variance of the v1.5 file).
+- **Card v-1.15 (Santa rises above the centre ball; below scene redrawn from the user's photo):** the rise point `OUT`
+  is now computed from `BALLS[2]` (the cap top minus the hook length, i.e. the needles where the hook wire meets the
+  branch), and `createHi` takes the swing state so `rise/pop/hop/crouch` add `round(D[2])` while the ball is still
+  bobbing; the clip line and needle fringe follow that same y. `card_below.js` was rewritten to the photo's top-down
+  layout on a 512-unit grid scaled by `K = (portrait ? W : H) / 512`: a domed hem (`edgeAt(θ)` boundary) with two bulb
+  rings, small red/gold/silver balls and pinecones scattered with a minimum spacing (seeded), two satin bows, and two
+  gold bead garlands sagging between anchors on the rings; a herringbone floor (two plank sets on a sheared lattice,
+  every cell covered exactly once, checked for n = 3 and 4) darkened by tree shadow and vignette; a cream gift box as
+  a top rhombus plus two side faces with a ribbon cross that continues down the faces, a 13-dot gold snowflake grid
+  and a big bow. Bows needed a near-zero gloss and inward-facing "hole" normals; specular on flat normals had turned
+  the loops grey. One oak tone came out pink after palette quantization, so the plank colours carry less red. The
+  skirt from v-1.14 is gone (not in the photo); only a dark base peeks out. Light budget during the pan peaks at 15 (landscape) and 16 (portrait, at the limit, no warning).

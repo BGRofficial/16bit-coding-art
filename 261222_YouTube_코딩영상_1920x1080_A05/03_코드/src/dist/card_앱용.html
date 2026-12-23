@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.14 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.15 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.14</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 위에서 내려다본 트리 아랫단과 빨간 트리 스커트, 나무 마루 위의 선물 상자 하나가 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.15</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 위에서 내려다본 트리 아랫단(빨강·금·은 볼, 솔방울, 빨간 리본, 금 구슬 줄)과 헤링본 마루 위 크림색 선물 상자 하나가 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
@@ -14980,7 +14980,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.14";
+var CARD_VERSION = "v-1.15";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -23715,20 +23715,30 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
 }
 
 // card_below.js
-var TAU27 = Math.PI * 2;
+var K = (PORT ? W : H) / 512;
 var SPOT = (() => {
-  const cx = Math.round(W / 2), trunkY = Math.round(H * (PORT ? 0.06 : 0.08));
-  const hemY = Math.round(H * (PORT ? 0.44 : 0.43)), skirtY = hemY + Math.round(H * (PORT ? 0.05 : 0.07));
-  const bw = PORT ? 72 : 78, fh = PORT ? 34 : 36, td = PORT ? 26 : 28;
-  const landX = Math.round(W * (PORT ? 0.34 : 0.45)), gy1 = Math.round(H * (PORT ? 0.7 : 0.82));
-  return { cx, trunkY, hemY, skirtY, rx: Math.round(W * (PORT ? 0.74 : 0.62)), bw, fh, td, gx: landX + 22 + Math.round(bw / 2), gy1, landX, landY: gy1 + 1 };
+  const cx = Math.round(W / 2), trunkY = Math.round(H * (PORT ? 0.04 : 0.05));
+  const hemY = Math.round(H * (PORT ? 0.48 : 0.47)), BK = PORT ? 1.2 : 1;
+  const bw = Math.round(219 * K * BK), dh = Math.round(136 * K * BK), side2 = Math.round(74 * K * BK), top = hemY + Math.round(18 * K);
+  const box = { B: [cx + 4, top], L: [cx - bw / 2, top + dh / 2], R: [cx + bw / 2, top + dh / 2], F: [cx - 4, top + dh], side: side2 };
+  const landX = PORT ? Math.round(cx - bw * 0.3) : Math.round(cx - bw / 2 - 22);
+  const landY = PORT ? Math.round(top + dh / 2 + side2 + dh / 2 * (landX - box.L[0]) / (box.F[0] - box.L[0]) + 20) : Math.round(top + dh / 2 + side2 + 2);
+  return { cx, trunkY, hemY, rx: Math.round(W * 0.62), bw, dh, side: side2, top, box, gy1: top + dh + side2, landX, landY };
 })();
-var FLOOR = [4727563, 5187085, 4205070, 4993809, 4599311, 5453842];
-var FLOOR_GAP = 1772035;
-var FLOOR_LIT = 7354388;
-var SKIRT = { red: [6492176, 8655889, 9771029, 10689304], fur: [12629405, 14139285, 14994853, 15717535] };
-var BOX = { top: 12788254, topHi: 13707553, front: 9771029, side: 7540750, edge: 4326918 };
-var RIB = { lo: 10117155, mid: 13013049, hi: 15382107, top: 16567617 };
+var OAK = [5913632, 6439458, 5388316, 6834214, 6045216, 7097384];
+var OAK_GAP = 3810838;
+var OAK_DARK = 4599836;
+var OAK_LIT = 8675388;
+var FELT = [2759184, 3810326, 4861466];
+var PAPER = { top: 15259308, left: 14468764, right: 13415562, rim: 15918274, edge: 9074256 };
+var GOLDF = { hi: 14200928, lo: 11569724 };
+var SATIN = { hi: 14173242, mid: 11739167, lo: 8786968, dark: 6163472 };
+var BALL_K = {
+  red: { base: 10491932, hi: 13647944, lo: 5901328 },
+  gold: { base: 11439176, hi: 13939816, lo: 7229990 },
+  silver: { base: 10264222, hi: 14211798, lo: 5593178 }
+};
+var BEAD = { hi: 16178320, base: 13674580, lo: 9071152 };
 function hemAt(th, f4) {
   const S = SPOT, ry = S.hemY - S.trunkY;
   return [S.cx + S.rx * f4 * Math.cos(th), S.trunkY + ry * f4 * Math.sin(th)];
@@ -23741,18 +23751,18 @@ function hemBranches() {
   const n = 13;
   for (let i = 0; i < n; i++) {
     const th = (0.05 + 0.9 * (i + 0.5) / n + (R2() - 0.5) * 0.03) * Math.PI;
-    const reach = 0.98 + 0.08 * R2(), side2 = 1 - Math.sin(th);
+    const reach = 0.9 + 0.16 * R2(), side2 = 1 - Math.sin(th);
     const pts = [0, 0.38, 0.72, 1].map((f4) => {
       const [x, y] = hemAt(th, 0.06 + (reach - 0.06) * f4);
       return [x, y + (8 + 18 * side2) * Math.sin(Math.PI * f4 * 0.9) + (f4 === 1 ? 4 * side2 : 0)];
     });
-    out.push({ pts, seed: 300 + i, len: (PORT ? 1.25 : 1.15) + 0.15 * R2(), frost: 0.55 + 0.35 * R2(), front: 0.3 });
+    out.push({ pts, seed: 300 + i, len: (PORT ? 1.25 : 1.15) + 0.15 * R2(), frost: 0.12 + 0.12 * R2(), front: 0.3 });
   }
   const S = SPOT;
   for (const s of [-1, 1]) {
     const y0 = S.trunkY * (0.55 + 0.3 * R2()), span = W * (PORT ? 0.62 : 0.5);
     const pts = [0, 0.33, 0.66, 1].map((f4) => [S.cx + s * (span * (1 - f4) - W * 0.06), y0 + 10 * f4 + 6 * Math.sin(Math.PI * f4)]);
-    out.push({ pts, seed: 320 + (s > 0 ? 1 : 0), len: 1, frost: 0.4, front: 0.25 });
+    out.push({ pts, seed: 320 + (s > 0 ? 1 : 0), len: 1, frost: 0.1, front: 0.25 });
   }
   for (let i = 0; i < n - 1; i++) {
     const th = (0.05 + 0.9 * (i + 1) / n) * Math.PI;
@@ -23760,7 +23770,7 @@ function hemBranches() {
       const [x, y] = hemAt(th + (R2() - 0.5) * 0.04, 0.2 + 0.58 * f4);
       return [x, y + 6 * Math.sin(Math.PI * f4)];
     });
-    out.push({ pts, seed: 330 + i, len: 0.9 + 0.15 * R2(), frost: 0.35, front: 0.2 });
+    out.push({ pts, seed: 330 + i, len: 0.9 + 0.15 * R2(), frost: 0.1, front: 0.2 });
   }
   return out;
 }
@@ -23797,158 +23807,275 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = (
   pb.brush(b);
   pb.put(x, y, c);
 }
-function paintFloor(pb) {
-  const S = SPOT, hy = -1.6 * H, K = (2.6 * H) ** 2 / (PORT ? 150 : 120), pw = W / (PORT ? 8 : 14);
-  const ry = S.hemY - S.trunkY, sry = S.skirtY - S.trunkY, srx = S.rx * 1.1;
-  const m = pb.needMat();
-  pb.brush({ z: ZB.back - 0.01, occ: 0, ztest: false, emis: 0, nx: 0, ny: 0 });
-  for (let y = 0; y < pb.h; y++) {
-    const d = K / (y - hy), d1 = K / (y + 1 - hy);
-    for (let x = 0; x < W; x++) {
-      const e = ((x - S.cx) / S.rx) ** 2 + ((y - S.trunkY) / ry) ** 2;
-      const es = ((x - S.cx) / srx) ** 2 + ((y - S.trunkY) / sry) ** 2;
-      if (y < S.trunkY + 0.35 * ry && e < 1.1) continue;
-      const ang = Math.atan2(y - S.trunkY, x - S.cx);
-      const edge = 1 + 0.012 * Math.sin(ang * 23) + 0.01 * Math.sin(ang * 9 + 1);
-      let c, ao = 0;
-      if (es <= edge * edge) {
-        const rr = Math.sqrt(es) / edge;
-        if (rr > 0.9) {
-          const v = hash(x * 3 + 1, y * 5 + 2), q3 = rr > 0.985 ? 0 : v > 0.7 ? 3 : v > 0.35 ? 2 : 1;
-          c = SKIRT.fur[q3];
-          pb.brush({ nx: (x - S.cx) / srx * 0.4, ny: 0.25 + (v - 0.5) * 0.4 });
-        } else {
-          const fold = Math.sin(ang * 26 + 2 * Math.sin(ang * 5)), q3 = fold > 0.55 ? 3 : fold > -0.1 ? 2 : fold > -0.7 ? 1 : 0;
-          c = SKIRT.red[q3];
-          pb.brush({ nx: fold * 0.35 * Math.sin(ang), ny: -fold * 0.35 * Math.cos(ang) });
-        }
-        ao = Math.round(clamp((1.25 - e) / 0.5) * 150);
-      } else {
-        const u = (x - S.cx) * (H - hy) / (y - hy) / pw + 0.5, p = Math.floor(u), fu = u - p;
-        const off = hash(p + 40, 7), seam = Math.floor(d + off * 3) !== Math.floor(d1 + off * 3);
-        const base = FLOOR[Math.floor(hash(p + 11, 3) * FLOOR.length)];
-        const g = hash(p * 31 + Math.floor(fu * 16), Math.floor(d * 2.2 + hash(p, Math.floor(fu * 16)) * 7) + 5);
-        c = fu < 0.03 || fu > 0.98 || seam ? FLOOR_GAP : g > 0.9 ? mix(base, FLOOR_GAP, 0.22) : g < 0.07 ? mix(base, FLOOR_LIT, 0.2) : base;
-        pb.brush({ nx: 0, ny: 0 });
-        const far = clamp(((x - S.cx) / (W * 0.55)) ** 2 + ((y - S.gy1 + 20) / (H * 0.62)) ** 2 - 0.25);
-        ao = Math.round(Math.max(clamp((1.45 - es) / 0.45) * 120, far * 150));
-      }
-      pb.put(x, y, c);
-      if (ao) m[(y * W + x) * 2 + 1] = Math.max(m[(y * W + x) * 2 + 1], Math.min(255, ao));
+var edgeAt = (th) => 0.72 + 0.05 * Math.sin(th * 13 + 1) + 0.03 * Math.sin(th * 29);
+var HB = { w: PORT ? 11 : 12, n: 4 };
+function herring(x, y) {
+  const s = Math.SQRT1_2 / HB.w, yy = y * 1.12;
+  const u = (x + yy) * s + 0.37, v = (x - yy) * s + 0.21, i = Math.floor(u), j = Math.floor(v), n = HB.n;
+  for (let k2 = 0; k2 < n; k2++) {
+    let dx = i - k2, dy = j;
+    if ((dx + dy & 1) === 0 && (dx - dy) % (2 * n) === 0) {
+      const a = (dx + dy) / 2, b = (dx - dy) / (2 * n), ox = a + n * b, oy = a - n * b;
+      return { id: a * 131 + b * 977, along: (u - ox) / n, across: v - oy };
+    }
+    dx = i - n;
+    dy = j - (1 - n + k2);
+    if ((dx + dy & 1) === 0 && (dx - dy) % (2 * n) === 0) {
+      const a = (dx + dy) / 2, b = (dx - dy) / (2 * n), ox = a + n * b, oy = a - n * b;
+      return { id: a * 131 + b * 977 + 57, along: (v - (oy + 1 - n)) / n, across: u - (ox + n) };
     }
   }
-  const x0 = S.gx - S.bw / 2, x1 = S.gx + S.bw / 2;
-  for (let y = S.gy1 - 3; y <= S.gy1 + 5; y++) for (let x = Math.floor(x0 - 4); x <= x1 + 6; x++) {
-    if (x < 0 || x >= W || y < 0 || y >= pb.h) continue;
-    const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = Math.max(0, y - S.gy1);
-    const v = Math.round(200 * clamp(1 - (dx / 6 + dy / 6)));
+  return { id: 0, along: 0.5, across: 0.5 };
+}
+function paintFloor(pb) {
+  const S = SPOT, ry = S.hemY - S.trunkY, m = pb.needMat();
+  const baseY = S.hemY - Math.round(55 * K), baseRx = Math.round(70 * K * (PORT ? 1 : 1.3)), baseRy = Math.round(22 * K);
+  pb.brush({ z: ZB.back - 0.01, occ: 0, ztest: false, emis: 0, nx: 0, ny: 0 });
+  for (let y = 0; y < pb.h; y++) for (let x = 0; x < W; x++) {
+    const dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / ry, e = dx * dx + dy * dy, edge = edgeAt(Math.atan2(dy, dx));
+    const bx = (x - S.cx) / baseRx, by = (y - baseY) / baseRy, eb = bx * bx + by * by;
+    let c, ao = 0;
+    if (eb < 1) {
+      c = FELT[eb > 0.8 ? 0 : hash(x >> 1, y) > 0.6 ? 2 : 1];
+      pb.brush({ nx: bx * 0.4, ny: by * 0.4 });
+      ao = 90;
+    } else if (e < edge) continue;
+    else {
+      const h = herring(x, y), base = OAK[Math.floor(hash(h.id & 65535, 13) * OAK.length)];
+      const g = hash(h.id & 65535, Math.floor(h.across * 7) + 3), wob = Math.sin(h.along * 9 + g * 6) * 0.5 + 0.5;
+      const gapX = h.across * HB.w, gapY = h.along * HB.w * HB.n;
+      c = gapX < 0.9 || gapY < 0.9 ? OAK_GAP : g > 0.82 && wob > 0.4 ? mix(base, OAK_DARK, 0.3) : g < 0.12 ? mix(base, OAK_LIT, 0.25) : base;
+      pb.brush({ nx: 0, ny: (hash(h.id & 65535, 5) - 0.5) * 0.12 });
+      const far = clamp(((x - S.cx) / (W * 0.62)) ** 2 + ((y - H * 0.72) / (H * 0.75)) ** 2 - 0.3);
+      ao = Math.round(Math.max(clamp((edge + 0.45 - e) / 0.45) * 150, far * 130));
+    }
+    pb.put(x, y, c);
+    if (ao) m[(y * W + x) * 2 + 1] = Math.max(m[(y * W + x) * 2 + 1], Math.min(255, ao));
+  }
+  const { L, F, R: R2, side: side2 } = S.box;
+  const yb = (x) => x <= F[0] ? L[1] + side2 + (F[1] - L[1]) * (x - L[0]) / (F[0] - L[0]) : F[1] + side2 + (R2[1] - F[1]) * (x - F[0]) / (R2[0] - F[0]);
+  for (let x = Math.floor(L[0]) - 6; x <= R2[0] + 8; x++) for (let k2 = -4; k2 <= 8; k2++) {
+    if (x < 0 || x >= W) continue;
+    const xc = clamp(x, L[0], R2[0]), y = Math.round(yb(xc) + k2), out = x < L[0] ? L[0] - x : x > R2[0] ? x - R2[0] : 0;
+    if (y < 0 || y >= pb.h) continue;
+    const v = Math.round(210 * clamp(1 - (Math.max(0, k2) / 8 + out / 7)));
     const i = (y * W + x) * 2 + 1;
     if (v > m[i]) m[i] = v;
   }
 }
 function paintWire(pb) {
-  const S = SPOT, R2 = rng(5151), bulbs = (
+  const R2 = rng(5151), bulbs = (
     /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */
     []
   );
-  const pts = [];
-  const hooks = PORT ? 6 : 8;
-  for (let a = 0.03; a <= 0.97; a += 15e-4) {
-    const th = a * Math.PI, [x, y] = hemAt(th, 0.84);
-    const sag = 7 * Math.abs(Math.sin(a * hooks * Math.PI));
-    pts.push([x, y + sag]);
-  }
-  pb.brush({ occ: 0, mat: null, emis: 0 });
-  let acc = 0, n = 0;
-  for (let k2 = 1; k2 < pts.length; k2++) {
-    const [x, y] = pts[k2], [qx, qy] = pts[k2 - 1], L = Math.hypot(x - qx, y - qy) || 1, tx = (x - qx) / L, ty = (y - qy) / L;
-    if (x < 0 || x >= W || y < 0 || y >= pb.h) continue;
-    px(pb, x, y, 1448466, -ty * 0.5, tx * 0.5 - 0.3, ZB.wire);
-    acc += L;
-    if (acc < 26 + n % 3 * 3) continue;
-    acc = 0;
-    n++;
-    const side2 = n % 2 ? -1 : 1, tilt = (R2() - 0.5) * 0.9;
-    const dx0 = -ty * side2, dy0 = tx * side2, dx = dx0 * Math.cos(tilt) - dy0 * Math.sin(tilt), dy = dx0 * Math.sin(tilt) + dy0 * Math.cos(tilt);
-    const cx = x + dx * 4.2, cy = y + dy * 4.2;
-    if (cx < 3 || cx > W - 4 || cy < 3 || cy > pb.h - 4) continue;
-    pb.brush({ emis: 0 });
-    px(pb, x + dx * 0.6, y + dy * 0.6, 1976856, dx * 0.5, dy * 0.5, ZB.bulb + 2e-3);
-    px(pb, x + dx * 1.5, y + dy * 1.5, 2503710, dx * 0.5, dy * 0.5, ZB.bulb + 2e-3);
-    const cand = [];
-    for (let yy = Math.floor(cy - 4); yy <= cy + 4; yy++) for (let xx = Math.floor(cx - 4); xx <= cx + 4; xx++) {
-      const ux = xx + 0.5 - cx, uy = yy + 0.5 - cy, a = ux * dx + uy * dy, b = -ux * dy + uy * dx;
-      const e = (a / 2.9) ** 2 + (b / 1.9) ** 2;
-      if (e <= 1) cand.push([xx, yy, e]);
+  let n = 0;
+  for (const [ring, hooks] of [[0.5, PORT ? 4 : 5], [0.84, PORT ? 6 : 8]]) {
+    const pts = [];
+    for (let a = 0.03; a <= 0.97; a += 15e-4) {
+      const [x, y] = hemAt(a * Math.PI, ring);
+      pts.push([x, y + 6 * Math.abs(Math.sin(a * hooks * Math.PI))]);
     }
-    cand.sort((u, v) => u[2] - v[2]);
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    cand.forEach(([xx, yy], j) => {
-      const core = j < 3;
-      pb.brush({ emis: core ? BULB.emisCore : BULB.emisBody });
-      px(pb, xx, yy, core ? BULB.core : BULB.body, 0, 0, ZB.bulb);
-      x0 = Math.min(x0, xx);
-      y0 = Math.min(y0, yy);
-      x1 = Math.max(x1, xx);
-      y1 = Math.max(y1, yy);
-    });
-    if (cand.length) bulbs.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tier: n % 2, cx, cy });
+    pb.brush({ occ: 0, mat: null, emis: 0 });
+    let acc = 0;
+    for (let k2 = 1; k2 < pts.length; k2++) {
+      const [x, y] = pts[k2], [qx, qy] = pts[k2 - 1], L = Math.hypot(x - qx, y - qy) || 1, tx = (x - qx) / L, ty = (y - qy) / L;
+      if (x < 0 || x >= W || y < 18 || y >= pb.h) continue;
+      px(pb, x, y, 1055246, -ty * 0.5, tx * 0.5 - 0.3, ZB.wire);
+      acc += L;
+      if (acc < 22 + n % 3 * 4) continue;
+      acc = 0;
+      n++;
+      const side2 = n % 2 ? -1 : 1, tilt = (R2() - 0.5) * 0.9;
+      const dx0 = -ty * side2, dy0 = tx * side2, dx = dx0 * Math.cos(tilt) - dy0 * Math.sin(tilt), dy = dx0 * Math.sin(tilt) + dy0 * Math.cos(tilt);
+      const cx = x + dx * 3.6, cy = y + dy * 3.6;
+      if (cx < 3 || cx > W - 4 || cy < 3 || cy > pb.h - 4) continue;
+      pb.brush({ emis: 0 });
+      px(pb, x + dx * 0.6, y + dy * 0.6, 1976856, dx * 0.5, dy * 0.5, ZB.bulb + 2e-3);
+      const cand = [];
+      for (let yy = Math.floor(cy - 3); yy <= cy + 3; yy++) for (let xx = Math.floor(cx - 3); xx <= cx + 3; xx++) {
+        const ux = xx + 0.5 - cx, uy = yy + 0.5 - cy, a = ux * dx + uy * dy, b = -ux * dy + uy * dx;
+        if ((a / 2.4) ** 2 + (b / 1.6) ** 2 <= 1) cand.push([xx, yy, (a / 2.4) ** 2 + (b / 1.6) ** 2]);
+      }
+      cand.sort((p, q3) => p[2] - q3[2]);
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      cand.forEach(([xx, yy], j) => {
+        const core = j < 2;
+        pb.brush({ emis: core ? BULB.emisCore : BULB.emisBody });
+        px(pb, xx, yy, core ? BULB.core : BULB.body, 0, 0, ZB.bulb);
+        x0 = Math.min(x0, xx);
+        y0 = Math.min(y0, yy);
+        x1 = Math.max(x1, xx);
+        y1 = Math.max(y1, yy);
+      });
+      if (cand.length) bulbs.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tier: n % 2, cx, cy });
+    }
   }
   pb.brush({ emis: 0 });
   return bulbs;
 }
+function paintBall2(pb, x, y, r, kind) {
+  const C = BALL_K[kind];
+  pb.brush({ occ: 0, mat: { receive: 0.8, gloss: 0.1 }, emis: 0, ao: 0 });
+  for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r); xx <= x + r; xx++) {
+    const nx = (xx + 0.5 - x) / r, ny = (yy + 0.5 - y) / r, d2 = nx * nx + ny * ny;
+    if (d2 > 1) continue;
+    const d = nx * 0.55 + ny * 0.83;
+    let c = d < -0.5 ? C.hi : d < 0.15 ? C.base : d < 0.6 ? mix(C.base, C.lo, 0.5) : C.lo, e = 0;
+    if (d2 > 0.8 && d > -0.3) c = mix(c, C.lo, 0.5);
+    const wx = (nx + 0.38) / 0.2, wy = (ny + 0.42) / 0.14;
+    if (wx * wx + wy * wy <= 1) {
+      c = mix(C.hi, 16774368, 0.65);
+      e = 40;
+    }
+    pb.brush({ emis: e });
+    px(pb, xx, yy, c, nx * 0.95, ny * 0.95, ZB.ball - 0.02 * Math.sqrt(1 - d2));
+  }
+  pb.brush({ emis: 0, mat: { receive: 0.9, gloss: 0.6 } });
+  const cw = Math.max(2, Math.round(r * 0.3)), top = Math.round(y - r) - 1;
+  for (let k2 = -cw; k2 <= cw; k2++) {
+    px(pb, x + k2, top, k2 % 2 ? 11044924 : 13150288, k2 / cw * 0.6, -0.5, ZB.cap);
+    px(pb, x + k2, top + 1, 9203248, k2 / cw * 0.6, 0, ZB.cap);
+  }
+  px(pb, x, top - 1, 12097608, 0, -0.7, ZB.cap);
+  pb.brush({ mat: null });
+}
+function paintBow(pb, cx, cy, s, z) {
+  const lw = s, lh = s * 0.44, tail = s * 1.3, tw = Math.max(2, s * 0.2);
+  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.06 }, emis: 0, ao: 0 });
+  for (const sd of [-1, 1]) {
+    const ang = Math.PI / 2 + sd * 0.55, ex = Math.cos(ang), ey = Math.sin(ang);
+    for (let k2 = 0; k2 <= tail; k2 += 0.5) {
+      const w = tw * (1 - 0.15 * k2 / tail), qx = cx + ex * k2 + sd * 1.5, qy = cy + 2 + ey * k2;
+      for (let a = -w; a <= w; a += 0.5) {
+        const vcut = k2 > tail - w * 1.2 && Math.abs(a) < (k2 - (tail - w * 1.2)) * 0.9;
+        if (vcut) continue;
+        const q3 = a / w, c = Math.abs(q3) > 0.75 ? SATIN.lo : q3 * sd < -0.2 ? SATIN.hi : SATIN.mid;
+        px(pb, qx - ey * a, qy + ex * a, c, sd * 0.3 + q3 * 0.3, 0.2, z + 2e-3);
+      }
+    }
+  }
+  for (const sd of [-1, 1]) {
+    const ox = cx + sd * lw * 0.6, oy = cy - lh * 0.35, rot = sd * -0.22, ca = Math.cos(rot), sa = Math.sin(rot);
+    for (let y = Math.floor(oy - lh - 2); y <= oy + lh + 2; y++) for (let x = Math.floor(ox - lw - 2); x <= ox + lw + 2; x++) {
+      const qx = x + 0.5 - ox, qy = y + 0.5 - oy, u = (qx * ca + qy * sa) / lw, v = (-qx * sa + qy * ca) / lh, d = u * u + v * v;
+      if (d > 1 || (sd < 0 ? x > cx : x < cx)) continue;
+      const hole = (u * sd - 0.12) ** 2 / 0.3 + (v + 0.05) ** 2 / 0.12 < 1 && u * sd > -0.2;
+      let c = hole ? SATIN.dark : d > 0.8 ? v < 0 ? SATIN.mid : SATIN.lo : v < -0.25 ? SATIN.hi : v < 0.4 ? SATIN.mid : SATIN.lo;
+      if (!hole && Math.abs(u * sd + 0.55) < 0.07) c = SATIN.lo;
+      px(pb, x, y, c, hole ? -u * 0.5 : u * 0.6, hole ? -0.4 : v * 0.7 - 0.25, z - (hole ? 0 : 2e-3));
+    }
+  }
+  const kr = Math.max(2, Math.round(s * 0.28));
+  for (let y = cy - kr; y <= cy + kr; y++) for (let x = cx - kr; x <= cx + kr; x++) {
+    const u = (x - cx) / (kr + 0.5), v = (y - cy) / (kr + 0.5);
+    if (u * u + v * v > 1) continue;
+    px(pb, x, y, u * u + v * v > 0.6 ? SATIN.lo : v < 0 ? SATIN.hi : SATIN.mid, u * 0.5, v * 0.5 - 0.2, z - 4e-3);
+  }
+  pb.brush({ mat: null });
+}
+function paintGarland(pb, ring, anchors, sag) {
+  pb.brush({ occ: 0, mat: { receive: 0.9, gloss: 0.5 }, emis: 0, ao: 0 });
+  const z = ZB.bulb - 4e-3;
+  for (let a = 0; a + 1 < anchors.length; a++) {
+    const [x0, y0] = hemAt(anchors[a] * Math.PI, ring), [x1, y1] = hemAt(anchors[a + 1] * Math.PI, ring);
+    const L = Math.hypot(x1 - x0, y1 - y0), nb = Math.floor(L / 3.6);
+    for (let b = 0; b <= nb; b++) {
+      const t2 = b / nb, x = x0 + (x1 - x0) * t2, y = y0 + (y1 - y0) * t2 + sag * 4 * t2 * (1 - t2);
+      if (y < 20 || x < 1 || x > W - 2) continue;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const corner = i !== 0 && j !== 0, c = i + j < -1 ? BEAD.hi : i + j < 1 ? BEAD.base : BEAD.lo;
+        if (corner && i + j === 0) continue;
+        px(pb, x + i, y + j, i === 0 && j === 0 ? BEAD.hi : c, i * 0.7, j * 0.7 - 0.2, z - (i === 0 && j === 0 ? 1e-3 : 0));
+      }
+    }
+  }
+  pb.brush({ mat: null });
+}
+function placeOrn() {
+  const R2 = rng(PORT ? 7272 : 7171), out = (
+    /** @type {{kind:string,x:number,y:number}[]} */
+    []
+  );
+  for (const [th, f4] of [[0.5, 0.62], [0.7, 0.3]]) {
+    const [x, y] = hemAt(th * Math.PI, f4);
+    out.push({ kind: "bow", x, y });
+  }
+  const kinds = ["red", "cone", "gold", "silver", "red", "cone", "gold", "red", "silver", "cone", "red", "gold", "cone", "silver", "red", "cone", "gold", "silver", "red", "cone"];
+  const minD = PORT ? 40 : 38;
+  let tries = 0, ki = 0;
+  while (ki < kinds.length && tries < 6e3) {
+    tries++;
+    const th = (0.04 + 0.92 * R2()) * Math.PI, f4 = 0.24 + 0.68 * Math.sqrt(R2()), [x, y] = hemAt(th, f4);
+    if (x < 12 || x > W - 12 || y < 24 || y > SPOT.hemY - 8) continue;
+    if (out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.2) < (o.kind === "bow" ? minD * 1.15 : minD))) continue;
+    out.push({ kind: kinds[ki++], x, y });
+  }
+  return out;
+}
 function paintGift(pb) {
-  const S = SPOT, z = ZB.flake, b1 = S.gy1, b0 = b1 - S.fh, t0 = b0 - S.td;
-  const half = (y) => y >= b0 ? S.bw / 2 : S.bw / 2 * (0.9 + 0.1 * (y - t0) / S.td);
-  const rib = PORT ? 4 : 5;
-  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.1 }, emis: 0, ao: 0 });
-  for (let y = t0; y <= b1; y++) {
-    const hw = half(y), top = y < b0;
-    for (let x = Math.ceil(S.gx - hw); x <= Math.floor(S.gx + hw); x++) {
-      const ex = x - (S.gx - hw) < 1 || S.gx + hw - x < 1, dx = x - S.gx;
-      const rw = top ? rib * (0.9 + 0.1 * (y - t0) / S.td) : rib;
-      const midY = t0 + S.td * 0.55, onV = Math.abs(dx) <= rw, onH = top && Math.abs(y - midY) <= rib * 0.75;
-      let c, nx = 0, ny = top ? -0.65 : 0.05;
-      if (y === t0 || y === b1 || ex) c = BOX.edge;
-      else if (y === b0) c = onV ? RIB.hi : BOX.topHi;
-      else if (onV || onH) {
-        const edgeR = onV ? Math.abs(dx) > rw - 1 : Math.abs(y - midY) > rib * 0.75 - 1;
-        c = edgeR ? RIB.lo : top ? RIB.hi : RIB.mid;
-        if (onV && !top && Math.abs(dx) <= 1) c = RIB.hi;
-        nx = onV ? dx / (rw + 1) * 0.5 : 0;
-      } else {
-        c = top ? BOX.top : BOX.front;
-        if (!top && x > S.gx + hw - 5) {
-          c = BOX.side;
-          nx = 0.5;
+  const S = SPOT, { B, L, R: R2, F, side: side2 } = S.box;
+  const ux = R2[0] - B[0], uy = R2[1] - B[1], vx = L[0] - B[0], vy = L[1] - B[1], det = ux * vy - uy * vx;
+  const lenU = Math.hypot(ux, uy), lenV = Math.hypot(vx, vy), lenLF = Math.hypot(F[0] - L[0], F[1] - L[1]), lenFR = Math.hypot(R2[0] - F[0], R2[1] - F[1]);
+  const RW = 0.085, z = ZB.flake;
+  const flake = (X2, Y) => {
+    const cy = Math.floor(Y / 13), off = cy % 2 ? 6.5 : 0, cxn = Math.floor((X2 + off) / 13);
+    const fx = cxn * 13 - off + 6.5 + (hash(cxn, cy) - 0.5) * 3, fy = cy * 13 + 6.5 + (hash(cy, cxn + 9) - 0.5) * 3;
+    const dx = X2 - fx, dy = Y - fy, r = Math.hypot(dx, dy);
+    if (r > 3.3) return hash(Math.floor(X2), Math.floor(Y)) > 0.985 ? 1 : 0;
+    const l0 = Math.abs(dy), l1 = Math.abs(dx * 0.866 - dy * 0.5), l2 = Math.abs(dx * 0.866 + dy * 0.5);
+    return Math.min(l0, l1, l2) < 0.55 ? r < 1 ? 2 : 1 : 0;
+  };
+  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.12 }, emis: 0, ao: 0 });
+  for (let y = Math.floor(B[1]); y <= F[1] + side2; y++) for (let x = Math.floor(L[0]); x <= R2[0]; x++) {
+    const qx = x + 0.5 - B[0], qy = y + 0.5 - B[1], s = (qx * vy - qy * vx) / det, t2 = (ux * qy - uy * qx) / det;
+    let face = "", a = 0, b = 0;
+    if (s >= 0 && s <= 1 && t2 >= 0 && t2 <= 1) {
+      face = "top";
+      a = s;
+      b = t2;
+    } else {
+      const aL = (x + 0.5 - L[0]) / (F[0] - L[0]), aR = (x + 0.5 - F[0]) / (R2[0] - F[0]);
+      if (aL >= 0 && aL <= 1) {
+        const ye = L[1] + aL * (F[1] - L[1]);
+        if (y + 0.5 >= ye && y + 0.5 <= ye + side2) {
+          face = "left";
+          a = aL;
+          b = (y + 0.5 - ye) / side2;
         }
-        if (top && hash(x, y) > 0.93) c = BOX.topHi;
       }
-      px(pb, x, y, c, nx, ny, z);
-    }
-  }
-  const kx = S.gx, ky = Math.round(t0 + S.td * 0.55), lw = PORT ? 11 : 13, lh = PORT ? 7 : 8;
-  const zb = ZB.flake - 8e-3;
-  for (const s of [-1, 1]) {
-    const ox = kx + s * (lw * 0.55), oy = ky - lh * 0.55;
-    for (let y = Math.floor(oy - lh); y <= oy + lh; y++) for (let x = Math.floor(ox - lw); x <= ox + lw; x++) {
-      const u = (x + 0.5 - ox) / lw, v = (y + 0.5 - oy) / lh, d = u * u + v * v;
-      if (d > 1 || (s < 0 ? x > kx : x < kx)) continue;
-      const hole = d < 0.28;
-      if (hole) continue;
-      const c = d > 0.8 ? RIB.lo : v < -0.25 ? RIB.top : v < 0.3 ? RIB.hi : RIB.mid;
-      px(pb, x, y, c, u * 0.7, v * 0.7, zb);
-    }
-    for (let k2 = 0; k2 < S.td * 0.55 + 6; k2++) {
-      const tx = kx + s * (2 + k2 * 0.35), ty = ky + 2 + k2;
-      for (let w = -1; w <= 1; w++) px(pb, tx + w, ty, w === s ? RIB.lo : k2 % 5 === 0 ? RIB.hi : RIB.mid, s * 0.3, ty < b0 ? -0.5 : 0.1, zb);
-      if (k2 === Math.floor(S.td * 0.55 + 5)) {
-        px(pb, tx - s, ty + 1, RIB.lo, 0, 0.3, zb);
-        px(pb, tx + s, ty + 1, RIB.lo, 0, 0.3, zb);
+      if (!face && aR >= 0 && aR <= 1) {
+        const ye = F[1] + aR * (R2[1] - F[1]);
+        if (y + 0.5 >= ye && y + 0.5 <= ye + side2) {
+          face = "right";
+          a = aR;
+          b = (y + 0.5 - ye) / side2;
+        }
       }
     }
+    if (!face) continue;
+    const ra = face === "top" ? Math.min(Math.abs(a - 0.5), Math.abs(b - 0.5)) : Math.abs(a - 0.5);
+    const along = face === "top" ? Math.abs(a - 0.5) < Math.abs(b - 0.5) ? a - 0.5 : b - 0.5 : a - 0.5;
+    const nx = face === "left" ? -0.45 : face === "right" ? 0.45 : 0, ny = face === "top" ? -0.35 : 0.35;
+    let c;
+    if (ra < RW) {
+      const q3 = along / RW;
+      c = Math.abs(q3) > 0.78 ? SATIN.lo : face === "right" ? SATIN.mid : q3 < -0.1 && q3 > -0.55 ? SATIN.hi : SATIN.mid;
+      if (face === "right" && Math.abs(q3) < 0.3) c = SATIN.hi;
+      px(pb, x, y, c, nx + q3 * 0.25, ny, z - 1e-3);
+      continue;
+    }
+    const X2 = face === "top" ? a * lenU : face === "left" ? a * lenLF : a * lenFR, Y = face === "top" ? b * lenV : b * side2;
+    const fl2 = flake(X2 + (face === "right" ? 5 : 0), Y);
+    c = face === "top" ? PAPER.top : face === "left" ? PAPER.left : PAPER.right;
+    if (fl2) c = fl2 === 2 ? GOLDF.hi : GOLDF.lo;
+    if (face === "top" && (a > 1 - 1.2 / lenU || b > 1 - 1.2 / lenV)) c = PAPER.rim;
+    if (face !== "top" && (b > 1 - 1 / side2 || face === "left" && a > 1 - 0.8 / lenLF || face === "right" && a < 0.8 / lenFR)) c = PAPER.edge;
+    if (face === "left" && a < 0.8 / lenLF || face === "right" && a > 1 - 0.8 / lenFR) c = PAPER.edge;
+    if (face === "top" && (a < 0.9 / lenU || b < 0.9 / lenV)) c = mix(c, PAPER.edge, 0.45);
+    px(pb, x, y, c, nx, ny, z);
   }
-  for (let y = ky - 3; y <= ky + 2; y++) for (let x = kx - 3; x <= kx + 3; x++) px(pb, x, y, Math.abs(x - kx) === 3 || y === ky - 3 || y === ky + 2 ? RIB.lo : RIB.hi, (x - kx) * 0.15, (y - ky) * 0.2 - 0.3, zb - 4e-3);
+  const kx = Math.round(B[0] + 0.5 * ux + 0.5 * vx), ky = Math.round(B[1] + 0.5 * uy + 0.5 * vy);
+  paintBow(pb, kx, ky - 1, Math.round(S.bw * 0.21), ZB.flake - 0.012);
   pb.brush({ mat: null });
 }
 function bakeBelow() {
@@ -23961,16 +24088,32 @@ function bakeBelow() {
   play.brush({ z: ZB.needle, occ: 0 });
   paintBranchesBelow(play, hemBranches());
   const bulbs = paintWire(play);
+  paintGarland(play, 0.4, PORT ? [0.08, 0.5, 0.92] : [0.07, 0.5, 0.93], 16 * K * 1.4);
+  paintGarland(play, 0.74, PORT ? [0.05, 0.35, 0.65, 0.95] : [0.04, 0.33, 0.67, 0.96], 12 * K * 1.4);
+  const sz = PORT ? 0.95 : 1;
+  for (const o of placeOrn()) {
+    if (o.kind === "bow") paintBow(play, Math.round(o.x), Math.round(o.y), Math.round(15 * sz), ZB.flake - 4e-3);
+    else if (o.kind === "cone") paintCone(play, { x: Math.round(o.x), y: Math.round(o.y - 9), len: Math.round(17 * sz), wid: Math.round(12 * sz), frost: false, thread: 3 });
+    else paintBall2(
+      play,
+      Math.round(o.x),
+      Math.round(o.y),
+      Math.round((9 + hash(Math.round(o.x), 3) * 2) * sz),
+      /** @type {'red'|'gold'|'silver'} */
+      o.kind
+    );
+  }
   paintGift(play);
   const lights = [];
   const nL = PORT ? 4 : 5;
-  for (let i = 0; i < nL; i++) {
+  const low = bulbs.filter((u) => u.cy > SPOT.hemY * 0.55);
+  for (let i = 0; i < nL && low.length; i++) {
     const want = (i + 0.5) / nL * W;
-    let best = bulbs[0];
-    for (const u of bulbs) if (Math.abs(u.cx - want) < Math.abs(best.cx - want)) best = u;
-    if (best && !lights.some((l) => Math.abs(l.x - best.cx) < 20)) lights.push({ x: best.cx, y: best.cy + H + 3, tier: best.tier });
+    let best = low[0];
+    for (const u of low) if (Math.abs(u.cx - want) < Math.abs(best.cx - want)) best = u;
+    if (!lights.some((l) => Math.abs(l.x - best.cx) < 20)) lights.push({ x: best.cx, y: best.cy + H + 3, tier: best.tier });
   }
-  lights.push({ x: SPOT.landX + 20, y: SPOT.gy1 - 16 + H, tier: -1 });
+  lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back2.toLayer("bback", ZB.back, [1, 1], 0, H), mid.toLayer("bmid", ZB.mid, [1, 1], 0, H), play.toLayer("bplay", 0.45, [1, 1], 0, H)];
   return { layers, bulbs, lights, spot: SPOT, ms: performance.now() - t0 };
 }
@@ -24005,7 +24148,11 @@ var T_JUMP = T_POP + HI2.hop + HI2.say;
 var T_AIR = T_JUMP + HI2.crouch;
 var T_LAND = T_AIR + HI2.air;
 var T_IDLE = T_LAND + HI2.land;
-var OUT4 = PORT ? { x: 92, y: Math.round(528 * H / 760) } : { x: 250, y: 300 };
+var OUT4 = (() => {
+  const b = BALLS[2], cw = Math.round(b.r * 0.3), ch = Math.max(5, Math.round(b.r * 0.13));
+  const capTop = Math.round(b.y - b.r * Math.sqrt(1 - Math.pow(cw / b.r, 2))) - ch + 2;
+  return { x: Math.round(b.x), y: capTop - 1 - b.hook + 2 };
+})();
 var LINES = [textBits("hi")];
 var S_FIG2 = makeStyle({ z: Z.ACTOR, occ: 0, emis: 36, emisGI: null, outline: null, shade: "flat" });
 var S_BIT = makeStyle({ z: Z.ACTOR, occ: 0, emis: 14, emisGI: null, outline: null, shade: "flat" });
@@ -24018,7 +24165,8 @@ var ease3 = (x) => {
   return u * u * (3 - 2 * u);
 };
 var lerp2 = (a, b, u) => a + (b - a) * u;
-function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayers: addLayers2 }) {
+function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayers: addLayers2, swing: swing3 }) {
+  const bob = () => swing3 && fixed < 0 ? Math.round(swing3.state().D[2] || 0) : 0;
   let below = null;
   let bulbSw = null;
   let t0 = -1, tUp = -1, fixed = -1;
@@ -24058,23 +24206,24 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       }
       st.phase = "rise";
       const u = 1 - (1 - (s - HI2.delay) / HI2.rise) ** 2;
+      const oy = OUT4.y + bob();
       st.x = OUT4.x;
-      st.y = OUT4.y + Math.round((1 - u) * (SANTA.H + 2));
-      st.clip = OUT4.y;
+      st.y = oy + Math.round((1 - u) * (SANTA.H + 2));
+      st.clip = oy;
       spr = SPR.front;
       return true;
     }
     if (s < T_POP) {
       st.phase = "pop";
       st.x = OUT4.x;
-      st.y = OUT4.y;
+      st.y = OUT4.y + bob();
       spr = SPR.front;
       st.lift = reduce2 ? 0 : Math.round(HI2.popH * Math.sin(Math.PI * (s - T_OUT) / HI2.pop));
       return true;
     }
     if (s < T_JUMP) {
       st.x = OUT4.x;
-      st.y = OUT4.y;
+      st.y = OUT4.y + bob();
       st.say = true;
       st.sayT = s - T_POP;
       if (s < T_POP + HI2.hop) {
@@ -24099,7 +24248,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
     if (s < T_AIR) {
       st.phase = "crouch";
       st.x = OUT4.x;
-      st.y = OUT4.y;
+      st.y = OUT4.y + bob();
       st.lift = -1;
       spr = SPR.front;
       return true;
@@ -24160,7 +24309,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
   function fringe(b) {
     for (let i = 0; i < 31; i++) {
       const x0 = OUT4.x - 15 + i, len = 2 + Math.floor(hash(i, 51) * 5), dir = (hash(i, 52) - 0.5) * 1.1;
-      for (let k2 = 0; k2 < len; k2++) b.rect(Math.round(x0 + dir * k2), OUT4.y + 2 - k2 - Math.floor(hash(i, 53) * 2), 1, 1, k2 === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k2 / 2) + i % 2)]);
+      for (let k2 = 0; k2 < len; k2++) b.rect(Math.round(x0 + dir * k2), st.clip + 2 - k2 - Math.floor(hash(i, 53) * 2), 1, 1, k2 === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k2 / 2) + i % 2)]);
     }
   }
   function bits(b, s) {
@@ -24824,7 +24973,7 @@ var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 var santa = createSanta({ app: X.app, view: view2, reduce });
 var burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
-var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers });
+var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing });
 X.swing.onFlick((f4) => {
   if (done && f4.i === 2 && f4.D >= BURST.pull && hi.trigger(performance.now())) santa.stop();
 });

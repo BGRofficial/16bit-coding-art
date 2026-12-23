@@ -2,7 +2,8 @@
 // 카드판 v-1.14 (사용자: "가운데 볼 오너먼트를 튕기면 솔잎사이에서 산타가 나와서 "hi"라 인사한 후에 가운데 바닥으로 점프해서 내려가고
 // 화면을 보는 시청자가 보는 화면도 같이 내려가는 모션을 이어서 보여주고 거기엔 위에서 내려다보는 트리의 아랫부분과 함께 선물 박스가 하나 있도록")
 // 가운데 볼(샴페인)을 끌었다 놓아 튕기면 (튕긴 뒤 초):
-//   0.45  볼 왼쪽 아래 솔잎 사이(가지 틈)에서 산타가 고개부터 올라옴 (0.55초, 솔잎 부스러기가 튐). 발 줄 아래는 안 그리고, 그 줄을 따라
+//   0.45  볼 바로 위, 볼 걸이가 달린 가지의 솔잎 사이에서 산타가 고개부터 올라옴 (0.55초, 솔잎 부스러기가 튐. v-1.15 사용자 "산타의 위치를
+//         가운데 있는 볼 오너먼트 위 솔잎에서 나오는 걸로", v-1.14는 볼 왼쪽 아래). 볼이 아직 출렁이면 산타도 가지와 같이 출렁임. 발 줄 아래는 안 그리고, 그 줄을 따라
 //         앞 솔잎 끝을 한 겹 덧그려(fringe) 솔잎 다발 뒤에서 올라오는 것처럼. (깊이만으로 솔잎 뒤에 두면 앞 솔잎이 몸 절반을 가려 산타로 안 읽혀서)
 //   1.00  앞으로 톡 튀어나옴 (0.25초) → 말풍선 "hi" + 두 번 점프 1초 + 손 흔들며 2초 (v-1.13 말풍선 규칙과 같게)
 //   4.25  웅크렸다가 가운데 아래로 뛰어내림 (1.5초): 화면(엔진 카메라)이 산타를 따라 그림 높이만큼 아래로 내려가 '아래 장면'(card_below.js)이 됨
@@ -11,6 +12,7 @@
 import { makeStyle, Z, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, PORT, T, tierLevel, hash } from './period.js';
 import { SPR, SANTA, textBits, drawBubble } from './card_santa.js';
+import { BALLS } from './tree.js';
 import { bakeBelow } from './card_below.js';
 import { LAMP_COLOR } from './light.js';
 
@@ -18,8 +20,12 @@ import { LAMP_COLOR } from './light.js';
 export const HI = { delay: 0.45, rise: 0.55, pop: 0.25, popH: 6, hop: 1, hops: 2, hopH: 8, say: 2, crouch: 0.12, air: 1.5, arc: 34, land: 0.25, landH: 5, idleWave: 4, hint: 1.2, back: 1.0 };
 const T_OUT = HI.delay + HI.rise, T_POP = T_OUT + HI.pop, T_JUMP = T_POP + HI.hop + HI.say, T_AIR = T_JUMP + HI.crouch, T_LAND = T_AIR + HI.air, T_IDLE = T_LAND + HI.land;
 export const HI_T = { out: T_OUT, pop: T_POP, jump: T_JUMP, air: T_AIR, land: T_LAND, idle: T_IDLE };
-/** 산타가 나오는 곳 = 발 디딜 줄 (기본 화면 도트). 가운데 볼 왼쪽 아래 가지 끝 다발 */
-const OUT = PORT ? { x: 92, y: Math.round(528 * H / 760) } : { x: 250, y: 300 };
+/** 산타가 나오는 곳 = 발 디딜 줄 (기본 화면 도트): 가운데(샴페인) 볼 걸이 철사가 가지에 닿는 곳 (tree.js paintBall과 같은 셈) */
+const OUT = (() => {
+  const b = BALLS[2], cw = Math.round(b.r * 0.3), ch = Math.max(5, Math.round(b.r * 0.13));
+  const capTop = Math.round(b.y - b.r * Math.sqrt(1 - Math.pow(cw / b.r, 2))) - ch + 2;
+  return { x: Math.round(b.x), y: capTop - 1 - b.hook + 2 };                        // 철사 끝보다 2줄 아래 (발이 솔잎에 조금 묻힘)
+})();
 const LINES = [textBits('hi')];
 const S_FIG = makeStyle({ z: Z.ACTOR, occ: 0, emis: 36, emisGI: null, outline: null, shade: 'flat' });
 const S_BIT = makeStyle({ z: Z.ACTOR, occ: 0, emis: 14, emisGI: null, outline: null, shade: 'flat' });
@@ -31,9 +37,11 @@ const ease = (/** @type {number} */ x) => { const u = Math.min(1, Math.max(0, x)
 const lerp = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ u) => a + (b - a) * u;
 
 /**
- * @param {{ app: any, view: HTMLCanvasElement, reduce: boolean, ctl: { sec: number }, addLayers: (l: any[]) => void }} o
+ * @param {{ app: any, view: HTMLCanvasElement, reduce: boolean, ctl: { sec: number }, addLayers: (l: any[]) => void, swing?: { state: () => { D: number[] } } }} o
  */
-export function createHi({ app, view, reduce, ctl, addLayers }) {
+export function createHi({ app, view, reduce, ctl, addLayers, swing }) {
+  /** 가운데 볼이 지금 내려간 도트 (가지도 같은 만큼) → 산타가 그 가지 위에서 같이 출렁임. 캡처 고정(fix) 중엔 0 */
+  const bob = () => (swing && fixed < 0 ? Math.round(swing.state().D[2] || 0) : 0);
   /** @type {ReturnType<typeof bakeBelow> | null} */ let below = null;
   /** @type {any} */ let bulbSw = null;
   let t0 = -1, tUp = -1, fixed = -1;
@@ -66,16 +74,17 @@ export function createHi({ app, view, reduce, ctl, addLayers }) {
       if (reduce) { st.phase = 'wait'; return false; }
       st.phase = 'rise';
       const u = 1 - (1 - (s - HI.delay) / HI.rise) ** 2;
-      st.x = OUT.x; st.y = OUT.y + Math.round((1 - u) * (SANTA.H + 2)); st.clip = OUT.y; spr = SPR.front;
+      const oy = OUT.y + bob();
+      st.x = OUT.x; st.y = oy + Math.round((1 - u) * (SANTA.H + 2)); st.clip = oy; spr = SPR.front;
       return true;
     }
     if (s < T_POP) {                                                                 // 앞으로 톡
-      st.phase = 'pop'; st.x = OUT.x; st.y = OUT.y; spr = SPR.front;
+      st.phase = 'pop'; st.x = OUT.x; st.y = OUT.y + bob(); spr = SPR.front;
       st.lift = reduce ? 0 : Math.round(HI.popH * Math.sin(Math.PI * (s - T_OUT) / HI.pop));
       return true;
     }
     if (s < T_JUMP) {                                                                // "hi": 두 번 점프 1초 → 손 흔들기 2초
-      st.x = OUT.x; st.y = OUT.y; st.say = true; st.sayT = s - T_POP;
+      st.x = OUT.x; st.y = OUT.y + bob(); st.say = true; st.sayT = s - T_POP;
       if (s < T_POP + HI.hop) {
         st.phase = 'hop';
         const u = ((s - T_POP) * HI.hops / HI.hop) % 1;
@@ -88,7 +97,7 @@ export function createHi({ app, view, reduce, ctl, addLayers }) {
       st.phase = 'below'; st.cam = H; st.x = land.x; st.y = land.y; spr = SPR.front;
       return true;
     }
-    if (s < T_AIR) { st.phase = 'crouch'; st.x = OUT.x; st.y = OUT.y; st.lift = -1; spr = SPR.front; return true; }
+    if (s < T_AIR) { st.phase = 'crouch'; st.x = OUT.x; st.y = OUT.y + bob(); st.lift = -1; spr = SPR.front; return true; }
     if (s < T_LAND) {                                                                // 뛰어내림 + 화면이 따라 내려감
       st.phase = 'air'; spr = SPR.wave[0];
       const u = (s - T_AIR) / HI.air;
@@ -128,7 +137,7 @@ export function createHi({ app, view, reduce, ctl, addLayers }) {
   function fringe(b) {
     for (let i = 0; i < 31; i++) {
       const x0 = OUT.x - 15 + i, len = 2 + Math.floor(hash(i, 51) * 5), dir = (hash(i, 52) - 0.5) * 1.1;
-      for (let k = 0; k < len; k++) b.rect(Math.round(x0 + dir * k), OUT.y + 2 - k - Math.floor(hash(i, 53) * 2), 1, 1, k === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k / 2) + (i % 2))]);
+      for (let k = 0; k < len; k++) b.rect(Math.round(x0 + dir * k), st.clip + 2 - k - Math.floor(hash(i, 53) * 2), 1, 1, k === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k / 2) + (i % 2))]);
     }
   }
   /** 솔잎 부스러기 (나올 때) · 먼지 (내려설 때): 닫힌 식, 같은 s면 같은 그림 @param {any} b @param {number} s */

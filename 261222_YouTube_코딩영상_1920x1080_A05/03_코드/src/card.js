@@ -20,7 +20,9 @@
 // ?santat=<초> 산타를 나온 뒤 그 시각에 멈춤 · ?burstt=<초>&ball=<0~3> 그 볼을 터뜨리고 터진 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이)
 // v-1.14: 가운데 볼(샴페인)을 튕기면 그 볼 왼쪽 아래 솔잎 사이에서 산타가 올라와 "hi" → 가운데 아래로 뛰어내리고 화면이 따라 내려가 '아래 장면'
 //         (위에서 내려다본 트리 아랫단·스커트·마루·선물 상자 하나, card_hi.js·card_below.js). 아래 장면을 누르면(↑·Enter) 다시 트리로 올라감.
-//         ?hit=<초> 가운데 볼을 튕긴 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이: 1.0 올라옴 · 2.3 "hi" · 5.0 뛰어내리는 중 · 7 아래 장면)
+//         ?hit=<초> 가운데 볼을 튕긴 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이: 0.8 올라옴 · 2.3 "hi" · 5.1 뛰어내리는 중 · 8 아래 장면)
+// v-1.15: 산타가 가운데 볼 바로 위(볼 걸이가 달린 가지 솔잎)에서 나옴, 볼이 출렁이면 같이 출렁임(createHi swing). 아래 장면은 사용자가 준 사진 구도로
+//         (빨강·금·은 볼·솔방울·리본·금 구슬 줄로 꾸민 트리 아랫단, 헤링본 마루, 크림색 금 눈송이 상자 + 빨간 새틴 리본)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';
@@ -41,7 +43,7 @@ const santa = createSanta({ app: X.app, view, reduce });
 const burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
 // v-1.14: 가운데 볼을 (폭죽이 터질 만큼) 튕기면 산타 "hi" → 아래 장면으로. 기본 화면 안내 산타가 걷고 있으면 들여보냄
-const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers });
+const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing });
 X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i === 2 && f.D >= BURST.pull && hi.trigger(performance.now())) santa.stop(); });
 X.extras.push(santa, burst, hi);
 X.card.santa = santa; X.card.burst = burst; X.card.hi = hi;

@@ -550,7 +550,7 @@ const ZB_DECO = ZB.flake;
 /** 솔방울 하나 (꼭지가 위, 끝이 아래로 매달림). 비늘은 줄마다 반 칸씩 엇갈려 겹친다: 비늘마다 둥근 아래 끝이 밝고,
  * 그 밑과 옆 비늘 사이는 어두운 틈. 위쪽은 윗줄 비늘 그늘이라 조금 어둡다
  * @param {PixelBuf} pb @param {{x:number,y:number,len:number,wid:number,frost:boolean,thread:number}} c (x, y) = 몸 맨 위 가운데 */
-function paintCone(pb, c) {
+export function paintCone(pb, c) {
   const L = c.len, R = c.wid / 2, rh = 5 * L / 38, per = 4;                     // rh: 비늘 줄 높이, per: 보이는 반 둘레의 비늘 수
   // 반폭: 꼭지 둘레는 둥글고, 위에서 30 %쯤이 가장 넓고, 끝으로 갈수록 가늘어진다
   const wAt = (/** @type {number} */ v) => Math.pow(Math.sin(Math.PI * clamp(v * 0.9 + 0.06, 0, 1)), 0.62) * (1.1 - 0.55 * v);
