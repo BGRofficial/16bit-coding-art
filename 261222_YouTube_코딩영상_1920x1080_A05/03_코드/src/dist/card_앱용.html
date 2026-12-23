@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.22 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.23 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.22</title>
+<title>크리스마스 카드 v-1.23</title>
 <meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다(밝은 솔잎은 화면 위 30 %, 어두운 솔잎은 40 %까지만 내려오고, 밝은 솔잎은 오른쪽 위와 가운데 위에 더 많고 왼쪽 위는 듬성듬성). 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
@@ -14991,7 +14991,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.22";
+var CARD_VERSION = "v-1.23";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -22408,7 +22408,11 @@ var GLYPH = {
   ".": "000000000000000000000000000000400",
   // v-1.14 가운데 볼 산타 "hi"
   h: "800800800b80c40840840840840840840",
-  i: "000400000400400400400400400400400"
+  i: "000400000400400400400400400400400",
+  // v-1.23 아래 장면 산타 "상자를 눌러줘"
+  \uC0C1: "1041041062844448240003f84044043f8",
+  \uC790: "fe4104104104284286284444444824004",
+  \uC918: "fe4104104284c64004ff410413c104104"
 };
 var GH = 11;
 var ADV = 12;
@@ -22443,6 +22447,7 @@ function textBits(s) {
 }
 var SAY_BALL = { one: "\uBCFC \uC624\uB108\uBA3C\uD2B8\uB97C \uD295\uACA8\uBCF4\uC138\uC694", two: ["\uBCFC \uC624\uB108\uBA3C\uD2B8\uB97C", "\uD295\uACA8\uBCF4\uC138\uC694"] };
 var SAY_TREE = { one: "\uD2B8\uB9AC\uB97C \uB20C\uB7EC \uB4E4\uC5B4\uAC00\uC138\uC694.", two: ["\uD2B8\uB9AC\uB97C \uB20C\uB7EC", "\uB4E4\uC5B4\uAC00\uC138\uC694."] };
+var SAY_BOX = "\uC0C1\uC790\uB97C \uB20C\uB7EC\uC918";
 var BUB = { padX: 5, padY: 4, gap: 3, fill: 16248796, ink: 2758151, edge: 1772035, shade: 13219990, tail: 4 };
 function drawBubble(ui2, lines, ax, headTop, v, pop) {
   let tw = 0;
@@ -24176,87 +24181,94 @@ function paintFloor(pb) {
 }
 var PAPER_R = [9072712, 10520156, 11836014, 12888702, 13678476, 14468250, 15126696, 15653558, 16246209];
 var GOLD_R = [8280609, 10450224, 13013049, 14528312, 16567617, 16774836];
-var SATIN_R = [4326918, 6491147, 8655889, 10689304, 11673114, 12788254, 13707553, 14821666, 15552046, 15888220, 16550757];
+var HOLLY_R = [728846, 1060890, 1523744, 2052648, 2778161, 3635772, 4952138, 6989918, 10274954];
+var BERRY_R = [4851208, 7211792, 9704216, 12065826, 13904428, 15288896, 16022630, 16767180];
+var INNER_R = [2364938, 3416335, 4664598, 6044703, 7490857, 9068596, 10646850];
 var MAT_PAPER = { receive: 1, gloss: 0.06 };
 var MAT_GOLD = { receive: 1, gloss: 0.5 };
-var MAT_SATIN = { receive: 1, gloss: 0.1 };
-var MAT_HOLE = { receive: 1, gloss: 0 };
-var satinQ = (q3) => {
-  const aq = Math.abs(q3);
-  let L = 0.5 - 0.12 * q3 + 0.1 * (1 - q3 * q3) + 0.28 * Math.exp(-(((q3 + 0.38) / 0.17) ** 2));
-  if (aq > 0.86) L -= 0.3;
-  else if (aq > 0.72 && aq < 0.82) L += 0.08;
-  return L;
-};
-function paintBow(pb, cx, cy, s, z) {
-  const lh = s * 0.5, tail = s * 1.3, tw = Math.max(2, s * 0.2), drawn = /* @__PURE__ */ new Set(), m = pb.needMat();
-  const put = (x, y, L, nx, ny, zz) => {
+var MAT_LEAF = { receive: 1, gloss: 0.3 };
+var MAT_BERRY = { receive: 1, gloss: 0.45 };
+var MAT_INNER = { receive: 1, gloss: 0 };
+function paintHolly(pb, cx, cy, s, z, sy = 0.78) {
+  const drawn = /* @__PURE__ */ new Set(), m = pb.needMat(), PW = pb.w;
+  const put = (x, y, c, nx, ny, zz) => {
     x = Math.round(x);
     y = Math.round(y);
-    px(pb, x, y, tone2(SATIN_R, L, x, y), nx, ny, zz);
-    drawn.add(y * W + x);
+    if (x < 0 || y < 0 || x >= PW || y >= pb.h) return;
+    px(pb, x, y, c, nx, ny, zz);
+    drawn.add(y * PW + x);
   };
-  pb.brush({ occ: 0, mat: MAT_SATIN, emis: 0, ao: 0 });
-  for (const sd of [-1, 1]) {
-    const ang = Math.PI / 2 + sd * 0.5, ex = Math.cos(ang), ey = Math.sin(ang);
-    for (let k2 = 0; k2 <= tail; k2 += 0.5) {
-      const g = k2 / tail, twist = clamp(1 - Math.abs(g - 0.49) / 0.09), back2 = g > 0.49 && g < 0.56;
-      const w = tw * (1 - 0.12 * g) * (1 - 0.65 * twist), bend2 = Math.sin(g * Math.PI) * sd * s * 0.08;
-      const qx = cx + ex * k2 + sd * 1.5 + bend2 * -ey, qy = cy + 2 + ey * k2 + bend2 * ex;
-      for (let a = -w; a <= w; a += 0.5) {
-        if (g > 1 - tw * 1.1 / tail && Math.abs(a) < (k2 - (tail - tw * 1.1)) * 0.95) continue;
-        const q3 = a / Math.max(0.5, w);
-        const L = back2 ? 0.16 + 0.12 * (1 - q3 * q3) : satinQ(q3 * sd) - 0.05 - 0.08 * g - 0.18 * twist;
-        put(qx - ey * a, qy + ex * a, L, sd * 0.3 + q3 * 0.3, back2 ? 0.5 : 0.15, z + 3e-3);
-      }
+  const LX = -0.6, LY = -0.8;
+  pb.brush({ occ: 0, mat: MAT_LEAF, emis: 0, ao: 0 });
+  for (const [ang, kl, zo] of [[-Math.PI * 0.62, 0.8, 8e-3], [Math.PI * 1.08, 1, 4e-3], [-0.16, 1.05, 0]]) {
+    const Lf = 1.7 * s * kl, Wf = 0.36 * s * kl, dx = Math.cos(ang), dy = Math.sin(ang), qx = -dy, qy = dx, N = 3.5;
+    const x0 = Math.floor(cx - Lf - 2), x1 = Math.ceil(cx + Lf + 2), y0 = Math.floor(cy - Lf - 2), y1 = Math.ceil(cy + Lf + 2);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const rx = x + 0.5 - cx, ry = (y + 0.5 - cy) / sy;
+      const a = rx * dx + ry * dy, b = rx * qx + ry * qy, u = (a - s * 0.18) / Lf;
+      if (u < 0 || u > 1) continue;
+      const body = Wf * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.05)), 0.75);
+      const lobe = Math.abs(Math.cos(Math.PI * N * u));
+      const edge = body * (0.66 + 0.34 * lobe) + (lobe > 0.93 && u > 0.12 ? 1.1 : 0);
+      if (Math.abs(b) > edge) continue;
+      const side2 = b < 0 ? -1 : 1, f4 = Math.abs(b) / Math.max(0.5, edge);
+      const lit = qx * side2 * LX + qy * side2 * LY > 0;
+      let L = (lit ? 0.6 : 0.3) + (lit ? -0.12 : 0.08) * f4 - 0.12 * u;
+      L += 0.32 * Math.exp(-(((f4 - 0.3) / 0.16) ** 2)) * (lit ? 1 : 0.35) * (1 - u * 0.6);
+      if (Math.abs(b) < 0.7) L = 0.42 - 0.1 * u;
+      if (f4 > 0.84) L -= 0.18;
+      const n = 0.5 * side2;
+      put(x, y, tone2(HOLLY_R, L, x, y), qx * n * 0.9, qy * n * 0.9 - 0.25, z + zo);
     }
   }
-  for (const sd of [-1, 1]) {
-    const ox = cx + sd * s * 0.58, oy = cy - lh * 0.32, rot = sd * -0.24, ca = Math.cos(rot), sa = Math.sin(rot);
-    for (let y = Math.floor(oy - lh - 3); y <= oy + lh + 3; y++) for (let x = Math.floor(ox - s - 3); x <= ox + s + 3; x++) {
-      if (sd < 0 ? x > cx : x < cx) continue;
-      const qx = x + 0.5 - ox, qy = y + 0.5 - oy, u = (qx * ca + qy * sa) / s, uu = (u * sd + 1) / 2;
-      const pinch = 0.42 + 0.58 * Math.sin(Math.PI / 2 * clamp(uu / 0.55)), v = (-qx * sa + qy * ca) / (lh * pinch), d = u * u + v * v;
+  pb.brush({ mat: MAT_BERRY });
+  const rb = Math.max(2.6, s * 0.3);
+  for (const [ox, oy] of [[-0.34, -0.06], [0.3, -0.16], [-0.02, 0.24]]) {
+    const bx = cx + ox * s, by = cy + oy * s * sy;
+    for (let y = Math.floor(by - rb - 1); y <= by + rb + 1; y++) for (let x = Math.floor(bx - rb - 1); x <= bx + rb + 1; x++) {
+      const nx = (x + 0.5 - bx) / rb, ny = (y + 0.5 - by) / rb, d = nx * nx + ny * ny;
       if (d > 1) continue;
-      const hu = (uu - 0.64) / 0.2, hv = (v - 0.08) / 0.24, hole = hu * hu + hv * hv < 1;
-      const nx = u * 0.6, ny = v * 0.7 - 0.25;
-      if (hole) {
-        pb.brush({ mat: MAT_HOLE });
-        put(x, y, 0.04 + 0.16 * clamp(-hv), -nx * 0.8, -0.4, z);
-        pb.brush({ mat: MAT_SATIN });
-        continue;
-      }
-      let L = 0.5 + 0.32 * (-0.55 * nx - 0.8 * ny);
-      L += 0.3 * Math.exp(-(((v + 0.52) / 0.1) ** 2)) * sstep(0.12, 0.3, uu) * (1 - sstep(0.8, 0.95, uu));
-      if (d > 0.84) L -= 0.16 * (d - 0.84) / 0.16;
-      if (uu < 0.38) L -= (0.2 * Math.exp(-(((v - 0.34) / 0.07) ** 2)) + 0.16 * Math.exp(-(((v + 0.1) / 0.06) ** 2))) * (1 - uu / 0.38);
-      if (hu * hu + hv * hv < 1.7 && hv > 0.5) L -= 0.22;
-      put(x, y, L, nx, ny, z - 2e-3);
+      let L = 0.42 + 0.38 * (LX * nx + LY * ny) * 0.9 + 0.1 * (1 - d);
+      if (d > 0.8 && nx + ny > 0.2) L -= 0.2;
+      const hx = nx + 0.42, hy = ny + 0.42;
+      if (hx * hx + hy * hy < 0.07) L = 1;
+      if (Math.abs(nx - 0.18) < 0.16 && Math.abs(ny + 0.5) < 0.16) L = 0.05;
+      put(x, y, tone2(BERRY_R, L, x, y), nx * 0.8, ny * 0.8, z - 8e-3);
     }
-  }
-  const kw = Math.max(3, Math.round(s * 0.24)), kh = Math.max(3, Math.round(lh * 0.62));
-  for (let y = cy - kh; y <= cy + kh; y++) for (let x = cx - kw; x <= cx + kw; x++) {
-    const u = (x - cx) / (kw + 0.5), v = (y - cy) / (kh + 0.5);
-    if (u * u * u * u + v * v * v * v > 1) continue;
-    let L = 0.55 - 0.25 * u - 0.15 * v;
-    if (Math.abs(v) < 0.6) L += 0.25 * Math.exp(-(((u + 0.45) / 0.15) ** 2)) - 0.15 * Math.exp(-(((u - 0.08) / 0.1) ** 2));
-    if (Math.abs(v) > 0.74) L -= 0.25;
-    put(x, y, L, u * 0.55, v * 0.45 - 0.2, z - 5e-3);
   }
   for (const i of drawn) {
-    const x = i % W, y = (i - x) / W;
+    const x = i % PW, y = (i - x) / PW;
     for (const [ox, oy, v] of [[2, 3, 150], [1, 2, 110], [3, 5, 80]]) {
-      const xx = x + ox, yy = y + oy, j = yy * W + xx;
-      if (xx < W && yy < pb.h && !drawn.has(j) && pb.has(xx, yy) && v > m[j * 2 + 1]) m[j * 2 + 1] = v;
+      const xx = x + ox, yy = y + oy, j = yy * PW + xx;
+      if (xx < PW && yy < pb.h && !drawn.has(j) && pb.has(xx, yy) && v > m[j * 2 + 1]) m[j * 2 + 1] = v;
     }
   }
   pb.brush({ mat: null });
+  return drawn;
+}
+function hollySprite(s) {
+  const n = Math.ceil(s * 2.2) * 2 + 1, c = (n - 1) / 2, pb = new PixelBuf(n, n);
+  paintHolly(pb, c + 0.5, c + 0.5, s, ZB.flake, 0.9);
+  const out = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; ) {
+    const i = (y * n + x) * 4;
+    if (!pb.aux[i]) {
+      x++;
+      continue;
+    }
+    const col = pb.albedo[i] << 16 | pb.albedo[i + 1] << 8 | pb.albedo[i + 2];
+    let k2 = 1;
+    while (x + k2 < n && pb.aux[(y * n + x + k2) * 4] && (pb.albedo[(y * n + x + k2) * 4] << 16 | pb.albedo[(y * n + x + k2) * 4 + 1] << 8 | pb.albedo[(y * n + x + k2) * 4 + 2]) === col) k2++;
+    out.push([x - c, y - c, k2, col]);
+    x += k2;
+  }
+  return out;
 }
 function paintGift(pb) {
   const S = SPOT, { B, L, R: R2, F, side: side2 } = S.box;
   const ux = R2[0] - B[0], uy = R2[1] - B[1], vx = L[0] - B[0], vy = L[1] - B[1], det = ux * vy - uy * vx;
   const lenU = Math.hypot(ux, uy), lenV = Math.hypot(vx, vy), lenLF = Math.hypot(F[0] - L[0], F[1] - L[1]), lenFR = Math.hypot(R2[0] - F[0], R2[1] - F[1]);
-  const RW = 0.085, z = ZB.flake, SEAMR = 0.64, FS2 = 15;
+  const z = ZB.flake, SEAMR = 0.64, FS2 = 15;
   const flake = (X2, Y) => {
     const cy = Math.floor(Y / FS2), off = cy % 2 ? FS2 / 2 : 0, cxn = Math.floor((X2 + off) / FS2);
     const fx = cxn * FS2 - off + FS2 / 2 + (hash(cxn, cy) - 0.5) * 3, fy = cy * FS2 + FS2 / 2 + (hash(cy, cxn + 9) - 0.5) * 3;
@@ -24300,20 +24312,6 @@ function paintGift(pb) {
     const lenA = face === "top" ? lenU : face === "left" ? lenLF : lenFR, lenB = face === "top" ? lenV : side2, X2 = a * lenA, Y = b * lenB;
     const grain = 0.025 * Math.sin(X2 * 0.43 + 1.7 * Math.sin(Y * 0.31)) + 0.02 * Math.sin(Y * 0.57 - X2 * 0.21) + 0.02 * (hash(x, y) - 0.5);
     let nx = (face === "left" ? -0.45 : face === "right" ? 0.45 : 0) + grain * 1.5, ny = (face === "top" ? -0.35 : 0.35) + grain;
-    const bandA = face !== "top" || Math.abs(a - 0.5) < Math.abs(b - 0.5);
-    const ra = face === "top" ? Math.min(Math.abs(a - 0.5), Math.abs(b - 0.5)) : Math.abs(a - 0.5);
-    const q3 = (bandA ? a - 0.5 : 0.5 - b) / RW, lenQ = face === "top" ? bandA ? lenU : lenV : lenA;
-    if (ra < RW) {
-      const along = face === "top" ? bandA ? Y : X2 : Y;
-      let Lr = satinQ(q3) + 0.04 * Math.sin(along * 0.7 + q3 * 2) + (face === "top" ? 0.08 : face === "left" ? -0.06 : -0.2);
-      if (face !== "top") Lr -= 0.18 * clamp((b - 0.7) / 0.3);
-      const rim = face === "top" ? Math.max(a, b) > 1 - 1.6 / Math.min(lenU, lenV) : b < 1.6 / side2;
-      if (rim && Math.abs(q3) < 0.86) Lr += 0.22;
-      if (face !== "top" && b > 1 - 1.2 / side2) Lr -= 0.25;
-      pb.brush({ mat: MAT_SATIN });
-      px(pb, x, y, tone2(SATIN_R, Lr, x, y), nx + q3 * 0.3, ny + (rim ? -0.3 : 0), z - 1e-3);
-      continue;
-    }
     let Lp = face === "top" ? 0.8 + 0.07 * (b - a) : face === "left" ? 0.6 + 0.05 * (1 - a) : 0.4 + 0.05 * a;
     Lp += grain * 1.2;
     if (face !== "top") Lp -= 0.16 * clamp((b - 0.6) / 0.4) ** 1.5;
@@ -24335,7 +24333,6 @@ function paintGift(pb) {
       if (face === "right" && Math.abs(a - SEAMR) < 0.7 / lenFR) Lp += 0.12;
       else if (face === "right" && a > SEAMR && a - SEAMR < 2.2 / lenFR) Lp -= 0.08;
     }
-    if (q3 > 0 && (ra - RW) * lenQ < 1.6) Lp -= 0.14;
     const g = flake(X2 + (face === "right" ? 5 : 0), Y);
     if (g >= 0) {
       const Lg = g * 0.62 + (face === "top" ? 0.32 : face === "left" ? 0.16 : 0) + grain + (Lp - (face === "top" ? 0.8 : face === "left" ? 0.6 : 0.4)) * 0.6;
@@ -24346,9 +24343,77 @@ function paintGift(pb) {
     pb.brush({ mat: MAT_PAPER });
     px(pb, x, y, tone2(PAPER_R, Lp, x, y), nx, ny, z);
   }
-  const kx = Math.round(B[0] + 0.5 * ux + 0.5 * vx), ky = Math.round(B[1] + 0.5 * uy + 0.5 * vy);
-  paintBow(pb, kx, ky - 1, Math.round(S.bw * 0.21), ZB.flake - 0.012);
+  const kx = B[0] + 0.5 * ux + 0.5 * vx, ky = B[1] + 0.5 * uy + 0.5 * vy;
+  paintHolly(pb, kx, ky, HOLLY_S(), ZB.flake - 0.02);
   pb.brush({ mat: null });
+}
+var HOLLY_S = () => Math.max(9, Math.round(SPOT.bw * 0.097));
+function bakeLid(pb) {
+  const { B, L, R: R2, F, side: side2 } = SPOT.box;
+  const x0 = Math.floor(L[0]) - 1, y0 = Math.floor(B[1]) - 1, w = Math.ceil(R2[0]) + 2 - x0, h = Math.ceil(F[1]) + 2 - y0;
+  const M = pb.needMat();
+  const grab = () => {
+    const a = new Uint8Array(w * h * 4), u = new Uint8Array(w * h * 4), m = new Uint8Array(w * h * 2);
+    for (let y = 0; y < h; y++) {
+      const i = (y0 + y) * W + x0;
+      a.set(pb.albedo.subarray(i * 4, (i + w) * 4), y * w * 4);
+      u.set(pb.aux.subarray(i * 4, (i + w) * 4), y * w * 4);
+      m.set(M.subarray(i * 2, (i + w) * 2), y * w * 2);
+    }
+    return { a, u, m };
+  };
+  const closed = grab(), open3 = { a: closed.a.slice(), u: closed.u.slice(), m: closed.m.slice() };
+  const ux = R2[0] - B[0], uy = R2[1] - B[1], vx = L[0] - B[0], vy = L[1] - B[1], det = ux * vy - uy * vx;
+  const lenU = Math.hypot(ux, uy), lenV = Math.hypot(vx, vy), hU = Math.abs(det) / lenU, hV = Math.abs(det) / lenV, D = Math.round(side2 * 0.92);
+  const st = (qx, qy) => [((qx - B[0]) * vy - (qy - B[1]) * vx) / det, (ux * (qy - B[1]) - uy * (qx - B[0])) / det];
+  const tooth = (e, p) => {
+    const k2 = Math.floor(p / 4.5), f4 = p / 4.5 - k2;
+    return 1.4 + 3.4 * hash(k2, e + 11) * Math.pow(1 - Math.abs(2 * f4 - 1), 0.7) + 0.9 * hash(k2 + 31, e);
+  };
+  const tb = new PixelBuf(w, h);
+  tb.needMat();
+  const kind = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const qx = x0 + x + 0.5, qy = y0 + y + 0.5, [s, t2] = st(qx, qy);
+    if (s < 0 || s > 1 || t2 < 0 || t2 > 1) continue;
+    const tear = Math.min(t2 * hU - tooth(0, s * lenU), s * hV - tooth(1, t2 * lenV), (1 - s) * hV - tooth(2, t2 * lenV), (1 - t2) * hU - tooth(3, s * lenU));
+    if (tear < 0) continue;
+    const k2 = y * w + x;
+    if (tear < 1) {
+      kind[k2] = 1;
+      tb.brush({ occ: 0, mat: MAT_PAPER, emis: 0, ao: 0, nx: 0, ny: -0.35, z: ZB.flake });
+      tb.put(x, y, hash(x0 + x, y0 + y) > 0.5 ? 16511967 : 15918792);
+      continue;
+    }
+    kind[k2] = 2;
+    const [fs, ft] = st(qx, qy - D);
+    let Lc = 0, nx = 0, ny = -0.3;
+    if (fs >= 0 && fs <= 1 && ft >= 0 && ft <= 1) {
+      const back2 = Math.min(fs * hV, ft * hU);
+      Lc = 0.34 - 0.16 * (1 - clamp(back2 / 9)) + 0.03 * Math.sin((qx + qy) * 0.9);
+    } else {
+      const right = qx >= B[0], E2 = right ? R2 : L, a = (qx - B[0]) / (E2[0] - B[0]), g = clamp((qy - (B[1] + a * (E2[1] - B[1]))) / D);
+      Lc = right ? 0.66 - 0.3 * g : 0.38 - 0.2 * g;
+      if (g > 0.9) Lc -= 0.12;
+      if (Math.abs(qx - B[0]) < 0.8) Lc -= 0.16;
+      if ((Math.round(qx) + (right ? 0 : 1)) % 3 === 0) Lc -= 0.04;
+      nx = right ? -0.5 : 0.5;
+      ny = 0.15;
+    }
+    tb.brush({ occ: 0, mat: MAT_INNER, emis: 0, ao: 0, nx, ny, z: ZB.flake });
+    tb.put(x, y, tone2(INNER_R, Lc, x0 + x, y0 + y));
+  }
+  const tm = (
+    /** @type {Uint8Array} */
+    tb.mat
+  );
+  for (let k2 = 0; k2 < w * h; k2++) {
+    if (!kind[k2]) continue;
+    open3.a.set(tb.albedo.subarray(k2 * 4, k2 * 4 + 4), k2 * 4);
+    open3.u.set(tb.aux.subarray(k2 * 4, k2 * 4 + 4), k2 * 4);
+    open3.m.set(tm.subarray(k2 * 2, k2 * 2 + 2), k2 * 2);
+  }
+  return { x: x0, y: y0, w, h, closed, open: open3, depth: D };
 }
 function bakeBelow() {
   const t0 = performance.now();
@@ -24365,11 +24430,12 @@ function bakeBelow() {
   paintFloor(back2);
   castShade(play, [mid, back2]);
   paintGift(play);
+  const lid = bakeLid(play);
   const lights = [];
   for (const f4 of PORT ? [0.22, 0.78] : [0.2, 0.8]) lights.push({ x: Math.round(W * f4), y: SPOT.hemY - Math.round(6 * K) + H, tier: -1, i: 0.3, r: 90 });
   lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back2.toLayer("bback", ZB.back, [1, 1], 0, H), mid.toLayer("bmid", ZB.mid, [1, 1], 0, H), play.toLayer("bplay", 0.45, [1, 1], 0, H)];
-  return { layers, bulbs: (
+  return { layers, play, lid, bulbs: (
     /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */
     []
   ), lights, spot: SPOT, dots: fill.added, cover: fill.cover, accent, left, ms: performance.now() - t0 };
@@ -24398,19 +24464,60 @@ var ENV = mergeEnv({
 });
 
 // card_hi.js
-var HI2 = { delay: 0.45, rise: 0.55, pop: 0.25, popH: 6, hop: 1, hops: 2, hopH: 8, say: 2, crouch: 0.12, air: 1.5, arc: 34, land: 0.25, landH: 5, idleWave: 4, hint: 1.2, back: 1 };
+var HI2 = { delay: 0.45, rise: 0.55, pop: 0.25, popH: 6, hop: 1, hops: 2, hopH: 8, say: 2, crouch: 0.12, air: 1.5, arc: 34, land: 0.25, landH: 5, idleWave: 4, hint: 0.2, back: 1, boxHop: 1, boxSay: 2 };
 var T_OUT = HI2.delay + HI2.rise;
 var T_POP = T_OUT + HI2.pop;
 var T_JUMP = T_POP + HI2.hop + HI2.say;
 var T_AIR = T_JUMP + HI2.crouch;
 var T_LAND = T_AIR + HI2.air;
 var T_IDLE = T_LAND + HI2.land;
-var OUT4 = (() => {
+var HI_T = { out: T_OUT, pop: T_POP, jump: T_JUMP, air: T_AIR, land: T_LAND, idle: T_IDLE };
+var HOOK = (() => {
   const b = BALLS[2], cw = Math.round(b.r * 0.3), ch = Math.max(5, Math.round(b.r * 0.13));
   const capTop = Math.round(b.y - b.r * Math.sqrt(1 - Math.pow(cw / b.r, 2))) - ch + 2;
   return { x: Math.round(b.x), y: capTop - 1 - b.hook + 2 };
 })();
+var RIM = { r: 22, sink: 2, tips: 8 };
+function hostRim(baked2) {
+  const e = baked2 && baked2.elems ? baked2.elems.find((q3) => q3.sw === 2 && q3.kind === "bend") : null;
+  if (!e) return null;
+  const x0 = HOOK.x - RIM.r, n = 2 * RIM.r + 1;
+  const cols = Array.from({ length: n }, () => /* @__PURE__ */ new Set());
+  for (let k2 = 0; k2 < e.n; k2++) {
+    const i = e.x[k2] - x0;
+    if (i >= 0 && i < n) cols[i].add(e.y[k2]);
+  }
+  const raw = new Int16Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    for (const y of [...cols[i]].sort((a, b) => a - b)) {
+      let c = 0;
+      for (let d = 0; d < 5; d++) if (cols[i].has(y + d)) c++;
+      if (c >= 4) {
+        raw[i] = y;
+        break;
+      }
+    }
+  }
+  const top = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const near = [];
+    for (let d = -2; d <= 2; d++) {
+      const v = raw[Math.max(0, Math.min(n - 1, i + d))];
+      if (v >= 0) near.push(v);
+    }
+    near.sort((a, b) => a - b);
+    top[i] = near.length ? near[near.length >> 1] : -1;
+  }
+  for (let i = 0; i < n; i++) if (top[i] < 0) {
+    let j = 1;
+    while (j < n && top[Math.max(0, i - j)] < 0 && top[Math.min(n - 1, i + j)] < 0) j++;
+    top[i] = Math.max(top[Math.max(0, i - j)], top[Math.min(n - 1, i + j)]);
+  }
+  const mid = [...top.slice(RIM.r - 3, RIM.r + 4)].sort((a, b) => a - b)[3];
+  return { x0, n, top, cols, y: mid + RIM.sink };
+}
 var LINES = [textBits("hi")];
+var BOX_LINES = [textBits(SAY_BOX)];
 var S_FIG2 = makeStyle({ z: Z.ACTOR, occ: 0, emis: 36, emisGI: null, outline: null, shade: "flat" });
 var S_BIT = makeStyle({ z: Z.ACTOR, occ: 0, emis: 14, emisGI: null, outline: null, shade: "flat" });
 var S_SHADOW = makeStyle({ z: 0.9, occ: 0, emis: 0, emisGI: null, outline: null, shade: "flat" });
@@ -24422,13 +24529,19 @@ var ease3 = (x) => {
   return u * u * (3 - 2 * u);
 };
 var lerp2 = (a, b, u) => a + (b - a) * u;
-function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayers: addLayers2, swing: swing3 }) {
-  const bob = () => swing3 && fixed < 0 ? Math.round(swing3.state().D[2] || 0) : 0;
+function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayers: addLayers2, swing: swing3, baked: baked2 }) {
+  const ballD = () => swing3 && fixed < 0 ? swing3.state().D[2] || 0 : 0;
+  const bob = () => Math.round(ballD());
+  const rim = hostRim(baked2);
+  const OUT4 = { x: HOOK.x, y: rim ? rim.y : HOOK.y };
+  const T_DOWN = reduce2 ? T_JUMP : T_IDLE, T_BOX = T_DOWN + (reduce2 ? 0 : HI2.boxHop) + HI2.boxSay;
+  let uApex = 0.2;
+  let gift2 = null;
   let below = null;
   let bulbSw = null;
   let t0 = -1, tUp = -1, fixed = -1;
   let spr = null;
-  const st = { phase: "idle", x: 0, y: 0, lift: 0, cam: 0, clip: -1, say: false, sayT: 0, vis: { x0: 0, y0: 0, x1: W, y1: H } };
+  const st = { phase: "idle", x: 0, y: 0, lift: 0, cam: 0, behind: false, say: false, sayBox: false, sayT: 0, vis: { x0: 0, y0: 0, x1: W, y1: H } };
   function prepare() {
     if (below) return below;
     below = bakeBelow();
@@ -24448,8 +24561,9 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
   function place(s) {
     const B = prepare().spot;
     st.say = false;
+    st.sayBox = false;
     st.lift = 0;
-    st.clip = -1;
+    st.behind = false;
     st.cam = 0;
     const land = { x: B.landX, y: B.landY + H };
     if (s < HI2.delay) {
@@ -24466,7 +24580,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       const oy = OUT4.y + bob();
       st.x = OUT4.x;
       st.y = oy + Math.round((1 - u) * (SANTA.H + 2));
-      st.clip = oy;
+      st.behind = true;
       spr = SPR.front;
       return true;
     }
@@ -24474,6 +24588,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       st.phase = "pop";
       st.x = OUT4.x;
       st.y = OUT4.y + bob();
+      st.behind = true;
       spr = SPR.front;
       st.lift = reduce2 ? 0 : Math.round(HI2.popH * Math.sin(Math.PI * (s - T_OUT) / HI2.pop));
       return true;
@@ -24483,6 +24598,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       st.y = OUT4.y + bob();
       st.say = true;
       st.sayT = s - T_POP;
+      st.behind = true;
       if (s < T_POP + HI2.hop) {
         st.phase = "hop";
         const u = (s - T_POP) * HI2.hops / HI2.hop % 1;
@@ -24494,28 +24610,23 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       }
       return true;
     }
-    if (reduce2) {
-      st.phase = "below";
-      st.cam = H;
-      st.x = land.x;
-      st.y = land.y;
-      spr = SPR.front;
-      return true;
-    }
-    if (s < T_AIR) {
+    if (!reduce2 && s < T_AIR) {
       st.phase = "crouch";
       st.x = OUT4.x;
       st.y = OUT4.y + bob();
       st.lift = -1;
+      st.behind = true;
       spr = SPR.front;
       return true;
     }
-    if (s < T_LAND) {
+    if (!reduce2 && s < T_LAND) {
       st.phase = "air";
       spr = SPR.wave[0];
-      const u = (s - T_AIR) / HI2.air;
+      const u = (s - T_AIR) / HI2.air, dY = B.landY - OUT4.y;
       st.cam = H * ease3((u - 0.1) / 0.85);
-      const sy = lerp2(OUT4.y, B.landY, u) - HI2.arc * 4 * u * (1 - u);
+      const sy = OUT4.y + dY * u * u - HI2.arc * 4 * u * (1 - u);
+      uApex = 2 * HI2.arc / (Math.max(1, dY) + 4 * HI2.arc);
+      st.behind = u < uApex;
       st.x = Math.round(lerp2(OUT4.x, land.x, ease3(u)));
       st.y = Math.round(sy + st.cam);
       return true;
@@ -24524,14 +24635,36 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
     st.x = land.x;
     st.y = land.y;
     spr = SPR.front;
-    if (s < T_IDLE) {
+    if (!reduce2 && s < T_IDLE) {
       st.phase = "land";
       st.lift = Math.round(HI2.landH * Math.sin(Math.PI * (s - T_LAND) / HI2.land));
       return true;
     }
+    const g = gift2 ? gift2.age() : -1;
+    if (g >= 0 && g < HI2.boxHop && !reduce2) {
+      st.phase = "cheer";
+      const u = g * HI2.hops / HI2.boxHop % 1;
+      st.lift = Math.round(HI2.hopH * 4 * u * (1 - u));
+      spr = st.lift >= 2 ? SPR.wave[0] : SPR.front;
+      return true;
+    }
+    if (s < T_BOX && !(gift2 && gift2.busy())) {
+      st.sayBox = true;
+      st.sayT = s - T_DOWN;
+      if (!reduce2 && s < T_DOWN + HI2.boxHop) {
+        st.phase = "hop2";
+        const u = (s - T_DOWN) * HI2.hops / HI2.boxHop % 1;
+        st.lift = Math.round(HI2.hopH * 4 * u * (1 - u));
+        spr = st.lift >= 2 ? SPR.wave[0] : SPR.front;
+      } else {
+        st.phase = "say2";
+        spr = reduce2 ? SPR.front : SPR.wave[Math.floor((s - T_DOWN - HI2.boxHop) / SANTA.wave) % 2];
+      }
+      return true;
+    }
     st.phase = "below";
-    const w = (s - T_IDLE) % HI2.idleWave;
-    if (w > 1.2 && w < 1.2 + 4 * SANTA.wave) spr = SPR.wave[Math.floor((w - 1.2) / SANTA.wave) % 2];
+    const w = (s - T_BOX) % HI2.idleWave;
+    if (!reduce2 && w > 1.2 && w < 1.2 + 4 * SANTA.wave) spr = SPR.wave[Math.floor((w - 1.2) / SANTA.wave) % 2];
     return true;
   }
   function upCam(now) {
@@ -24551,22 +24684,24 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
     st.say = false;
   }
   const sNow = (now) => fixed >= 0 ? fixed : (now - t0) / 1e3;
+  function hidden(gx, gy, D) {
+    if (!rim) return gy > OUT4.y - RIM.sink + Math.round(D);
+    const i = gx - rim.x0;
+    if (i < 0 || i >= rim.n) return false;
+    const off = Math.round(D * bend(SWING[2], gx)), ty = rim.top[i] + off;
+    return gy >= ty || gy >= ty - RIM.tips && rim.cols[i].has(gy - off);
+  }
   function figure(b) {
     if (!spr) return;
     const x0 = Math.round(st.x) - spr.ax, y0 = st.y - st.lift - spr.h + 1;
-    if (st.clip < 0) {
+    if (!st.behind) {
       for (const [x, y, n, c] of spr.runs) b.rect(x0 + x, y0 + y, n, 1, c);
       return;
     }
+    const D = ballD();
     for (const [x, y, n, c] of spr.runs) for (let i = 0; i < n; i++) {
       const gx = x0 + x + i, gy = y0 + y;
-      if (gy < st.clip - Math.floor(hash(gx, 7) * 3)) b.rect(gx, gy, 1, 1, c);
-    }
-  }
-  function fringe(b) {
-    for (let i = 0; i < 31; i++) {
-      const x0 = OUT4.x - 15 + i, len = 2 + Math.floor(hash(i, 51) * 5), dir = (hash(i, 52) - 0.5) * 1.1;
-      for (let k2 = 0; k2 < len; k2++) b.rect(Math.round(x0 + dir * k2), st.clip + 2 - k2 - Math.floor(hash(i, 53) * 2), 1, 1, k2 === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k2 / 2) + i % 2)]);
+      if (!hidden(gx, gy, D)) b.rect(gx, gy, 1, 1, c);
     }
   }
   function bits(b, s) {
@@ -24599,7 +24734,7 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       const u = (s - T_AIR) / HI2.air;
       if (u > 0.55) w = Math.round(6 + 12 * ease3((u - 0.55) / 0.45));
       x = B.landX + (st.x - B.landX) * 0.3;
-    } else if (st.phase === "land" || st.phase === "below") w = st.lift > 2 ? 14 : 18;
+    } else if (st.cam >= H) w = st.lift > 2 ? 14 : 18;
     if (!w) return;
     b.style(S_SHADOW);
     b.rect(Math.round(x - w / 2), fy + 1, w, 1, 1969925);
@@ -24618,10 +24753,20 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
     },
     /** 아래 장면에서 누름 → 위로. 받아들였으면 true @param {number} now */
     up(now) {
-      if (t0 < 0 || tUp >= 0 || fixed >= 0) return false;
-      if (sNow(now) < (reduce2 ? T_JUMP : T_IDLE)) return false;
+      if (t0 < 0 || tUp >= 0 || fixed >= 0 || gift2 && gift2.busy()) return false;
+      if (sNow(now) < T_DOWN) return false;
       tUp = now;
       return true;
+    },
+    /** v-1.23 상자 (card_gift.js): 열린 뒤 초·바쁜지를 읽어 산타가 점프하고 말풍선·화살표를 숨김 @param {{ age: () => number, busy: () => boolean }} g */
+    setGift(g) {
+      gift2 = g;
+    },
+    /** 산타가 아래 장면 마루에 서 있나 (상자를 누를 수 있는 때) */
+    landed() {
+      if (t0 < 0 || tUp >= 0) return false;
+      place(sNow(performance.now()));
+      return st.cam >= H && sNow(performance.now()) >= T_DOWN;
     },
     /** 처음 상태로 (인트로로 돌아갈 때) */
     reset,
@@ -24668,21 +24813,750 @@ function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayer
       }
       r.batch.style(S_BIT);
       bits(r.batch, s);
-      if (st.phase === "rise") fringe(r.batch);
     },
     /** 말풍선 "hi" · 아래 장면의 위로 가는 화살표 (UI 층, 화면 좌표) @param {any} ui */
     drawUi(ui2) {
       if (t0 < 0) return;
       const now = performance.now(), v = visible();
       if (st.say && st.cam === 0) drawBubble(ui2, LINES, st.x, st.y - st.lift - SANTA.H - 1, v, st.sayT < 0.06 ? 2 : 0);
+      if (st.sayBox && st.cam >= H && tUp < 0) drawBubble(ui2, BOX_LINES, st.x, st.y - H - st.lift - SANTA.H - 1, v, st.sayT < 0.06 ? 2 : 0);
       const s = sNow(now);
-      if (tUp < 0 && s > (reduce2 ? T_JUMP : T_IDLE) + HI2.hint) {
-        const a = reduce2 ? 1 : 0.78 + 0.22 * Math.sin((s - T_IDLE) * 3), x = Math.round((v.x0 + v.x1) / 2), y = v.y0 + 7;
+      if (tUp < 0 && s > T_BOX + HI2.hint && !(gift2 && gift2.busy())) {
+        const a = reduce2 ? 1 : 0.78 + 0.22 * Math.sin((s - T_BOX) * 3), x = Math.round((v.x0 + v.x1) / 2), y = v.y0 + 7;
         for (let i = 0; i < 7; i++) ui2.rect(x - i - 1, y + i - 1, 2 * i + 3, 1, 1772035, a * 0.85);
         for (let i = 0; i < 6; i++) ui2.rect(x - i, y + i, 2 * i + 1, 1, i < 2 ? 16776168 : 16248796, a);
       }
     },
-    state: () => ({ phase: t0 < 0 ? "idle" : tUp >= 0 ? "up" : st.phase, x: Math.round(st.x), y: st.y, lift: st.lift, cam: Math.round(tUp >= 0 ? Math.max(0, upCam(performance.now())) : st.cam), say: st.say, baked: !!below, ms: below ? Math.round(below.ms) : 0, out: OUT4 })
+    state: () => ({ phase: t0 < 0 ? "idle" : tUp >= 0 ? "up" : st.phase, x: Math.round(st.x), y: st.y, lift: st.lift, cam: Math.round(tUp >= 0 ? Math.max(0, upCam(performance.now())) : st.cam), say: st.say, sayBox: st.sayBox, behind: st.behind, baked: !!below, ms: below ? Math.round(below.ms) : 0, out: OUT4, hook: HOOK, apex: uApex }),
+    /** 산타가 서 있는 곳 (아래 장면 도트, 상자 조각이 피해 떨어지게) */
+    feet: () => below ? { x: below.spot.landX, y: below.spot.landY } : null,
+    /** 시험용: 볼 걸이 가지 윗면 줄 */
+    rim: () => rim
+  };
+}
+
+// card_pen.js
+var PEN = { size: 24, asc: 20, line: 26 };
+var CHARS = " !,.\uAC00\uAC01\uAC04\uAC11\uAC13\uAC19\uAC1C\uAC70\uAC71\uAC74\uAC78\uAC81\uAC83\uAC8C\uACA8\uACAC\uACBD\uACC1\uACC4\uACE0\uACE1\uACE8\uACF3\uACF5\uACFC\uAD1C\uAD6C\uAD6D\uAD74\uADC0\uADF8\uADFC\uAE08\uAE30\uAE34\uAE38\uAE43\uAE4C\uAE68\uAEBC\uAECF\uAED8\uAF2D\uAF43\uAFB8\uAFC8\uB05D\uB098\uB09C\uB0A0\uB0A8\uB0B4\uB0B8\uB0C5\uB10C\uB123\uB124\uB128\uB144\uB178\uB179\uB192\uB193\uB204\uB208\uB290\uB294\uB298\uB2A5\uB2A6\uB2C8\uB2E4\uB2E5\uB2E8\uB2EC\uB2F4\uB2F9\uB2FF\uB300\uB354\uB358\uB36E\uB370\uB3C4\uB3CC\uB3D9\uB3FC\uB418\uB41C\uB450\uB458\uB460\uB4DC\uB4DD\uB4E0\uB4E4\uB4EF\uB4F1\uB518\uB530\uB73B\uB77C\uB77D\uB780\uB78C\uB791\uB798\uB7EC\uB7F4\uB7FC\uB800\uB818\uB824\uB825\uB85C\uB85D\uB86D\uB8E8\uB974\uB978\uB97C\uB984\uB9AC\uB9B0\uB9C8\uB9C9\uB9CC\uB9CE\uB9D0\uB9D1\uB9DD\uB9DE\uB9E1\uB9E4\uBA38\uBA3C\uBA40\uBA48\uBA54\uBA70\uBA85\uBAA8\uBAA9\uBAAB\uBABB\uBB34\uBB35\uBB38\uBB3C\uBBF8\uBC00\uBC14\uBC15\uBC16\uBC18\uBC1B\uBC1C\uBC24\uBC29\uBC30\uBC84\uBC88\uBC94\uBC95\uBC97\uBCBC\uBCBD\uBCC4\uBCCD\uBCF4\uBCF5\uBCF8\uBD04\uBD80\uBD84\uBD88\uBD95\uBE44\uBE48\uBE4C\uBE5B\uBE68\uBE7C\uBFCC\uC05C\uC068\uC0AC\uC0B0\uC0B4\uC0C1\uC0C8\uC0C9\uC0DD\uC11C\uC120\uC124\uC131\uC138\uC154\uC18C\uC18D\uC190\uC1A1\uC218\uC21C\uC228\uC26C\uC274\uC27C\uC2A4\uC2DC\uC2DD\uC2E0\uC2E4\uC2EC\uC2F6\uC313\uC4F4\uC528\uC529\uC544\uC548\uC549\uC54A\uC557\uC558\uC55E\uC560\uC57C\uC580\uC5B4\uC5B5\uC5BC\uC5C6\uC5C8\uC5D0\uC5EC\uC5F0\uC5F4\uC600\uC601\uC608\uC624\uC628\uC62C\uC640\uC654\uC694\uC6A9\uC6B0\uC6B4\uC6B8\uC6C0\uC6C3\uC6CC\uC6D0\uC704\uC720\uC73C\uC740\uC744\uC74C\uC751\uC758\uC774\uC778\uC77C\uC77D\uC783\uC788\uC790\uC791\uC794\uC798\uC7A0\uC7A5\uC800\uC801\uC804\uC808\uC815\uC81C\uC838\uC870\uC885\uC88B\uC8FC\uC904\uC90C\uC911\uC990\uC99D\uC9C0\uC9C1\uC9C8\uC9D1\uC9DD\uCABD\uCBE4\uCC28\uCC29\uCC2E\uCC3D\uCC3E\uCC44\uCC98\uCC99\uCC9C\uCCAB\uCD1B\uCD94\uCDA9\uCDB0\uCE58\uCE5C\uCE68\uCE78\uCE90\uCEE4\uCF1C\uCF54\uCF64\uCFE0\uD06C\uD070\uD07C\uD0A4\uD0C0\uD0C4\uD130\uD131\uD168\uD1A0\uD234\uD241\uD2B8\uD310\uD37C\uD398\uD3B8\uD3C9\uD3EC\uD45C\uD47C\uD488\uD48D\uD53C\uD544\uD558\uD55C\uD560\uD568\uD569\uD574\uD587\uD588\uD589\uD5A5\uD600\uD63C\uD654\uD658\uD68C\uD6D7\uD734\uD750\uD758\uD76C\uD788\uD798";
+var MET = [67, 0, 0, 0, 0, 66, 2, -17, 3, 17, 56, 1, -2, 3, 4, 48, 1, -5, 2, 2, 160, 1, -16, 15, 13, 149, 0, -16, 15, 16, 146, 0, -16, 15, 15, 158, 0, -17, 16, 18, 163, 0, -16, 16, 17, 161, 1, -17, 15, 18, 161, 0, -14, 15, 10, 137, 0, -13, 13, 7, 146, 0, -15, 13, 14, 144, 0, -15, 15, 14, 149, 0, -18, 17, 21, 139, 0, -16, 13, 17, 151, 0, -16, 14, 17, 173, 0, -13, 16, 9, 156, 0, -13, 15, 10, 173, 0, -14, 18, 12, 161, 0, -15, 16, 14, 194, 0, -16, 20, 17, 211, 0, -15, 20, 12, 103, 0, -15, 10, 12, 116, 1, -16, 10, 17, 110, 0, -19, 13, 23, 110, 0, -17, 11, 18, 104, 0, -17, 10, 17, 166, 0, -14, 17, 11, 168, 1, -16, 16, 16, 98, 0, -16, 10, 16, 109, 0, -18, 11, 21, 106, 0, -19, 11, 22, 144, 0, -15, 14, 14, 113, 0, -14, 11, 11, 103, 0, -15, 10, 15, 102, 0, -17, 11, 17, 132, 0, -14, 12, 10, 127, 0, -16, 14, 15, 132, 0, -18, 14, 22, 127, 0, -16, 14, 17, 166, 0, -15, 17, 12, 202, 0, -13, 19, 9, 176, 0, -14, 17, 10, 178, 0, -16, 17, 17, 187, 0, -14, 18, 9, 127, 0, -17, 12, 19, 120, 0, -19, 12, 23, 120, 0, -16, 12, 15, 120, 0, -18, 13, 20, 120, 0, -17, 12, 18, 151, 1, -14, 14, 10, 160, 1, -15, 15, 14, 145, 1, -17, 14, 19, 152, 1, -15, 15, 14, 161, 1, -14, 14, 9, 137, 1, -15, 14, 14, 161, 1, -16, 14, 17, 139, 1, -15, 13, 14, 151, 1, -17, 13, 19, 166, 1, -14, 14, 9, 163, 1, -15, 15, 14, 144, 1, -13, 14, 11, 108, 1, -14, 10, 11, 101, 1, -17, 9, 19, 105, 1, -17, 10, 20, 103, 1, -18, 9, 20, 113, 1, -16, 10, 16, 115, 0, -17, 11, 17, 99, 1, -14, 9, 11, 101, 0, -16, 11, 15, 106, 0, -18, 12, 21, 103, 0, -16, 10, 16, 101, 0, -17, 11, 19, 122, 1, -14, 10, 10, 163, 0, -15, 16, 11, 164, 0, -16, 17, 16, 145, 0, -15, 14, 14, 173, 0, -18, 17, 21, 147, 0, -15, 15, 15, 161, 0, -16, 16, 16, 168, 0, -18, 17, 20, 181, 0, -14, 17, 10, 149, 0, -14, 14, 10, 161, 0, -15, 17, 14, 156, 0, -17, 17, 18, 170, 0, -14, 16, 10, 105, 0, -15, 10, 13, 113, 0, -19, 13, 23, 93, 0, -18, 9, 19, 174, 0, -14, 16, 11, 139, 0, -15, 13, 12, 130, 0, -15, 14, 15, 107, 0, -16, 11, 16, 113, 0, -19, 13, 23, 101, 0, -18, 12, 21, 112, 0, -14, 11, 11, 91, 0, -17, 9, 18, 100, 0, -17, 10, 17, 113, 0, -18, 12, 21, 105, 0, -16, 11, 18, 102, 0, -16, 10, 17, 142, 0, -15, 15, 14, 197, 0, -14, 20, 11, 127, 0, -17, 13, 18, 173, 0, -16, 17, 12, 173, 0, -17, 17, 17, 153, 0, -16, 16, 15, 170, 0, -16, 17, 16, 168, 1, -17, 16, 17, 161, 0, -15, 15, 12, 142, 0, -15, 13, 12, 156, 0, -17, 17, 20, 158, 0, -15, 17, 16, 146, 0, -17, 15, 19, 162, 0, -16, 17, 16, 170, 1, -15, 15, 12, 157, 1, -16, 14, 17, 103, 0, -16, 11, 14, 101, 0, -18, 10, 21, 95, 0, -18, 9, 21, 97, 0, -18, 9, 19, 106, 0, -16, 10, 14, 100, 0, -17, 10, 18, 98, 0, -18, 11, 22, 101, 0, -17, 12, 19, 124, 0, -14, 11, 10, 144, 0, -15, 15, 15, 169, 1, -15, 16, 12, 165, 1, -16, 15, 15, 170, 1, -15, 16, 14, 158, 1, -16, 15, 16, 171, 1, -18, 16, 21, 160, 1, -17, 15, 19, 174, 1, -16, 16, 16, 164, 1, -17, 15, 19, 159, 1, -17, 15, 18, 183, 1, -15, 16, 11, 175, 1, -14, 15, 11, 173, 1, -16, 17, 15, 168, 1, -19, 17, 23, 178, 1, -15, 17, 15, 177, 1, -14, 16, 9, 180, 1, -13, 16, 8, 183, 1, -14, 16, 13, 101, 0, -14, 10, 12, 108, 0, -19, 11, 22, 120, 0, -18, 13, 20, 98, 0, -18, 10, 21, 121, 1, -17, 11, 17, 113, 0, -18, 11, 21, 105, 0, -17, 11, 17, 110, 0, -19, 13, 24, 137, 1, -14, 11, 10, 144, 1, -18, 15, 20, 175, 1, -15, 16, 12, 172, 1, -17, 16, 18, 170, 1, -17, 16, 18, 172, 1, -15, 16, 15, 170, 1, -16, 16, 16, 175, 1, -18, 17, 21, 169, 1, -17, 17, 18, 176, 1, -17, 17, 17, 180, 1, -16, 16, 12, 140, 1, -14, 12, 10, 148, 1, -14, 15, 13, 161, 1, -16, 17, 17, 158, 1, -17, 14, 18, 158, 1, -14, 15, 15, 170, 1, -14, 15, 10, 163, 1, -17, 14, 18, 168, 1, -17, 17, 19, 168, 1, -16, 15, 17, 103, 1, -17, 9, 15, 115, 0, -18, 11, 21, 113, 1, -18, 11, 19, 109, 0, -19, 12, 23, 103, 1, -18, 9, 19, 108, 1, -18, 10, 20, 91, 0, -19, 10, 24, 84, 0, -19, 8, 22, 144, 1, -15, 12, 12, 144, 1, -17, 15, 17, 154, 1, -19, 16, 22, 144, 1, -18, 15, 19, 215, 1, -17, 21, 18, 226, 1, -15, 20, 12, 144, 0, -17, 14, 18, 147, 0, -18, 15, 19, 144, 0, -18, 15, 22, 165, 0, -15, 17, 12, 150, 0, -16, 15, 14, 163, 0, -19, 17, 22, 162, 0, -16, 16, 16, 158, 0, -14, 15, 10, 167, 0, -14, 15, 14, 163, 0, -15, 15, 15, 148, 0, -15, 14, 13, 154, 0, -14, 16, 13, 151, 0, -18, 17, 21, 134, 0, -14, 12, 13, 168, 0, -15, 16, 12, 158, 0, -15, 15, 12, 122, 0, -16, 12, 14, 110, 0, -18, 11, 20, 112, 0, -18, 12, 20, 98, 0, -18, 9, 21, 110, 0, -16, 11, 17, 103, 0, -16, 11, 16, 113, 0, -18, 12, 20, 139, 0, -16, 13, 14, 142, 0, -19, 16, 23, 144, 0, -17, 16, 17, 111, 0, -15, 11, 12, 127, 0, -15, 12, 12, 139, 0, -16, 14, 17, 132, 0, -15, 14, 15, 142, 0, -18, 16, 21, 134, 0, -16, 15, 15, 144, 0, -15, 16, 16, 198, 0, -17, 20, 19, 125, 0, -17, 12, 17, 151, 0, -14, 14, 12, 168, 0, -17, 16, 18, 148, 1, -14, 14, 10, 161, 1, -17, 15, 17, 174, 1, -18, 16, 21, 181, 1, -18, 17, 19, 168, 1, -17, 16, 19, 149, 1, -17, 14, 19, 161, 1, -17, 15, 19, 177, 1, -14, 16, 10, 175, 1, -15, 17, 11, 163, 1, -15, 15, 15, 129, 1, -13, 11, 9, 142, 1, -14, 12, 14, 146, 1, -19, 15, 22, 156, 1, -16, 16, 16, 144, 1, -16, 14, 18, 161, 1, -14, 14, 9, 140, 1, -13, 12, 9, 180, 1, -14, 18, 13, 161, 1, -18, 17, 21, 165, 1, -17, 16, 19, 177, 1, -15, 16, 15, 192, 1, -13, 17, 9, 96, 0, -14, 10, 11, 106, 0, -18, 11, 19, 96, 0, -18, 11, 23, 161, 1, -14, 15, 12, 156, 0, -18, 17, 18, 115, 1, -16, 11, 14, 103, 0, -18, 10, 20, 108, 0, -16, 10, 15, 108, 0, -17, 12, 17, 103, 0, -18, 12, 22, 101, 0, -18, 12, 20, 108, 1, -17, 10, 19, 130, 0, -16, 12, 14, 146, 0, -16, 15, 16, 130, 0, -15, 12, 14, 127, 0, -16, 13, 16, 98, 0, -14, 10, 10, 99, 0, -16, 11, 15, 91, 0, -18, 11, 22, 106, 0, -17, 12, 17, 110, 1, -17, 10, 17, 125, 1, -13, 10, 10, 120, 1, -15, 10, 11, 137, 1, -16, 13, 16, 127, 1, -18, 13, 22, 163, 1, -18, 15, 20, 173, 1, -18, 16, 21, 127, 1, -17, 13, 19, 150, 0, -14, 15, 11, 168, 0, -16, 17, 17, 168, 0, -16, 17, 16, 168, 0, -19, 17, 22, 166, 0, -16, 16, 16, 156, 0, -16, 16, 15, 157, 0, -14, 15, 11, 156, 0, -15, 15, 15, 156, 0, -14, 17, 13, 141, 0, -18, 15, 20, 156, 0, -15, 15, 15, 168, 0, -14, 16, 12, 166, 0, -14, 16, 11, 125, 0, -15, 12, 14, 114, 0, -18, 11, 20, 127, 0, -19, 12, 23, 128, 0, -17, 12, 17, 120, 0, -18, 13, 22, 120, 0, -19, 12, 21, 118, 0, -18, 12, 21, 117, 0, -19, 13, 23, 116, 0, -17, 11, 17, 137, 0, -14, 13, 11, 143, 0, -16, 13, 17, 146, 0, -18, 16, 21, 158, 0, -16, 15, 16, 187, 0, -15, 19, 15, 146, 0, -18, 15, 20, 140, 0, -18, 14, 19, 161, 0, -17, 16, 16, 175, 0, -18, 18, 18, 171, 0, -19, 16, 20, 159, 1, -18, 15, 18, 166, 0, -18, 16, 20, 154, 0, -18, 14, 16, 144, 0, -19, 13, 17, 156, 0, -18, 15, 19, 144, 0, -16, 16, 14, 151, 0, -18, 15, 20, 113, 0, -19, 12, 22, 115, 0, -18, 11, 20, 115, 0, -19, 11, 24, 154, 0, -18, 14, 19, 130, 0, -18, 12, 16, 139, 0, -18, 14, 18, 144, 0, -19, 16, 19, 151, 0, -16, 15, 16, 170, 0, -15, 16, 12, 127, 0, -13, 12, 9, 156, 0, -13, 15, 9, 106, 0, -16, 11, 14, 108, 0, -19, 12, 21, 108, 0, -18, 10, 19, 96, 0, -15, 9, 12, 89, 0, -17, 10, 17, 115, 0, -18, 12, 19, 134, 0, -14, 12, 11, 180, 0, -16, 18, 13, 169, 0, -15, 17, 14, 166, 0, -14, 15, 10, 170, 0, -16, 16, 16, 187, 0, -14, 18, 11, 104, 0, -16, 11, 14, 103, 0, -19, 12, 23, 108, 0, -18, 10, 21, 118, 0, -16, 12, 14, 173, 1, -15, 16, 14, 166, 0, -14, 15, 11, 204, 0, -14, 19, 11, 195, 0, -15, 19, 14, 185, 0, -16, 17, 16, 114, 1, -16, 10, 15, 125, 0, -16, 13, 16, 110, 0, -18, 11, 20, 120, 0, -18, 13, 22, 108, 0, -19, 11, 22, 149, 0, -15, 14, 11, 154, 0, -18, 17, 22, 156, 0, -18, 16, 16, 147, 0, -15, 15, 15, 161, 0, -18, 16, 21, 158, 0, -16, 16, 15, 166, 0, -18, 17, 18, 161, 0, -17, 15, 13, 165, 0, -19, 16, 21, 169, 0, -19, 18, 22, 165, 0, -17, 16, 17, 175, 0, -17, 17, 18, 159, 0, -17, 15, 15, 96, 0, -19, 10, 23, 151, 0, -19, 15, 17, 180, 0, -18, 18, 18, 132, 0, -19, 12, 17, 106, 0, -18, 11, 22, 119, 0, -18, 12, 21, 91, 0, -18, 9, 16, 98, 0, -19, 11, 24, 125, 0, -17, 11, 15, 139, 0, -16, 13, 13, 139, 0, -17, 15, 18];
+var DATA = "FIpliaIoilIAAKAoASiKJaYAAAQAAEACAACQAAAAJACkAgmAqkGqZiSQBgAKZACAAhgAoAAGAChAAQAKAABAAQAAAAAIAAAABgAAkBEAAKRqkAoZQKoCBlBggAEACWAAgAIAAKAAAAAYpAYARoYCAABgAAAAGQAAQAIAAFAAAAAJAABAAgAAkBAAAKRqkAZZQKpBApAkkAAACmAAgAIYAGAQAAAYCAAAQgIEAKCQAgCoKgAAqQEAAAAQAAAAYAAAAGQAAACkapAKZACoCmQAGQpgAAAGYAAABgAJQAIGCUACBglAQQYaAECCGgBAkgoAQGIKAABSCgAAgQYAAAABAAAgAAAAJAAAAWSqoAqkaqgKJAAJCiQAAAYkAEACIABAAgAAgAIYAEAACgAAQBoAAIBqAACQoQEAoIACAGBABgAAAAkAAAoAAIACAABgqgIAmAYAAAaAaoABUCigAAAGJACAAQAAJKCqAAloAAACCQkAQKoBAJAGAAAopAAAqgoAgCoAAEAAAAAAABgAQAIKaaCAoipoqhkKqimAgQYKZJCAAhkkoEACCCSAAAAEAACkkBqolqZqGYAaZAAKkAEYAAYgABgAAJCSCqSaaqhmlqqQQCpAAhkACCgAIKAAAIACqQEKaAoUACgAAKAAAIACAAAGAAAAAgAAkEAqACikGoAKiQKqAqCooQAoBigABgAJgAEFAiSAQgAIZAAAAAqUAICqKgCgagAAAEACAAAACUAqAChAqkGqAFWmmgIAqQEKACQAJACgAAAAgAKpAQAKqgoAKFQoAAAAZAAAAKQBAACkKgAAkKEAAACQAQAAgAIAAIBCBgBAqhoAAKoGAAAQAACgAqSlGqmWpWoZkAokgAKQAApAAigACWAAEIBBQAFAAgoACSgAJKgAkKgCQCIGAIgJAAAqAAAQAAAAAAYAAKAAAAAKGUBqqYpqlqUaYEAaAAYoABCAApAAGEAGQAAoAACgCgAAmgEAKCgAgAIKAACQAAAABJAKkKCoCqCgGQqpoACaqqAAqqGgABqgoEAGoKBAAqCQQAJAAKQCAEmqkUqSZWqkAJlBakACpBmggEoGKGiAAQoAYIACAABQAAAAAACkkkAFqVYKqakBqQBYAGkKgAGpYQAZqAEGkEABYAAKACgAoACAAQkAAElqAACQagAAAFgAAAAAFAAAACgAQGoppJZGKqkKoCoEBmkoAIYKKABGASgABgAYAAYAKgACAKYAAECmAAAAagAAABmkBlQBCalKqgYKBIoBkAoACgCoCgAGQBoKQAakAgZABmoAAEACBkAFQAIAqAYAAkBqAAAAABkFAAAAqQoAAABqAAAAAApkAAAAmioAAACqBgAAABUAAAAAAFCQCgAAoKgKAFCgGUqqpaAAigKqoAAKgKZgAAakoWBARiqgYECGBqBgQAIAkGBAAgAAAEACAAAAQCpAqgJoKABAAkAkAEoCoCQACgCgAAWaqqmqgWoAQCpAqgJoJABBAqAkAEoCoBAAClWkqqpqAAWoAKQagIYBABgAgAEAGABAAABpAECqAgAECQAAKACQoABAggIACQYAJBgAkKkapKoFkAUAAAAAAICqAQBVCgBACgCAqgAAhQYAgAoAQAoQAAqpAKpqAKgGAEAAAACpAKQqgBoKQIACgJEAYCQAGAUAChWQqlqqBQBAAgCgAAAaAIAWAGQaAAoagAEKAAAGgBpAqgJoKACAAkAoAIoCoBQACgCgAAAJpamqlqoBABgAoAZAlgBkBgAaAKQKgAGkagAGQIABGAAABqRqYAmQWoAlQAIABmQJABmoJABkaZAAkCpAAgAGAAgAAAAEAAAACQiqAgoYhQIKCYQCSgqIAqoKiAIaCVgBCgkYpAkImCoEAKkCYAAaACQAAAAokAAAaGoAAKgGAAAQAEAqAKoCaCQAQAIAKACAAgAoAAAQUKqWqgEVGACAAQAYAIABABgAgAFABgCoCgBAAgCQAAAkAAAKQKqqpKpqFCgAAAoAgAIAoAAAKAAACgCgGgCqCgCAAgCgAAAoAAAGAEAAQAYAqAoAQAIAoAAAKAAACkCqqqSqKhQoAAAKAIACAGAAkGoAACgAoAYAqgIAoAAAGgCgAQBaqYCqGlAFAEAFAECqAiRUKEACgAIkACiAApABKJCqWpKqBiQUKEACgAJkACgAAoABAAAYAABAAACAGgCpCpCGAhCgAAAoAAAGAIABAGSlQKoqqhpABQAAkBpAhgIAKACAAgAoAIACkKqaagEEAAAgAEACACRQgKYKpAoAAQCQKgCqGoBGBgCAAQBgAAAYAAAGAAAApKpGagEAAABAUgCQqgBkJAAJSkGiaoCoAQAAoAAAoJAKoKgqoGkZoAAZoAAJoAAKoAAKUAAJAAAABAAAgAEAABgAAIACQAEokKqAAlkKKABkgAKAAiQAKBgCkJEBAAkJQFCglAoAqioAkBoAAABgAAAABkAGZECqQAYpBmAAJAAGQAJgACgABoABAAAEqQIAoKoAAEAKAAAqAACoBgCQqgAARAoAACkAAKAAAIACCQCpagCgagAABAAAACAAAEACAAAkAGRAAqQKJJBiQAIABiQAJAACQAIAACiAAYACGgAApAEAgGoAABkaAKCAAgAGZAAAAAkAAEAAAAAABgAAACgAAACgAKACgAKkWgqalqVqqAaQmqEBQEaCAgAKCgkAJCggAABQAAAAAAAGVKpQgAFaZKokkAKqGamqgEpGaiigoJAACigoJIACBQYEkABAAAAAAAAAgEBKKgCGqqpAmpqaomqAAqqWAApoQAIYJAAJYKAAJICBAoAAAQAAAQAAAIBACioAhqqqAZiaWgJpgAKKqgEKqBoGGKABGGCQACCAQQJIAAEAKAAAACgAAACoAQAAZCkAAKCQAQCQAAoAAAGgAAAAAAIAAAAEgCoUgGFZpkoaBqimqmWARipZBihogGWAggIYBhgogGEAQAAAApABaamSaoqqYYAaZJCBJJCAJZCQJJCQAACgAACgVQCpqgBqAAAAAAAAAACQKgCkJQAAJAAAJAAAEKQBKamCKoSiJYBqKIAaKIBGKICCBQCQAACQAACgAACpKoCqBQAgAABgAABgAACgCgCpBgCABgCgKAAoZAAYoAAAoAAAgFCgCqqqCkUGGUACGEACGEACCUABCACQqkCqapCaAgBAAgBAAgBAAgBAAgBAAqSlCqCqalCggAGAAQZAAgkACRAAAEABQKkKkKoBgIYCAAAKAAAkAAAAAABgaQCAqgIACgYAGAkAYGgGgKEaAJAGpEEKqaIahSoZgAoJgAYJgAIEQAAEAKkqoGoBUAAAAKgKAGkAACQUAKkaACgAACikAKgqAKQGAEACAAAoAAmAAqAAaKoGhGpgoCgAloICoAokABkABgAAYAAAAAEAAYABoACgpCoAqBoGCAaAkYIBoCpgAKgBGAAEIAAAAAkAAIACAACglAIAqGoAAKoBAACAAAAACQAAkFBhAIpqBqgVoKAKAIqWAaAaGAAYpAoAQKUAAEAGAACqAACgGgAAoAAAgAIAABkAAKCkAoCqCgCkBgAAUAAAAChAYUCaqiigagEKmgCAkmUAkCoYAKACAAAQqBoAABoGAICSAACgaGoAGKoBAEEBAABAAQYAJKABgEJqAGqqBqQqqpApoIpGAqoaJJAoAAEIAAAgYJBABgZaaqCkagaaGWCgigIGGChgAAABAgAQAABAAgAAKEAKgJIaAKgqAEAaAAAAARkAYKAKgAaqAKmqCqRqqpBmoIoKBpoqEFAUQAABABgkAIBBAgAYqACAoQIAmCkAgJkCAJQaAACgAAAAYAAAkKIAqYZCqhkKGSQoAJCgQEGCkgYIqUYAUAAGAAAJAAAopACgqgFAagAAAIACAABaAECqAqSqBqiBGmAAagAAqEEKYKoKCKQGYAAAgAEAACoAAKoBAJoCAEQKAABqAACYAQCgAgBAAQAAFJgApJIKpCqpkIKSCgAoqQCBkkoqKKlqgJFpAAAEAAAgSQEAWaIAqKIooKooChkoigIAiqKQQqKoapAkqAEFBACAAgAAYAAAABmpAECqGgCAagAGqpZgUFUKBgCpYACqCgZpoKAAAAZKAmCQKiQAZIACBAAoaQCAqgEGAGAAAAYAYJAGqhqQZgBABgAkAIBSgapqqRUABgAYAGAAgqUKqgZQCAAkAJAAQAIACQBoKqkaZAEAkAGkCqAlAJAAQAIACQYAYAAABmSgqgKqAgAYAIABABgFkKqQqgEUAACpGqQGABgBkGAAiQKQGQCkqYCqBhQABQAYAGAAgFFqqiqgGQBgAJAAQEIBqkZqAQACABgAoAKoCmAYAKgBoAaAGQAaCACQAAAKAKAAAJoqoGoAGAAAAABQqqqqFhoZAJAAAAkAkAAACgCQABgAAAYAkAEEZKQKqCoAqgAAAQAAQKqAqgapYQAAGABAAgCVAJAhCSipAqoaQGoABQAoAGAAgAEKlhqoCkABAAAQQKqiWkABABAAAAkAQAIAoEAFpKoCqAEAAAAAAACkqkaqFQBgAAAZAEBSKqCqAaQGAGAAAGQAACSkAKRqAKQBAAAAAECpCqlqARQAAAAAAICqAEClAAAoAACqAQCqAgCQAQCgAAAoFACpagCqBgAEABgAgAEAGQCQAAAZpYGqBlAAAAAApKoKAAAAAABABgCoAaApAIoCkAoUAAAKAIABBKClAqgaABQAAAAUAKkaqRYABgAAQBoAqQpAogAAKQCAGgAkCgAKCgBABgBAAABAEgBoCpCmQGYKKKqgoIoGmhqgJAAKAKAAACQAAAAoAFQBKACpCigAKACoqigAaAEoQCgAKKAoACgqKACoCiQApAEAAAAAQAAAAEACAAAACQCqAiQFqQGhqoEBSQYABhkJABgpJACgKoAAQCoAAAAEoAoAAKBhAAAAkAEAAEACAAAACgAAAAQAAAAIQBWQAKoKCYABoAAYgKqKQaoAGCkKgKqgAKgCBUAGCQAAoAAAAAYlAKSqAgCqAQAAgAAAAEACAAAACQAAAKSqpAKQBqgGBAZABiQYABkkUABkaAAAgGmgKgBqgIIBEACABgAAkAYAAJBqAABAqgIAAEAKAAAACgAAAAoAAAAaFQAAqqoAAKRaAFQBCICqQgKQBpAAoACpaiiQCgAKWQKAopEAoAoUAKQAAAAAmBoAABoGAICRAABgaCoAGKoBAEEBAAAAoAAAAKAAVAGgqqkCoFoYQGAAGJBgABgoYABYCmAAqAJQAGgAAAAAAFkAAACKAQCAkgAAgKYAAIAqAAAAAQAAAIACQBUACpCqAqgqKgCgBaAAgAKAAhkKAAopKABoGqAAoBqAAkAGEAQAAIAAAABAAgAAAKkCAACpCgAAKRkAAACoAAAAKAIAAKAKAACAGgAAABkAAACgQAEAgAIKqQEKaaoKqKqZAaCGQgaAAgoJFAYoJCgooJBqkEACKgAAAFAFAJCqAaCkAKQKCqBmYJAGRgYFYGRAAEZGCmCgKgAAagAAAAAABKQqAGmAAYCaAgagBgoYpAEoYGAAoIABAIABRgoYBqgaZACQBpAAAACAAhQAAEpqAACkKgAAgBoAAAAABaQqkCoAAKSmAAaogQIYZAAKYAAAKIABAFAARgoAAKgaAACgBqRqAACkBgAAQAoCAAAYCgAAYBkAAIAoAAAAamkAAKiqAQCgBQAAAAAQqAaQoGkAqaAkgKqgJKChoCQAoGAkZKBgoCqQYKAGQGAAAABQQAGQqgCpAEACACgAgFIAqCpAqgIAKACQAQBaRaqqpAUApAoApAYAQAIAAAoAACgFAKCqAECqAgAACgAAGQAAaCUAqqoAaQEAQKoBAKoKAAAZAACqAQCqCgAAGgAAKQAAKKQAZKoAoGoAgAoAUAWkqkAGABkAKACgagCVAUACAAoAKABgAJBqpKpBAAAAAIAqgKYAqgFQAFQBIJCpCmCQKABgkGgaZKmoGqSqJAmkkgAKYJAAhmKQQKpggJAaQABAAQAAkBoApBoAgAYAGAkAoCgAgKGpQIaqAhkEBiQACZUAqGoCqQYEZAAAqRoAkAIAASgAYICSAAqkCmAApYAGAEpqAKAqBpAqYAAZAAYAgAAAAAlQAKCkBgCqCgCABgBUBoCqBkAGAJAAACikAaoagCoAQAAAAKUaqWqAVgYAkAEAJAAACQBAAgCQAJQaAKhqAEACAAAJAABkqQKAqgEABQAAQKUGpKoGkKoCAAAGAAAIAACkBgCoKgCkaQAAZAAApAIAoBoAQCkAAGgQAKSpAaCqAUAaAKkGAKkaACgAACgAACgAAChpAKgqAGQBAAAAAECpAqgqABQkAAAoAAAoAICpAoCqBoCCAoCCAoCSakChGgBAAKSqQKoFAAoAgAIFoKQBqAoAagAAAaQApBqgagBUAABQBaCqQJYBCQAoAKClQqoBFAAAAECqmqoFAQBAqkCqAgAJACgAoAAAAVQBoKoBKACAAgAoEICqAqgGAAAAAAAAqWqpFkAQAEACACQAgJIGqCpAFgCoBgBgAAAkUABkagCkBgBgAAAAAACkqhppAQAAAAAAGQCAqgEAoAEAaAAAqgAApgAAoAAAKAAAWqpAqmoAFQCkCkBqAYACAKAAABhAQUZqkKoCoAYAAAAAkCpAqgqgoQAAWQCApgBopAAKZIAAKAAABKkCQAIAKECAQhqkKgAaAAAAAABQUKqGqgUQAACAAACpAKAYAJYAoAoAGQAAAEBBqgqgkAoAKoACoAqgQIoCKKigAKoKKEBqAAlAAQkAAIACAACgAAAAKKUAAKoaAIBqAAAAAAgAAAAAGQAAUAEZAKmqBqlqYJCAGABgkJAYAGCkYBgAoKooGACkkhoUAGCQBgAAAEABAACopiqoCgpAAhgACmQAKJCRoGmqgiqoAQUAAACQqgCpagFkAQAAgAEAgAIAQBoAAKoCAAkpACiQARAABAAAUAAAAIACAAAACkAaACgAkAGgAEAGgKqKagCqFpYBKACAQqIAAJqGAgCpAgkApAEgAKkAQAKgCgAKACgAKABgAKCpoACAaqAGAApAKgAoAKCAoQCgkEICgKICAECqARQAqAGpAkAAKQoAABQoAAAAoAAAAIABAAAABgApABQApAAoAKAAKACoASgAqQKoKpABaAGgACgAoCAoAGQoAACoCgEAqIICAGSAAlAAgEFqAICqCgCAqgEAACQAEACQAJAKQJYqaACpFpABZACQAoABgCoABgCgABgAkGAAAICmoGoAqpCqAalAQgJQAAlKAAAkmQIAkKgGAACgAQAABAAAABgABgAYACoAGARoAKhqZACoASkAGABqABgAoAAYAGQoGAAoGgAAqAYQAKkCpAFpAGgCAACYAgAAqAAAACQAAAAAFCpAAJoZoIBCBiikpACaKiqAaooaoIECBhigoCQGKKiGAkoqAABAAQAAZAAAkAYAACgABGgAqqhAqqaCGkoZBShkAKCQIICCqgAKqgAAJAAAqACAAgAKoBoAGaRmAKmggQGpRkAGUAkACQAoABAAZBkAAKAqqQaAGqgqAAUAZAAAAKQAAACgBQAAoKoAAECmAQAAkAIAAJACAACAlgoAgKoGAABpAWkAAAmUAgAqAApAqgAZkIoCqKEGCqRKASgAGACQACQAAACgZYgakKqkakAakJEBAECCAgAACQoBACSoCgBApAoAAIABFAAAQCoAAAAZACSAAqQKaJCqQqpooABoAChACgAKoACAAqoKUIBqEAAAABkEAIBCBgCooQBApgoAoJAaABQoGgAAAgoAAAACFAAAJKQCgKAACQCGAihAGgpokGoooJqCoQAoAIYCoAAYCqAAAACQpQAAQKqRqQFogKoGAAAKCQAAKCgFAJCkGgBAkgYVAACAKgAAAApUAKCAalAqUACpGgCgSgKAmpIAaaAkgAEoSgYAimoAgJICAFAAAAChAgBgaaQKRoIFZCgApKYGqWaqpEECCgAgYAAAgJYBAKgKqYYKAGAAAAAGAABgAAAABgAAYAAAAAYEAEAqAAAZAIACAGgAAKoAACkAQAIAoAoApAIAoAAACVWQqhqoagCoAJAqAJABQAoAqQBACgBkAICqAhQGAGQAgEIBqaqoGkABAAAAAJAaQJoBABgAkAEACQBAAGkAkAIACgBqAJACkEKBqgqpAgAKACgAqWqqFQQAAAAKGChgpJClQmYKmBlgagCgABAAoApAKABkAKQApAoAGQAoAGSpoGqAGgAAAACpkmqBlgBAAgAJACQAgACoAAAYAKABQAYAqAKQKgCgAEBGaqiqQWoBAAAAAFWQqgpqAakAABkAoACAAgCpAQAKAGAAgKoKqAUAAABAqoqqBRQAAJAAAAoAYJBAqgagBikAACkAAAoAoAYAoAAAGQCApgagagAUAACUqoGqBVAAAAAUAJAqAJQGAKgAQKoAACkAkEIBqKpAqgFAAACoAACpAgCQAQCkAACpAACkAAAkAACoKgBUAAAAUAGkqgapBQAAAACAVACQqgGAhgGAoWSApSoApQapABBhAAkKQKIGkKgCJGQACgqKgqagpAYoGQAJAACAQioAoJAKACiAAgAKoACEAqmAoYAqKCgAmgIKgCpAAqhCAQAaoAAAACigAACaGgCAqgAAkAEAAAAkAAAAKAACACgAqgZoqmoGpGpGAiQAhgJkAIqBZQCapGAApSoQAKACAAAQAAAAAAAUAAAACmBqgAKoKqBpWgaomqEACmAoggIoqqAAmgYUABAAAAAApAYAQIYCAABgAAAAGQAAgAIAAABQAAAAoACmBqAAqgqgaVoGoGqGAmAAhiJgAIoqYACaBlIAQEACAABAAgAAQIICAECqAQBAGgAAACQAAAAKAACAUqgKoGpGAiiAoQAKYJhCAlhqAACqAmgAAACkAICBKgAkZAoACpACgJKqAaAqKgCoQQIAAIAAAACQAQUFkACaGpAAqhmgqgYJoAAGCqEASqYBAIpqAACFRqoBAICqAQAAoAAAAGQAAABpAQAAqgYAAJkGAACgAQAApAAAAGmpAACqGgAAagAAACQAAAAKoGqAVmgYoGpGAiiAoRgKYKiCAlgakABFAAAAAACoAKiGKgCBEgkAaEACgBqQAKQKJACQAQgAWQkAgKoCAKAKAAAAACAAAAAkAAAAJAAGAGRVqgKkqqoKpAEGBmAARgJgAIaiYACaahAApQoAAEAAIAAAAKgAAACZAQAAqQAAAGgAAAAgAAAAGQAAQAYABJClqgqkmpoCKWCgAAYYWYEChiqggKEGAFAYQAYAAKkCAKBqAAAUCgAAoAoAACgKAAACBgAAgAIAAIAAAAAUAAAACgAAgAKoGqBqWgZogJEACmAohgIYqpAAlgoAQBJQBQAAqRoAAAYAAIABAACoKgAAGAAAAEYqAICqAQCQBQAAAASQAAAZoAAACaSaBpmqqgqppkoGGWCGAhlghmYYYJZqBGCBBQBgAAAAYAAAABABAACZAACAJhoAqaoapKoClhqqkGWAGigAoAYGAKihVAAJqAYAAQAAAAQAAABgUGQAgIKqApAKGgqkKigoqaGgoCSAgpIBAAqKkgEYKKqCYYCoAQYAAAAZpAAAKKkBAKBqAABAGgAAAAAEAAAAJKCpAJCAqgKkAhoJqgooKBokoKAAkICSEUACiqYBBCSqAQAAaEAqAACAqgEAAEUGAAAACgAAAGoAAACqBgAAaBkAAAAoAAAAZAAAAKSQAACgqgIAkGoAAAAFAAAAAGAoAACAoWlAqYaqomoJSoYFJCgKAJBgWQZAgqkKAACiBmQaAACgqgAAgIYCAABGBgAAGAoAAGCoCgAApAYAAAAgmgpgZKoKqiQaiqooRpagKIYCoCiGqmAolipgKEEBUCQAAalRlUqqoWoKAKkKBqSqRgKqYYaSBGCKagBgiRoAUAAAFZABoKqQqlIApKoCQKqKAqqRioIakJoRAEClKgAokAYAqgAAgKYAAIBmAACAKgAAQAaoGpCqAgkZkKAAiQKQqQGIKQCAAQAJAKBQQKoKpBpIqkCqKpBaBiSgAAkZAIICQKgCgKoAUBgAAAYAkAAAKAAAmhqAqgGpAQAAAABAAgCqApChAAAYAAAGAEAARAUApKoAkIECQIICAEgKAGCqAICZAgAACgAAGAAAJAAAoJAAkKoCgGoAAABgAJCSAaSKAlBkKgCQiQKAJhkACpBQBYCqABkJkKEAGQqQoQGoKoCFAgAZAKAAAAoAJACApkGqKqihAIAGAKkBoCgARgIAoAAABQYAgKoBoKYAGBgAhkKBoapgqgGYBgABAAAAlAakapBqABAoAAAKAEACAJAAACQAaCoAqgqAhgJkoAAZCUCGqpKoqiBqAQAAAJCqQqqqoIYCAKAAACgAAKoBoKoAWCgAAAoAkAEAJAAACggAQKoGkJEBJCgASUYBpqqAaQEAAAAApQapqpEaCgCAAQBgAGAIABmQgaYqkGoAVAEApGoAkJEBQIYCAJiqBmBqAUAAAAAAqQKkqgGghgIAAAYAAAkAACgAAKQKAKRqAJClAACkAACkCgBAKQAAaAAAoFAAoKkGoKoBABoAAAAkAABpakCaKZAGCqSRAWkoWSqqkpoaZGUABAAAQABAAChgqgAKmCmAAgYKoICRAShgaAoGGKoAAEABAAAApBoAAKoGAACgAAAAWgAAoGoAAGQaAACgAQAAKQAAkJYKAKhqAABqAACgAAAAoEAABWCAAQpkkAAKZJCQBiSQagYqoABGKqAAiiqQAIkpgABAGgAAAAoAAAAAkAAAAKAAAACgAAAQoBAFJKCqCiigBgoooAAKKqAAhimgAIYoQABGKgAACgoAAAoFpAIIAKoGAIBaBgBAQQIAAEACAABAAgAAoAAFBKAACiigAAoooKoKGKABRhpgAIYZYACWGWAAigpgAIoKAAAJAQAABAAAAQCkogoAWioKAEAGCgBAAgoAQAIJAEACCAAEUAAAGKAAACigAAYYoKoKGKAaChqgAIoaoACKGJAAihlAAIkaCQAECgoAAAAKKQAAmgoAAKoBAAAEAAAAYAAAAKAABRhgZQoooGoKGKAAChhgAEoaYACKGRAAmhkAAIkKqAaACmoBAAIJAAAACQAAAAopAACqCgAAqQEAAJAAAABAAgCAAEoFAAaoKgoYoAUoYIACoJACCoCSBiQAigpAAGgqpApQqaQqAKABoACAAqABAACQFgAAkKoAAACWAgAAgAIAAIAGAACAmhoAQKoKAACoAQAAACAAAACAAQAAQAYAAAKpGgEJpBoYZJABYJBBBoCRBhkAlhpgAFgmAABgqSQAgKGRqQAAgKoCAAAaCgEAKGgaAKCkGgBAkgYAAAABAAAAkAAAAIACAIABCoABBigACiigqSmggKqhgAIKgEIaJABKKpAAKGpAAqCYAQSAogYAAEkKoAYAAJAoAACAZgAAAKoAAACkAAAACAAAAAkAAAAJAGAKGQikChlJagopqWZKKllgigoJYJoJCWCaCQhgigoIEEkGAAAAGBAFGGAKGGkGqGpGamCWGWCmCWCaCmCJCmBACgAAGKBAAEZqYIBqCRigQgIKGpCAogYkoJgACSQqFABIBgYAAIABBABgkAIAqRoAQGoAAAQAAACgAAoQgEIqgAGaqgAKqIICKKgBCqCoAiiAYgqQAIgqAAAAqSQAAKCRqgAAQKoCAAAZCgAAJCgKAJCgGgBAkgYAAAABAAAYAACAAigFKKligKooCqiBoqQCKIoqQJKYAhCIKgAAoAFgAAkCCgAkoABAkgoAJKoAQGIKAGBmAACRAgAAFAAYQEYACqlhgKZmKKAaGQppQIKiCpCQiQIgYKoABIAagAKABigAQEAKAACgCgAACgoAgAEKAAAAAgAYAAABRiqQgKqGKaQBaAoakJqRBmpmqKiBGSoFIIYKAEmSAAAAACQAAEACAAYoKWmAqpIGqAFqoAKpRiqoqqiikYoaAamoAJCJCgBAIABpAACoCgCAoQAAAAoAAKAAAAAKAABQAAkAABgopFKgoKmBgoIqQApKCpAaKCqkZqCppIGApkIAAJkKkAYAGqBqACgAoAEAAKABAACgBgAAkGoAAACgAAAAoAAAAKABAACQqgYAAKoGAAkAgIJCKqWgqYEqqAaoShqQmqJCKqappIBoKgAAlQoAFKRBAgoooIABBCikAACKKgCAZgYAoKkAAFQqAACABgAQAKAAgIIACgYYGGpgioFZBqYKFCkAoACAAYBSAaoKaQEAgAAAJIABCmCAAglqQJIKkFgCJKYAWCoAAgkAQAIAoAAAqSqQagAUAABAagBoKAAACgCAAQAkAAAFAWCAARhgQAIYqACGKoBmBqCpACgqAAQKAIABAGQAAEoZkKoGoAEAgAAAJAAAShmAqgKQGgAAYAAEoAAYoAAYoAAYpABZqgCYZgCYYQBYKgAACgAACgBABgCAAgCQpgqgqgZgAQAAAABAkgZAqgpAAgpAQlZAgqoAgBoAJACgYICCAgoKKBipoJiCZgaKCigZkAAAAKmQapCqAIECAAoAKACQAEACABgAgAECGGCAAQYZYKQBhhlgmQCGCmBkAABQAKkKqCpAQQIAJACIAoApAAmgkJAGqAYAGICAARgYgKEAmAqAqQCYCgBkAAAQAKkKqQZAYAAABgCgCpCqAFoKACkApAoApQCAAgAZCaRqgGoAFAAAEAAgACQIJBkoCShJKpkaqAiUCUAGAABAqqQaEAkACQAJAAoAakBmQCoABQAkAAAkQAAkoAoooAoooAoooAoqoIoqoIopoJkokIAakAAKQAAAkAAAACgAgAIKAKCAAgUooIABCihgkAIKGKpAApYpkIAmBiBQmAEAACoJAABBAgAAoAAFACilAQCqBgCAGgAAABAAAABgAAAEoAAACaAAABmgAAYZoAAGGqAAhhqQAJYKAACWCQAAlkqqAYaGqgIAAJABAACgAAAAqAEAAKoKAACZBgAAkAIAAKQAAABoqQAAqhoAAGkBAACQAAAAJACAAAkEJEACBhmQgUEGZGCkARkYagAClgmBgGWCAWBoYAAAAKgCAJCqAABkGQAAgAYAAKgCAACKAgCQkAIAEJABAAAAkAAAAABAAgAAAAaqCgAAGKgBBYZgoAAoWIKBAqBgSgYKgIIpGhAAhqYpUAAoaqagCqBomAIoAKJBBikAgAIAqQIAAABQBgAAAEAKAAAAAFqpAAAAqKoBAABQAQAABAAAAAAKAABAAkqAUJAGioGhkAaKgWGpCpqBoaqKmpGhoWqapWGgapqpoaBgiqmgoJCGqECggAJkAJAAGAAAgAKgACgCmoAmoAmoApqoKmmZmmKGmSkqqEqiAmAQCQAAQAFAqmpAqhoAUKAAAAAKAACgAAAACgAAoAAAAAAEAAaAAoASoCCgCSgJaAJKQqqkgqkqZmCmiQmoWqICkEIkABAAAABAqhoAqVoBQAYAAAAgAAAACQAAgAIZAKCqAQCkBgAABAAKAAaAAoAloCRgChgJmIJGkqaokKlpKmRmmgqYSqIBkEIAAAAABACQqgZAqhYAkAEAAAAAAACApQIAoKoAABgoAAAGRgCAoWoAUKgGAAAEAAAAkAAAAIACAIAACgCAAigAgAKgVIACgKpGZgAKAIoBKAAJCqAAJCiAAgCQAAoAAAYkAAAABAAAAAYAAIABAChgAIACaBooAKpGCoABoAZgAJkCGICSUAFQICgAABgKAACAUgoAoGoAAABAAAAAQAIAAAAJAIABJABABpCqAApABgAaABgAqABgAGgGQABgKAAAkJAAFQBAhqoCACgVCgCgAAkAAAFpAAAAqQoAAGApAAAAKAAAACgQAABoqQAApKoAAJAaAAAAUAAAAKAAAACgAAABYACAAqCqkAFgAKAAYACoAmAAmAJAAEkCQABFApABAAakAgAGKAYABGgGAACoAgAAUAAACgAAoEEBCilggIECGGlkAaoaioIGlqGggClgJGAAKAAoABgABQAABSSggAIKKaCkggKopqgCKiiagQKaoKCAJSgAEAAYACkACqkKAEFaAgAAkAAAACQAAAAJAAAAJABAAQokoIBCCmipoACqKhqABooqZIAmChmgSQICAIABgAKgAKgCAEBmAACgCgAAqAIAACoAAAQAAKAAEIAGQAIpACSgBqRGZqBmKIoGlqAAoAQKAAqQAFAACQAAgAEAAAgAAAAFAAlACgAKgAJACqAApApkAWoKKEYGChkKAAoJChAJCQkoAAQZKFAAGChpABSoCgAAqAEABAAGAKQAKACkAKQApACpAaBAagaQARoYgCYAYECCAkAABQoAAABgpBoAgKFqAAAAoAAAAJABAACQFgAAgKoBAACZBgAAgAYAAEAKAABAWioAAKoaAACoAQAAAZCAApCgAaBgAKmokaaoUpCJApBFAoAABggACWoAQGYAQCYAQBoAAgAAQAIAAIACACCQAKBgoAGoZGRKqmQomqJkGJmgYAkJoGAJGJBgACiQEAAkgAAAAQAAoAAAABkAgIACqWQokEEaWgCkliiAmhEZaGQACgUZQAZABoACkAAAACBAAQCAAgCgGgCkqQIoQAooJAAZKAAJKAAIGAAAGAAACQAASqmgqiqkVgAAAQCgAAAZAIACAKiqBgpVkJAAKCgAAAoAgAEAYAAAGBSQqiqoFgAAAACkGgBZBgCQAAAkAAAEQAIAkAIAoAAAZBYAKKoGGUAKCRAACSQABCgAACgAABgAABgAABgFAKkKgGoAQAQAABiQAAmpAKoaAGkAgAKABgAKACoAqBpkpJYAFIABAAYAGQAkAJAAQJaCqgUAAAAYAKgBpAqgGYAqABQAQAYAoAAAGgCQqgYoVEEGAJAAAAAAAACUKqmqgZYCAKAAACgAAAoAgAIAkAAAEABABgCkAABqAKCqASikQgIAAAAAAJUqqapGWhkAQAIAkACAJAAoCAAKlIGqGgABAIACAJABAKAAAKiqBihUBQkAAAoAAACkKpCqAaChAACgAACgAACgAACgAACoBgAZigAKqgCKKgBEBoABAIAGAAAaABiqGmQopIJlAASWAAAoQKmioKqBomYACoABKAAGYAAYgAFgAAAAAgAAgAIAAKABgACgCpAAaKqQACiQkgAYAJAABACgAACpkgCkqpEAqQoAAAAGqQAAhqoBAIaRAAABYAAAAKgBAACqBgAAmgYAAJACAACgQAAAaKkAAKkaAACpAUACAACQAgAAoAFAAaQagAIoqYABKJCBAQgAkAEAVJEBpKqRAKkKQAAECgQAAAaqBgAGGgoARkYCAEGGkgAAkqoAAJEaAAEAoAAAGgCQagBoqQAKpJABACQAAAAABECpCqkagAYAAAAgAAZkgAZkoAEkpAAkKAYkGAokCQokCQkkAAlkABhgABgAAACAAJABGYAKkAEaAAlkBZCQogAJCQqQAaAAGAAJgACAAQAAGEABAJBqAICqBgAUJAAAgAIAACgAAEABAACQAAAACkACoAApAAqgAKBAKgAKqAKgkCQACkkCkABgEAQABgYAYCQAAECWBgCkGgAABQCAAoABkAGQAaAAkACkAKAAqAKgAFkKoAAJKKAACaAAAAUAAAAAAAAAAJCqAACgpQAAAGgAAAAaAABAqgYAgJoCAACQAQAAoFAAAGipAACoGgAAqAEAAIAAAAAkAGAACQAKQAKQAZAAKAAkgAoACWQKAAAKhhIAQKIqAABoCgAAhgIAgGEpAGCpAgBEBgAAAIAAAAaQAIACkACgAZAApACQAKgCgAFZApQCCkaqAgGGBgAACgEAAEqCAgBFggEAQKIAAECmpAAAqmoAAKgGAAAACAAAAQAJAEACAAkVkAEImWqgAgpJAGiCAgkAGJYBCQAJqgEIAAVoAgQAAEkCAAAABEYCAAAARgIAAABJGgAAAKQqAAAAZBoAAAAAKgAAAEAmAAAAQCoAAAAACgAAAgCAAgSgAQqkggYomgIYqRoJaKgJKJAAFAAAUGqQqmqQFgAAIAAAJAAAKKUAqCoApAYACgAGKABgoAABRgpoYKiRApZoCmAAagAKoAqgQJYAChgZkACAAgAAEAAAAAAgAAYAYIACAGCgAApgZEYGYCiaAWAJqABgBWgCYABKAiAAAQYQAAAGAAAASSoAAJBqAACQoQAAAKAAAACgAAAAYAAAABAAQAIAACQAAEACQAKkqqhAaqAYYACKAAagCmAAKgAGAABgAAAACQAAQAIAAJAAAAAkAAAAqSoYQGqBKpAAZAokAIoCGYAqAAagBoABEAAAAACgAAUAKKABAEoaAICqAQCgBgAAACAAAAAoAAAAKAAAACgAKACoqqkBqAWKAigASgIoAIoCKACaARAAaQBAAQAIqAoACWkKAApZBgAKgAYASpYJAKqhGAAZICgAACAkAAAAoAAAAEAAABQAAACgAAAAgAEAAEAGBBQAmaqiAKQakBqQAYCiAAYAigIYACgKAACgGgAaQBoAkAEAYEAqAJCAqgCAQpoBAEqKKgCoGqYAoAaoAQAAUAAAACgAAAAoAAAAKAAAAGhqAACoaiQAKACoASgAmgIkAKoBEACqAAAABAAFAABACgAAgAIAAKAGAABkGgAAKCgAAACgAAAAkAEAAIACAIACAAAoAACAAgAAaGoogKqhCSgApoACoAIQAAQAAACQAABABhgAKKAAgKoGAFlqAJCQKgAESgYAJKABAAAoAABAAgBAAQAAoAAAACgAAACaagCAqhoAYACAAhgAqAEGAGqAAYAKAACQAKkKAKAWAACgIAAAGAoAAJYBAIApAACgqgoAqFoAAAQAAAAAAWAAQAZkFEACaiiAkippgKokqoECKIqCAiiKQgIkqgACJGkAABAAAAEAAAAJAAAAZKUBAJCqBWhABgCkAgkAoBgkqZpikKkWlkACAKgBGACQASAAAAAABgAAgKYKAKAaAAAoAKQACkBmgJKqGKBqqAIoAGoACQABEAEAAAoAAIACBQCgpAEAqBoAAGoAAAAABVmqlqqFaQZgqgCYGgBGAIABAGAAAAQAAKQApKqoqqGZBqCKAKCWAKCmAFBqQCoUkGoAoGEAAGAAAGAAACQAACQAAFAAAAAoAACkCmCkmgKZKqCAZgAooBgACigGQAGaAQCAKgAAgAakAgCAqgEAUCQAAEAaAACoGgAAWgYAAKAAAAAZAACAQgIAqKoAQKoBAEABAAAAoAAAkKoAKKqlAJkGoACKAKAAigCgAKYAUACqAAICFEBCAgBKggIASpYFAIqmGACWpigAmmZgAIkGQACIAgAAAKUAQKoKmGqgkBkACYoAkGAJAAiqAACQRgYAACgAAJAACQAaZACkqgKAQmoAKKQKQIGCAgAYpAAAAAoAAEAAAAQGAJChJJAalqqqYIoGCaYZkGCqABmWBpChAAAEBAAAoECqoakBqGpAalqkZmpqYCkEYAAAYAAAYABQBWAApKoKCpAGAKSACgCkCqgAqaagCaoGCppgAaBgCgAQCqoAQGKQAgAoAAAAgJIGAACpKgAAgBoAAAAACgAAACgAkGqoAKAWqAKkAGgKoAJqKKCJKmCAKQpAAKYAAACoAqQakAKkagAAAKAAAACQAQAAkBYAAICqAQAAmgIAAIAGAABACgAAQFoaAACqGgAAqAEAAAAABgAAAAoAUEEKQKqWCpAGqAqoQCoKqaQGBppoAAamAAABpgAAAKqAAgUpkAEGAKCBAgCkqgEAKKAKABgoKQAEKKQAAASgAAAAgAAAABAAAABgAKkqYKQVAGioAEBqmgCkKpqQaiRqpAEkKgAAAAAAAAoAAIAqAACAJQAAkCkAAJAKAABAAQAAAEECUBoZiqUaKGimAamgmgBqglpCGglqhgokaAoAgKAAAAAAAZABQKYAKAqAagCoAgAoAIACACgAgFKWqiqpFgBAAABoAICGAWSoAKkKAKoAACQAAAkAQAIAkAAAKAAAmmqgqgFQAACgAAAoEEBWCqCqAKQCACQBAIoBkGEAZAoAqAIAYAAAGABABgGpqkGqBQAAAICqAKCqAAApAKACAKoGQKEBACkAkAIAKKRAqhqgagAQAAAgAAAAqgAFkCWAAigKoACqAigVKgCqBgqABoACYACgZBgAqRoGoBpAARQAAACgAGAAkCqAAoCSAAoAigIYAKgGpBWQCpCqAChABgCgAAkAgKYkAECqgQGQGiQBQAZgkAEAoIACAICaAgCAqgYAAAqKAgAJKGgAFCCABhQAQJYAoCQAqAoAagCAAgCgkAAoKAAKCkCSAJAopEGqGqAaAGgAAGAAgGIAqQaAGgAkAEACASgkgIICKBhAggAkCQCiqqSqAQUAAAAAgAYAmgBgCgCqAKACAAkApAKAJgCZAoAKABAAAFAFqaqpBkCAAgAoAIACACgAgAEAGAAABQAAagCAYgCAagCAGgBABQAAAABQqgqqpgEEkAAAoAAAoABAoQCAEgCAAmmAqhqAagBACgCAGgCgGQCgCgCgBgCAAQAAAAVAqQapagBZCQAAGQAAGQAAqgGAqgAAZAAAqAIAhAIAkAEAZGkAqBoAqAEAFABABACgKgBgKgBkGQBkCgCgAgBQUAZAqgKoKgAZJAAAJAAAJAAAJAAAJABAAgBAqgFAllFAomlAohoAkgGQCgCqAKAKAGoAQAAAQBmkqqKqAAYKAKAAAAYAYAYAaACQAgAqAGgKkIECCmAAAARAAACQCgCgCgCgCmCgAqAAAKBAAaCpCqRpSqoApqZAVqBAAqCAAqCAAlAABgAAYAIAAJoBAIBqAAigBkACEACQQGoAKqgapAkElkYCkBqAACQAIAAKJACAAgoAUICSCgCgagAApAGQASCgCGQoCmSoCmSgAmQAAGRAaWSoamRpKGQAKGQAGWQACiAACgAABgAAKQAAmQEAKAYAoAoAgBoAAAQAAABAGQCpKqSqCaQmIACQkACAQgIAChkAKGAAkIACAAYAQAAAWgAoCoBmAKQBAAAAAAAAQGqkqpFaAAABAKACAJkBQCYAkAoAUAAAQBWQqgqqBQCAAAAkAAAKAIBSGqCqAaQGAJACAKkBgGYAoAoAUAAAAAAApQqkWgAUAAAAAACqAkChAAAaAJABAKgGAKoCAGQAAAoAoFAAqWqAqgFAAABAAQCQGQCgKACgGgCQBgAAAAAAkAqQqgapFgAUAABAQgGAqgKAmgJAkgFAolAAoioAoAagAACqAKQKgJIAKApAKgBgAAAAFZCqpmoABgAAgAIAqgCgCUCmAKACAAUAIACJKpBaAqkpoKoBmgagAGVKqpJqABgAAAAAAgBgAAAGAGBkQIYKZIoBphlgagBKAKAAAAUAACAAAJAAAUACCQAJqAEkpAqgoCiAgqIACooBKKgCkEABCAAAJAAAoEACgKYGAKoCAFAAAAAGAAAoAACgAACAAqQACWQGJKAZkIAqAAEpAAAAkCoAgKoBAEAGAJAGAJBqAICqAgBEBgBACgBACgAACiUAqmoAqBoAQAAAAAAgAAAACQAAgAJAAKAAJAAoAGoACpAqQAIoCpAAigIggGIAAKAKAACkkAppAKiWKgCRAAoAaYACoCqgAFQCKABkKQoAqoYCkBoAAAAgAAAAYAAAAGQAAAAkAAAAJAAAACQAJAAkAGkAJACqABAIqgAACWoAABgqqAIoAICiKgCgZCgApAIoAKgCqgCAAqoAkAFqAKQVGgCoGgAAVAAAAAAJAAAoQAKgACqAApoAChgCKGAKoIAaQAIZBAAAKAAAZIABoIACgKoGQJIqAAmaAgAoKQAkkAEAAAoAABAAABgAAAAGAKqAAaAqYABaAigqoACqAWqACoAqoAAkCSQACAoJAEACAQAAAIAAAFRABgCqAhkAqgakakkKkKoBCkAGAAkACQAoAmQAJBiAAQBgAAAAgAIpAAAKqgIAJBkKAAAAKAAAAGQAAACQAAAAQAEAAAAQAAAAgAIAUAAKAKgKKABpGqCqJRmAFgBoAAoAaAIoAGAIkACQYEACAIBhAAAAhgEAAEAGGAAAWSoAAKQaAACABgAAAJAAAACAAgAAAFoFpAaoaqgqoAZoKIACACgACgBkACQAoAVAAJAloBpAgoKqAQAJgAYAYJAGAACQagAAgKoCAACEBgAAQAYAAEAKAAAACiUAAKpqAACoBgAAQAAAAACQAAAFkACgKpAAqRqgqkoKkFaAApAAkAGQAKAGkABkCkAAJAkEAAAJqgYACBoKAARGBgAAhlIAAJKqAACQGgAAIAAAAGAAAABgAEAaoGqkKqAWaQpgAIQCYACQAWAAoAZQAGQKgAIkCaAGAAmkCgAIKAoACKgCAABkAJAKAAiqAkCWoQCkARmQaoBGahmookECigGQgKAAJAAkAAkAGAACAAkAAEABAAapAoCSagCpFAqkKpCBCgqoEICCYgCQUBgAAAAKQAVAQqoGgJCVAAAAJAAAAAkAAEACAACQAEAGAAmQKgAokKZAqgCRkJoCgJIGCUAWASQAqgCQAFgCFAIkCaAAQGCAAgCAAQopAASoKgAAoAYAAABAAagBoIBqACkkCqgGgJKWASgYYEAqABigCgABQEJpAJCgqgBgACgAGIACAAGpAQCQqgAAUCgAAIACAABkAABARgUApKoCAKkWoAoAWKoGAJahAJABGgAqkEGqCqimRoKiAJBgKAAkAAYAAIACkAGgAJkBKIBmAAlkCgAAqgEAQBoAgBoAoKQakKApCqCghQKkoJBBqqCgoaagZAqgoCQKoKAQCaBAABiQAAAYQAAAFAAAQAAAJKQCZCSpQmooipECKpAAgCagAaRkoAoqZGAJBWAkGAAgICQAAABgAACQBgCoCgBaCgBAagGApiqQARSgAACgYAAgYAAAZAAAJFAAqKpAqhYABQCQBkCqAZAoAAAKAJBRFaiqSmoAkIEBAGAAAAkAQAIAkAAAZAlAqgKpBgAFAQCQCgCoAgCqAIAKQBoAqCoAKhoAAKpqQAZUgAIAgEECgIACAIACAIABAJABAJAAAKCqAKgWABQAAAAYAAAYAACpAJCqAFCpAACqAABqAAAEQAUApAoAagoAQGoBgKpqkAFUkAAAkAAAQAAEAKmqpKoBZIACAIABAIABAIABAIABAIABpAIApAoAQCgAAGQAAKCqGpBVVYACUAFBqgqgagBAlgEAAAYAACgAAKAKAKRqAKClAACgAACgCgBAKQAAZAAApGkAoGoAkBoAQAYAqAoAGQoAQAYAgAIAgFYFkKkqoAAAUAAAAAAAAJRqgKoFkKYAAKAAAKAAAJAAAKkKABpKAAqqAEpqAEoKQAYAqAoAGQoAQAYAgAIAgKoqkJUaoAAAUAAUAKRqkKoBkKEAAKAAAKAAAKAAAJABAIAKAKAZAKAIAKQGAKABpAEAqAoAACgAAGQAAKCqGpBVVYACAAABAAQAlCqAqhYAFQAAAAAAAKkGAFQKAAAKAACpAgCoCgAAKAAAKAAAaFAAoKoBkGoAAAUApAJAqgBAKABABgCgqhqoqoYCAFAAUACpKqlqgBYAAAAFAKAGAIkCgGoAoAoAaAAAGYCBqgCGlgFZggIkgAKQAJpAAkkCCigJKABgkACAAgEACAAAAEABKQBKqgBomgGggAKAghYASpYAKEoCoAQZQAFgAACAQRoAgKoAAJoCAAAKAAAoAABgAABAAAAAgAEAAIABQAqAAaQKgAFpBoABgAKAAaAJgABkCUAAKAmqAQQYqgYAGIAGABikAQAAqQYAAKoKAACABgAAoAEAAKQAAAAplAAAqmoAAKoBAAAEAAAAAAmpAYCSagCgEAoAKKABAAqZAoCCkkBQZGRgQAkoGSQASgYKQKGAAgAoqQAAiSoAQGIGAICYAQAQKQAAAQgAaKhCApCaZpAAaCYJpGqggApZAKikQgJAZoqRAGCooSAAAAhgAAAAAAQJAAAAoAoAAACaAgAAAGAAAAAAGAAAAAACAABABQBpqAagWqYAVAIYAKCBqgaJoKmGoggAECQkAAAECgAAgAIAAKAQAACoGgCgagAAaQAAAAAEAACkCgAAmgIAAKAAAAAoAAAABgBABUAaqgGqZQoQCqAAoIKqQGYYKSiKAECAAAAAAFABAKkqQKoWAGQBAABAFQAAqQYAoGYAAAqWAKCkBgCGGgAAFABAAgAAQAIAAEACAABABgAAAApAAKQakABpGpAAQAagUIACoKqQFaABoCiQAGAkkAAkYIAAEKAAAACgAAAAgAAAYAAAAAAKABgAkACAAQAYAAgAgBqQVEGqAqlqaRqQAQCkABkAgAaAAQCKAhgAZCSAAQAABgAAAKCAKgAASZoCAAAQKAAAAIACAAAAGAAAAIABYAAAAKAAAACAARAAgAJgAJAKYACoGqBaGgqgAIAGkACQCoAAoCgAAGQoQAAooIACGFAABgAAoAoAJAAaACgQKgAoaWYAqIpmAKSBKgAAAAUUAAAACQAAQAIAAJAAYAAgABgAlAEGgKqAqmkaoAGSAigAKAAKQBZAAqAIAAAJBhAAgAIpAJCAGgAgJAYABKoAAEAKABAAAACgAAAAoAAkAJAAKACAACgAgApkqqQKpBppCmQAhAJkAKAGYACgCmAFJAqgGhAKqAoACpkCAAWQAgAAoAoAAGQYAAAkKAAAACQAAABgKAAAAAYAAKAAAAAJAABAAABIGhCQqQIKqimgqZABqgoaoJGgCgpJlmCQIBgGCIBRQAAoAABAAgAABgAAKAAAoAAAgAIAAAkAAAAAAFAAJKgCoKkKgBIpQAqokCpklqagaIFCoAAJQAIkABhAAGAAAIABAACgAAAAJAAAAAgAJFAGAEmqApCSaUCqQAqoJaCABgmZAUCCogCQACgAEAAJkApAAqoKQICBAgAAZAAAAAkAAEACAABAAJAAAACAAQAAgAJAAqACgAKpApACiQKpApChigKgEYACpAJUAmQGKAAABhgAAAoJZQAKqSoACagBYAAAACgAAAAKAEBAAgAogAEACqkCkJKqkKoACmookEUBCigGQIKCAUBgYAAKACigAQAKKQBAgRoAAGAKAAAJCgCAQgYAAIACAABAkAAAoAAAkAAAkAAAkAoAqRoAWQoAQGoAgKYKkCAFoCgAJCgAEBgAABgAAKkqgKoKoIYCAKABAGQJACgYAAkoAAVgQAIAkAAAJAAACQAAAgCpApBlAABaBaCqCigAAAIAAABQQKkqpGoAAAkAQAIAoAAAKAAACgCAAoABAGAAABgAABoAqAqApgEAKACAqgagqgoKAIABABAAVQCpKqgaAEUGAJABAGQAABgAABoAgAoAKAYAqgGAKgCgAVAAAAAKAACgAAAACgAApAoAkKEAAEAGAAioAZCQqQIKCmigYAAACqQGoKBqQIZaRmoAKKoGgGpkABhABpAAIAAJAAAQAABkAACgAACgAACQAFCAAKCkCqBZCqCAAmCgAWBkCWAoGGAYGGAAKGAAJGAAEABAAQAAKAAAgAIAACgAFEACgAJoACioCoCSpQAYgAKAAQoAGGQCgIFiQBgYBgkAoKAAAEkGAAAopQCAqgIApAYQAAAAoAAAAKAAAACQAIABkASAAaAqgAFpGpABSQaQAIACkACQAZAAoAmQACQIkAAoGAAAAChJBgAkqgoAJBoGAABGkgAAhmoAAIYKAAAYAAAACgAAgAIABaAUpAqoapYBGgBkgAJAKqAAqQIkQKIACQAoEAAABQkAAIACCQCgpAEAqAoAABkAAAAAUAAAAKCkGhigFCgooAAoKKkAKKimkCoooKkqGKAZKBigABgUoAAYAEAABAAAqQoQFRlpAKhqQGpgpApgFAlgAAlgAAkAAAgAqAYABIWRGgZkaaCRWgFqqgagGZCACgYkqIABCgBgAAEABEApAKoakAYKAIACAKQAqSoAVQoAiQKAUgCgAAAoAABGaaSqCqkWAKAaAKmqABmgAACQAQCAAVCqBqCqAQCgAEBiAEACAEACAEBCBUCqCpBqAKQBAACYAQCpBgAalgBKagCGGgBBAUBqQKoKqaFAAAoAoECqCqSqAAAKAKAAAFSoqoqqBgBgAAAGAGAAAAYAZABABgAgAKAKoGoAgAIACqQqkKUAgAIABgAAAEAKpVqqBaQKgKoBFCgAgAIAKECqAmkYAIABAAQAQAqkqpAaAAABACgAgEIGqSqAagCgGgCpqgAZoAAAkAEAgAFQqgagqgEAoAAAYAAAQCmgqhqgFgAAAAAAmAEAqQYAGpYASmoAihoARQEAAJCQCqCoKqBpGaAAGaCQCqCpCqAZCqAACpAACUAABAAAAAACAAAAZAAAAEACkKoAJABpAEBCRQYBpKqpqkBagKoRJAAoQEICgAIpJAAoqAACgKoBAACkAgAAAKkagAGkKgAGAAYAWBkZAKBqZAmABqAaAAaQBggoAAopkAAoKRQAkCqgAAAqgAIBAABGCgAAqAoAAJABAKkKAGQaAABJBgCokqWilqkaFCQagACIAikAoqACgKgqAACpAQAAqRoAAKoaAKkkAJCqqAqpoamKGqAogAGgKAAAoChAAaAkqAFQpCpAKqACpGoAAGBgAAAAZAAAACQAAAAoAAAAEKgKAACSBgCkZGQApIFGBoEBaqmqAGmGqhGoYChAkgGGAikAYCioAACAqgEAAKACAAAAVABAqgJAAgCQAACpKgAKAIBCAqCqAqRqAAAKAJABACgAQKoakKoCVAEAqRoAIAAAYAAAqQoAZJACoKoAoAoAAAAAAFAFqaoKACQAACgAACgAgKoAQKUBAKgAACoAQKoBAKAAACgQAKpqAKoFpBqAFgBgAECqBqkGkAIAGJCGphqoBgABAABQCqmqqJYBARgAgAEAGACQAUAqAKgCgBoAKABUAQCpCgAAAAAkAAAkAACpCgAoQAIopAKkagCkBgAAAGkAqRqkagBkAABAARAAqgqgABoAoAAIAqAASQKgqokCoAGIAqEAmKWhAJBqUACgAgIAAEACAACAQioAgKoGAEAaAAAAACSpBgCpagGkggCQqiQYaiQJBgBIggEAgmUoAGCZAgCAKgAAoAEAAEAVACRYqhoACloBAKCCglCAqqAkKKkoKAlKAgpKhgGAgoJlJJCgYKkGABSAKgAAAFAAAAAAQBUAAECqGgBAkgaAqpCAAFAAKWAgAKQKGAmkWgKGAmqggGUAACiQSgoACZCqAQoAqAaAAQAAAGSkAAAAqQoAAAAaAEAVAACkqgEAmQaQqiQYAAGgYCQApIKhQKoKhkJqJFgGAKBQmgqAAqoKAAWoAUABAAAAagAAAIoCAABoBgAApAoAAIAGUAWgqgEWAIBAABgJkKAAiQKAqQqoqkBFAgAoAJAAAKoKqmqkAQCkFgCkqgAACgAAKBgAoGQAQKIAAIRWAJCqAqQaAEAGAgAoCQCgJACAogAAlZUGgKoKQBoAQBVAqhqQBgCAkQBgGABYAgClKQCqBoAaAACpBqmqkpoCAJAAACQAAAkAZAIACgCAkgagagBkAaiqAKRWAQAYBABgJACAoAAAkhYAkKoApBoAQAEAAJCqAalqAGRhAACAAQAABgAAGACApQEAqgoAaBkAYCgUgKlqAKAaAAABAJRqgKoGkAIAgAEAYCgASQZAogCAqgakqgEUAACUqqGqARAkAAAJAEAGAJABAKAAAKkAgGYApAkAqQEAGgAAAAACVQFgqSoAlgYAYCAQAAZGAmBgKAAGhkFhYJkaBqEaoEAaAAYAAAAFkKoCKJCqAaAAKACAAqAkAAqAogAoAJoBoACkgkEBQKoCAACqoBoAEICqAQAAgAYAAJAGAACQagAAgKoCAACEBgAAgAYAAEAKAABACiUAAKpqAACoBgAAQAAAEAAAAKAAAACQAQAAgAIQAAAKYAAACWAAAABgAKgGZGoFBqRqQAJkAIACZACAGmAAkClgAJAZYACQCgAAQAEAAJAAIACgAAkAJEACAAiQFakGpBqRAQkAKEACAAqQAJAJEACoggAAaiQAQAYJEABApgoAkGoAAFAAAGQAUACgAaAAgAKgFQAGoKpAAKAAqQZgAJkGYACAAgAAkAGpAqAGqgagCYAGYAqkAaACqQZQAKoKAACEBgAAkAIAAKQAAAAolAAAqmoAAKoFAAAEACQAIACgAGAAgAFgAEACoGoAAWAAqQFgAJQAYACgAmAAZAIAAKRCqgKogJoCIICCAgCAkREAgKEqAACkCiAAAACAAgAAACgAAQCAABgAUAFkVagakKpWJEACAKAACQCgASQAgBqACECmACQAmmGQAKiBgQJAAJYKAACYKgAAYKYAAIClAQAAgQIABAAAAAoAAAAKAAAABgAAAAAJKKlBApqmoKkBCahmgAIJGaBGQgaZkZBBaiAkgAYACCQAAACgAAAAkAIAAEACICQACiQkAAQoKaAGqCqpBqgpRQIYKIACGCiQCigooAgoFGAKAAKgBoACkAGgAAAAqAEAAFkGAAAKGQAABigAAABgAAAAkFAAAAAAGQAAAIACAAAAYAAABgAKGGBAaoACBikKaGoAoIBqBoAGGWQAqJBBBpAZCCAAmgAAAKAKAAAAGZBBAQAAChgAAKigAACAqgIAAAqZAgBgoKAAAAAGKAAAAEAGAAAAECgAAACgAAAAkAEAEEACBiSkBgYoqQpGKgAKaiRABgokgCYKJIAlCSSQKQAogAoAaUABAJoAAACGAABApgAAQCoAAAAFKAAAAIACkAAAKIACBZAAmmoABmgGAABgAEAqkKWqpkCmBoACGQBAGiQAAKqAAABYAkAAZAZACoAKAGYAAACaAQAAqAIAAKAGAAAABQAUAAAAKQAAABoAAAAZAAAABQAAAAAQRWqQiqZaKqhAqoAqoAZpCqiRggKmFGCAKQAAoAIAACQAAAAQAAAKAJACABQApACgKgCBEgBKAqApAKoAkAoAoAAACgBgAICWAqkaQAEAAAAACgCgAABGCqBqABkAEAAAACgAAAAJAAAACgAAQAFgQKoBGJApAAZAloABoChgFKgCqAaqAAoAGIACAAagAJCgKQCoGgpAakABQAAAAGAAAAAAGQAAAIACQAAAYAAoAKgBgAKgagAoAIAigKYKKAKoapApgAYAqgEoAJAagAIAkAAkAAAKAAAAoCkKAEBqoAAAaAAGKQAApKoAAECqASQAAKAAAJAAAIACAAAAAKQCkKoCoIAGoKAooKAZoKQKoKAGoAAGoEBCpoCqpoAqkJABgIACAKAAACgAkKoAFGkAkCUAaAoAagAAAAAAVAGkqqSqAGkYAAAGAIABAGAGAKAAABoAkAoAKAqAAgpQAAaAAgBABgAAGgAABACgCgCoGgAAigBAhgGAogBAKgAAABQApWqkqgWqAgWAAgqAAgqAAgaAAgZAQgYAQQIAAAJQAIACABkAoAAAAaAKkGoAoAiQYYCmAKkAAAAAQEGplqoBBQAkAAAoAAAIAEAGAKkCAGUAAIoAgCUAZAoAqQAABhRAqgqpGgAAAABQAQCqAkCgAAApAKAaAJgCAGQAAEoKoKoApAKAAQCgAAAkAAAIAFQBQKoCAKQAAkqQoCkkqAIJGUACAKQApCqkGggaAACgAABACgAApAAYQAKgAACAkioAlqYBGIACZAAKkAGaAAZoAhigCmCABgAAZAAAAGgAIAAoABgAAEAGkAqQQKoCJEBkAAkAWkACkCmQAGgGAACqAAAABZoGAICqAgCgoQAAKBkAAIlWAECmGgAAFAA=";
+var MAP = null;
+function table() {
+  if (MAP) return MAP;
+  const raw = Uint8Array.from(atob(DATA), (c) => c.charCodeAt(0));
+  MAP = /* @__PURE__ */ new Map();
+  let o = 0, i = 0;
+  for (const c of CHARS) {
+    const [adv2, x, y, w, h] = MET.slice(i * 5, i * 5 + 5), mid = new Uint8Array(w * h), ink = new Uint8Array(w * h);
+    for (let k2 = 0; k2 < w * h; k2++) {
+      const t2 = raw[o + (k2 >> 2)] >> (k2 & 3) * 2 & 3;
+      if (t2 === 1) mid[k2] = 1;
+      else if (t2 === 2) ink[k2] = 1;
+    }
+    MAP.set(c, { adv: adv2 / 10, x, y, w, h, mid, ink });
+    o += w * h + 3 >> 2;
+    i++;
+  }
+  return MAP;
+}
+var penGlyph = (c) => table().get(c) || null;
+function penWidth(s) {
+  let w = 0;
+  for (const c of s) w += penGlyph(c)?.adv ?? PEN.size * 0.5;
+  return Math.ceil(w);
+}
+function penWrap(s, maxW) {
+  const out = [];
+  let cur = "";
+  for (const w of s.split(" ")) {
+    const t2 = cur ? cur + " " + w : w;
+    if (cur && penWidth(t2) > maxW) {
+      out.push(cur);
+      cur = w;
+    } else cur = t2;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+// card_msgs.js
+var MSGS = [
+  "\uC62C\uD574\uB3C4 \uC5EC\uAE30\uAE4C\uC9C0 \uC624\uB290\uB77C \uC815\uB9D0 \uC218\uACE0\uD588\uC5B4\uC694. \uC624\uB298\uB9CC\uD07C\uC740 \uB9C8\uC74C \uD3B8\uD788 \uC26C\uC5B4\uAC00\uC694.",
+  "\uC798 \uD574\uB0B4\uC9C0 \uBABB\uD55C \uB0A0\uBCF4\uB2E4 \uBC84\uD168\uB0B8 \uB0A0\uB4E4\uC774 \uB354 \uB9CE\uC558\uC5B4\uC694. \uB530\uB73B\uD55C \uD06C\uB9AC\uC2A4\uB9C8\uC2A4 \uBCF4\uB0B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uACA8\uC6B8\uC5D0 \uC791\uC740 \uC628\uAE30\uAC00 \uC624\uB798 \uBA38\uBB3C\uAE30\uB97C \uBC14\uB77C\uC694.",
+  "\uC7A0\uC2DC \uBA48\uCDB0\uB3C4 \uAD1C\uCC2E\uC544\uC694. \uC624\uB298\uC740 \uD589\uBCF5\uC744 \uCC9C\uCC9C\uD788 \uB204\uB824\uC694.",
+  "\uACE0\uB2E8\uD588\uB358 \uB9C8\uC74C\uC5D0 \uD3EC\uADFC\uD55C \uB208\uC774 \uC18C\uBCF5\uC774 \uC313\uC774\uAE38 \uBC14\uB77C\uC694.",
+  "\uC62C\uD574\uC758 \uBB34\uAC8C\uB294 \uC7A0\uC2DC \uB0B4\uB824\uB193\uACE0 \uC6C3\uC74C \uAC00\uB4DD\uD55C \uD558\uB8E8 \uBCF4\uB0B4\uC694.",
+  "\uB2F9\uC2E0\uC774 \uC560\uC4F4 \uBAA8\uB4E0 \uC21C\uAC04\uC5D0 \uB530\uB73B\uD55C \uBC15\uC218\uB97C \uBCF4\uB0C5\uB2C8\uB2E4.",
+  "\uC624\uB298\uC740 \uC544\uBB34\uAC83\uB3C4 \uC99D\uBA85\uD558\uC9C0 \uC54A\uC544\uB3C4 \uAD1C\uCC2E\uC740 \uB0A0\uC774\uC5D0\uC694.",
+  "\uC791\uC740 \uD734\uC2DD\uC774 \uB0B4\uC77C\uC758 \uD070 \uD798\uC774 \uB418\uAE30\uB97C \uBC14\uB77C\uC694.",
+  "\uB9C8\uC74C\uC18D \uAC71\uC815\uC774 \uC7A0\uC2DC \uC26C\uC5B4 \uAC00\uB294 \uD06C\uB9AC\uC2A4\uB9C8\uC2A4\uAC00 \uB418\uAE38 \uBC14\uB77C\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB2E4\uC74C \uACC4\uC808\uC5D0\uB294 \uAE30\uC05C \uC18C\uC2DD\uC774 \uAC00\uB4DD\uD558\uAE38!",
+  "\uCC9C\uCC9C\uD788 \uAC00\uB3C4 \uC88B\uC544\uC694. \uB2F9\uC2E0\uC758 \uC18D\uB3C4\uB97C \uC751\uC6D0\uD569\uB2C8\uB2E4.",
+  "\uC0C8\uB85C\uC6B4 \uC2DC\uC791 \uC55E\uC5D0 \uC6A9\uAE30\uC640 \uD589\uC6B4\uC774 \uD568\uAED8\uD558\uAE38 \uBC14\uB77C\uC694.",
+  "\uC62C\uD574 \uBFCC\uB9B0 \uB178\uB825\uB4E4\uC774 \uB0B4\uB144\uC5D0\uB294 \uC608\uC05C \uC5F4\uB9E4\uB85C \uB3CC\uC544\uC624\uAE38!",
+  "\uB2F9\uC2E0\uC774 \uADF8\uB9AC\uB294 \uB0B4\uC77C\uC5D0 \uBC18\uC9DD\uC774\uB294 \uAC00\uB2A5\uC131\uC774 \uAC00\uB4DD\uD558\uAE38 \uBC14\uB77C\uC694.",
+  "\uC624\uB298\uC758 \uC791\uC740 \uC6C3\uC74C\uC774 \uB0B4\uC77C\uC758 \uD070 \uC6A9\uAE30\uAC00 \uB418\uAE30\uB97C!",
+  "\uD55C \uAC78\uC74C\uC529 \uB098\uC544\uAC00\uB294 \uB2F9\uC2E0\uC744 \uC751\uC6D0\uD574\uC694.",
+  "\uC0C8\uD574\uC5D0\uB294 \uD558\uACE0 \uC2F6\uC740 \uC77C\uC5D0 \uC990\uAC81\uAC8C \uB3C4\uC804\uD560 \uC218 \uC788\uAE30\uB97C!",
+  "\uB2F9\uC2E0\uC758 \uAFC8\uC774 \uCD94\uC6B4 \uACA8\uC6B8\uC5D0\uB3C4 \uAEBC\uC9C0\uC9C0 \uC54A\uAE30\uB97C \uBC14\uB77C\uC694.",
+  "\uC55E\uC73C\uB85C \uB9CC\uB0A0 \uBAA8\uB4E0 \uC21C\uAC04\uC5D0 \uC88B\uC740 \uAE30\uD68C\uAC00 \uD568\uAED8\uD558\uAE38!",
+  "\uBC18\uC9DD\uC774\uB294 \uD2B8\uB9AC \uBD88\uBE5B\uCC98\uB7FC \uB2F9\uC2E0\uC758 \uD558\uB8E8\uB3C4 \uBE5B\uB098\uAE38 \uBC14\uB77C\uC694.",
+  "\uB530\uB73B\uD55C \uCF54\uCF54\uC544 \uD55C \uC794 \uAC19\uC740 \uD06C\uB9AC\uC2A4\uB9C8\uC2A4 \uBCF4\uB0B4\uC694.",
+  "\uC18C\uBCF5\uC774 \uB0B4\uB9B0 \uB208\uCC98\uB7FC \uD3C9\uC628\uD55C \uD589\uBCF5\uC774 \uCC3E\uC544\uC624\uAE30\uB97C.",
+  "\uCE90\uB7F4\uC774 \uD750\uB974\uB294 \uAC70\uB9AC\uCC98\uB7FC \uB9C8\uC74C\uC774 \uD658\uD574\uC9C0\uB294 \uD558\uB8E8 \uBCF4\uB0B4\uC694.",
+  "\uBCC4\uBE5B \uC544\uB798 \uC18C\uC6D0\uC744 \uBE4C\uC5B4\uC694. \uB2F9\uC2E0\uC758 \uBC14\uB78C\uC774 \uC774\uB8E8\uC5B4\uC9C0\uAE30\uB97C.",
+  "\uD06C\uB9AC\uC2A4\uB9C8\uC2A4\uC758 \uC628\uAE30\uAC00 \uC0C8\uD574\uAE4C\uC9C0 \uC774\uC5B4\uC9C0\uAE38 \uBC14\uB77C\uC694.",
+  "\uC791\uC740 \uC120\uBB3C \uC0C1\uC790\uCC98\uB7FC \uAE30\uC068\uC774 \uAC00\uB4DD\uD55C \uD558\uB8E8 \uBCF4\uB0B4\uC694.",
+  "\uACA8\uC6B8\uBC24\uC758 \uBCC4\uCC98\uB7FC \uC18C\uC911\uD55C \uC21C\uAC04\uB4E4\uC774 \uBC18\uC9DD\uC774\uAE38 \uBC14\uB77C\uC694.",
+  "\uC624\uB298\uC758 \uD589\uBCF5\uC774 \uC624\uB798\uB3C4\uB85D \uC88B\uC740 \uCD94\uC5B5\uC73C\uB85C \uB0A8\uAE30\uB97C.",
+  "\uD3EC\uADFC\uD55C \uACA8\uC6B8, \uB2E4\uC815\uD55C \uC0AC\uB78C\uB4E4, \uADF8\uB9AC\uACE0 \uD589\uBCF5\uD55C \uD06C\uB9AC\uC2A4\uB9C8\uC2A4!",
+  "\uBA54\uB9AC \uD06C\uB9AC\uC2A4\uB9C8\uC2A4! \uC624\uB298\uB3C4 \uB2F9\uC2E0\uC744 \uC751\uC6D0\uD574\uC694.",
+  "\uB530\uB73B\uD55C \uC131\uD0C4\uC808 \uBCF4\uB0B4\uC138\uC694!",
+  "\uB2F9\uC2E0\uC758 \uACA8\uC6B8\uC5D0 \uD589\uBCF5\uC774 \uAC00\uB4DD\uD558\uAE38!",
+  "\uC62C\uD574\uB3C4 \uC815\uB9D0 \uC218\uACE0\uD588\uC5B4\uC694.",
+  "\uC6C3\uC74C\uACFC \uC628\uAE30\uAC00 \uD568\uAED8\uD558\uB294 \uD558\uB8E8 \uB418\uC138\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB0B4\uC77C\uC5D0 \uD589\uC6B4\uC744 \uBCF4\uB0C5\uB2C8\uB2E4.",
+  "\uB9C8\uC74C\uAE4C\uC9C0 \uD3EC\uADFC\uD55C \uD06C\uB9AC\uC2A4\uB9C8\uC2A4 \uB418\uC138\uC694.",
+  "\uC624\uB298\uC740 \uD589\uBCF5\uC744 \uB9C8\uC74C\uAECF \uB204\uB9AC\uC138\uC694.",
+  "\uBC18\uC9DD\uC774\uB294 \uC5F0\uB9D0 \uBCF4\uB0B4\uC138\uC694!",
+  "\uB2F9\uC2E0\uC758 \uC18C\uC6D0\uC744 \uC751\uC6D0\uD569\uB2C8\uB2E4.",
+  "\uB208 \uB0B4\uB9B0 \uAE38 \uB05D\uC5D0\uC11C \uB2F9\uC2E0\uC744 \uAE30\uB2E4\uB9AC\uB294 \uB530\uB73B\uD55C \uBD88\uBE5B\uC774 \uC788\uAE30\uB97C.",
+  "\uACA8\uC6B8\uC758 \uAE34 \uBB38\uC7A5 \uB05D\uC5D0 \uB2F9\uC2E0\uC758 \uC6C3\uC74C\uC774 \uB9C8\uCE68\uD45C\uAC00 \uB418\uAE30\uB97C.",
+  "\uC624\uB298 \uBC24 \uBCC4\uB4E4\uC740 \uB2F9\uC2E0\uC758 \uC18C\uC6D0\uC744 \uC77D\uB290\uB77C \uC870\uAE08 \uB2A6\uAC8C \uC7A0\uB4E4 \uAC70\uC608\uC694.",
+  "\uCC28\uAC00\uC6B4 \uBC14\uB78C\uC774 \uC9C0\uB098\uAC04 \uC790\uB9AC\uB9C8\uB2E4 \uB2E4\uC815\uD568\uC774 \uD53C\uC5B4\uB098\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC5D0 \uC791\uC740 \uBCBD\uB09C\uB85C \uD558\uB098 \uCF1C\uC9C0\uB294 \uBC24\uC774\uAE30\uB97C.",
+  "\uCCAB\uB208\uC774 \uC9C0\uBD95\uC744 \uB36E\uB4EF \uD3C9\uC548\uC774 \uB2F9\uC2E0\uC744 \uB36E\uC5B4\uC8FC\uAE30\uB97C.",
+  "\uACA8\uC6B8 \uD558\uB298\uC774 \uB2F9\uC2E0\uC5D0\uAC8C \uAC00\uC7A5 \uBC18\uC9DD\uC774\uB294 \uBCC4\uC744 \uAC74\uB124\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uACE0\uC694\uAC00 \uB0B4\uC77C\uC758 \uB178\uB798\uAC00 \uB418\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uD558\uB8E8\uC5D0 \uB208\uC1A1\uC774\uB9CC\uD07C \uAC00\uBCBC\uC6B4 \uAE30\uC068\uC774 \uB0B4\uB824\uC549\uAE30\uB97C.",
+  "\uBA40\uB9AC\uC11C \uC6B8\uB9AC\uB294 \uC885\uC18C\uB9AC\uAC00 \uB2F9\uC2E0\uC758 \uB9C8\uC74C\uAE4C\uC9C0 \uB2FF\uAE30\uB97C.",
+  "\uBC24\uC758 \uAC00\uC7A5 \uC5B4\uB450\uC6B4 \uBAA8\uD241\uC774\uC5D0\uB3C4 \uB2F9\uC2E0\uC758 \uBE5B\uC740 \uB0A8\uC544 \uC788\uC5B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uACA8\uC6B8 \uC8FC\uBA38\uB2C8\uC5D0 \uC791\uC740 \uD587\uC0B4\uC744 \uB123\uC5B4\uB458\uAC8C\uC694.",
+  "\uB208\uAE38 \uC704\uC5D0 \uB0A8\uAE34 \uBC1C\uC790\uAD6D\uB9C8\uB2E4 \uC0C8\uB85C\uC6B4 \uAE38\uC774 \uC774\uC5B4\uC9C0\uAE30\uB97C.",
+  "\uC624\uB298 \uBC24 \uB2EC\uBE5B\uC774 \uB2F9\uC2E0\uC758 \uAC71\uC815\uC744 \uC7A0\uC2DC \uB370\uB824\uAC00\uAE30\uB97C.",
+  "\uC18C\uC911\uD55C \uC0AC\uB78C\uC758 \uBAA9\uC18C\uB9AC\uAC00 \uACA8\uC6B8\uC758 \uC628\uB3C4\uAC00 \uB418\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uC18C\uC6D0 \uC704\uC5D0 \uBCC4\uBE5B\uC774 \uC870\uC6A9\uD788 \uB0B4\uB824\uC549\uAE30\uB97C.",
+  "\uACA8\uC6B8\uB098\uBB34\uB3C4 \uBD04\uC744 \uD488\uACE0 \uC11C \uC788\uC5B4\uC694. \uB2F9\uC2E0\uB3C4 \uADF8\uB7EC\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uBBF8\uC18C\uAC00 \uB208 \uB36E\uC778 \uAC70\uB9AC\uC758 \uAC00\uC7A5 \uB530\uB73B\uD55C \uC0C9\uC774\uAE30\uB97C.",
+  "\uB208\uC1A1\uC774\uAC00 \uB179\uC740 \uC790\uB9AC\uC5D0\uC11C \uC0C8\uB85C\uC6B4 \uD76C\uB9DD\uC774 \uC790\uB77C\uAE30\uB97C.",
+  "\uD06C\uB9AC\uC2A4\uB9C8\uC2A4\uC758 \uBC24\uC774 \uB2F9\uC2E0\uC5D0\uAC8C \uBD80\uB4DC\uB7EC\uC6B4 \uC27C\uD45C\uAC00 \uB418\uAE30\uB97C.",
+  "\uC624\uB298\uB9CC\uD07C\uC740 \uB9C8\uC74C\uC758 \uC2E0\uBC1C\uC744 \uBC97\uACE0 \uC26C\uC5B4\uAC00\uC694.",
+  "\uC544\uBB34 \uB9D0 \uC5C6\uC774\uB3C4 \uAD1C\uCC2E\uC740 \uBC24\uC774 \uB2F9\uC2E0\uC5D0\uAC8C \uC624\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uD758\uB9B0 \uB208\uBB3C\uAE4C\uC9C0 \uB530\uB73B\uD558\uAC8C \uC548\uC544\uC8FC\uB294 \uD558\uB8E8\uC774\uAE30\uB97C.",
+  "\uC9C0\uCE5C \uB9C8\uC74C\uC5D0 \uC774\uBD88\uCC98\uB7FC \uD3EC\uADFC\uD55C \uC2DC\uAC04\uC774 \uB36E\uC774\uAE30\uB97C.",
+  "\uC798\uD558\uC9C0 \uBABB\uD55C \uC77C\uBCF4\uB2E4 \uB05D\uAE4C\uC9C0 \uAC78\uC5B4\uC628 \uB2F9\uC2E0\uC744 \uAE30\uC5B5\uD574\uC694.",
+  "\uC624\uB298\uC740 \uC26C\uB294 \uC77C\uB9CC\uC73C\uB85C\uB3C4 \uCDA9\uBD84\uD55C \uD558\uB8E8\uC608\uC694.",
+  "\uB9C8\uC74C\uC5D0 \uC313\uC778 \uB208\uC744 \uC11C\uB450\uB974\uC9C0 \uB9D0\uACE0 \uCC9C\uCC9C\uD788 \uB179\uC5EC\uC694.",
+  "\uB2F9\uC2E0\uC758 \uACE0\uB2E8\uD568\uC774 \uC7A0\uC2DC \uB0B4\uB824\uC549\uC744 \uC758\uC790\uAC00 \uC788\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uBE48\uCE78\uB3C4 \uB2F9\uC2E0\uC758 \uC774\uC57C\uAE30\uC5D0 \uD544\uC694\uD55C \uC790\uB9AC\uC600\uC5B4\uC694.",
+  "\uC624\uB298\uC758 \uB2F9\uC2E0\uC5D0\uAC8C \uAC00\uC7A5 \uB2E4\uC815\uD55C \uC0AC\uB78C\uC774 \uB418\uC5B4\uC8FC\uC138\uC694.",
+  "\uAC71\uC815\uC740 \uBB38\uBC16\uC5D0 \uB450\uACE0 \uB530\uB73B\uD55C \uCC28\uBD80\uD130 \uB9C8\uC154\uC694.",
+  "\uB9C8\uC74C\uC774 \uD750\uB9B0 \uB0A0\uC5D0\uB3C4 \uB2F9\uC2E0\uC758 \uAC00\uCE58\uB294 \uD750\uB824\uC9C0\uC9C0 \uC54A\uC544\uC694.",
+  "\uAD1C\uCC2E\uC9C0 \uC54A\uC740 \uB9C8\uC74C\uB3C4 \uC624\uB298\uC740 \uD658\uC601\uBC1B\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uD63C\uC790 \uACAC\uB518 \uBC24\uB4E4\uC5D0\uAC8C \uC791\uC740 \uC778\uC0AC\uB97C \uAC74\uB124\uC694.",
+  "\uC11C\uD234\uB800\uB358 \uC21C\uAC04\uB3C4 \uB2F9\uC2E0\uC774 \uC0B4\uC544\uB0B8 \uBE5B\uB098\uB294 \uC2DC\uAC04\uC774\uC5C8\uC5B4\uC694.",
+  "\uC9C0\uAE08\uC758 \uC18D\uB3C4\uB85C\uB3C4 \uCDA9\uBD84\uD788 \uC5EC\uAE30\uAE4C\uC9C0 \uC654\uC5B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC774 \uC7A0\uC2DC \uAE30\uB300\uC5B4 \uC274 \uACF3\uC744 \uB9CC\uB098\uAE30\uB97C.",
+  "\uC624\uB298\uC740 \uC9C0\uB09C\uB0A0\uC758 \uB098\uC5D0\uAC8C \uACE0\uC0DD\uD588\uB2E4\uACE0 \uB9D0\uD574\uC694.",
+  "\uC791\uC740 \uC228 \uD558\uB098\uC5D0\uB3C4 \uD3C9\uC628\uC774 \uAE43\uB4E4\uAE30\uB97C.",
+  "\uB0B4\uC77C\uC758 \uAC71\uC815\uC774 \uC624\uB298\uC758 \uB530\uB73B\uD568\uC744 \uBE7C\uC557\uC9C0 \uC54A\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uC2EC\uC740 \uAFC8\uC5D0 \uBD04\uC758 \uAE30\uCC99\uC774 \uCC3E\uC544\uC624\uAE30\uB97C.",
+  "\uC544\uC9C1 \uBCF4\uC774\uC9C0 \uC54A\uB294 \uAE38\uC5D0\uB3C4 \uB2F9\uC2E0\uC758 \uBC1C\uAC78\uC74C\uC740 \uAE38\uC774 \uB3FC\uC694.",
+  "\uC791\uC740 \uC6A9\uAE30 \uD558\uB098\uAC00 \uCEE4\uB2E4\uB780 \uBB38\uC744 \uC5F4\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uB0B4\uC77C\uC740 \uC624\uB298\uBCF4\uB2E4 \uC870\uAE08 \uB354 \uD658\uD558\uAE30\uB97C.",
+  "\uACA8\uC6B8\uC744 \uAC74\uB10C \uB9C8\uC74C\uC5D0 \uC0C8\uB85C\uC6B4 \uACC4\uC808\uC774 \uD53C\uC5B4\uB098\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uAFC8\uC774 \uC2A4\uC2A4\uB85C\uC758 \uB0A0\uAC1C\uB97C \uBC1C\uACAC\uD558\uAE30\uB97C.",
+  "\uD55C \uAC78\uC74C\uC758 \uC6A9\uAE30\uAC00 \uB2E4\uC74C \uAC78\uC74C\uC744 \uBD80\uB974\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uACE0\uB978 \uAE38 \uC704\uC5D0 \uB73B\uBC16\uC758 \uD589\uC6B4\uC774 \uAE30\uB2E4\uB9AC\uAE30\uB97C.",
+  "\uB290\uB9AC\uAC8C \uC790\uB77C\uB294 \uAFC8\uB3C4 \uB05D\uB0B4 \uAF43\uC744 \uD53C\uC6B0\uAE30\uB97C.",
+  "\uC0C8\uD574\uC758 \uCCAB \uD398\uC774\uC9C0\uC5D0 \uB2F9\uC2E0\uC758 \uC6C3\uC74C\uC774 \uC801\uD788\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uD488\uC740 \uC9C8\uBB38\uC5D0\uC11C \uC0C8\uB85C\uC6B4 \uC138\uACC4\uAC00 \uC5F4\uB9AC\uAE30\uB97C.",
+  "\uC791\uC740 \uC2DC\uC791\uC774 \uC624\uB798\uB3C4\uB85D \uBE5B\uB098\uB294 \uC774\uC57C\uAE30\uAC00 \uB418\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uAC00\uB2A5\uC131\uC740 \uC544\uC9C1 \uACA8\uC6B8\uC7A0\uC5D0\uC11C \uAE68\uC5B4\uB098\uB294 \uC911\uC774\uC5D0\uC694.",
+  "\uB0B4\uC77C\uC758 \uBB38\uC744 \uC5EC\uB294 \uC190\uC5D0 \uC6A9\uAE30\uAC00 \uD568\uAED8\uD558\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uC218\uACE0\uAC00 \uAE30\uC068\uC73C\uB85C \uB3CC\uC544\uC624\uB294 \uACC4\uC808\uC774 \uC624\uAE30\uB97C.",
+  "\uAFC8\uAFB8\uB294 \uB9C8\uC74C\uC774 \uCD94\uC704\uC5D0 \uC9C0\uC9C0 \uC54A\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uB3C4\uC804\uC774 \uC544\uB984\uB2E4\uC6B4 \uD48D\uACBD\uC744 \uB9CC\uB098\uAE30\uB97C.",
+  "\uB2E4\uC74C \uBAA8\uD241\uC774\uC5D0\uC11C \uBC18\uAC00\uC6B4 \uC18C\uC2DD\uACFC \uB9C8\uC8FC\uCE58\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uD55C \uAC78\uC74C\uC774 \uD6D7\uB0A0\uC758 \uC790\uB791\uC774 \uB418\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uB0B4\uC77C\uC5D0 \uC0C8\uB85C\uC6B4 \uC0C9\uC774 \uBC88\uC9C0\uAE30\uB97C.",
+  "\uD2B8\uB9AC\uC758 \uBD88\uBE5B\uC744 \uD558\uB098\uC529 \uCF1C\uB4EF \uC791\uC740 \uAE30\uC068\uC744 \uBAA8\uC544\uC694.",
+  "\uCE90\uB7F4\uC758 \uB9C8\uC9C0\uB9C9 \uC74C\uD45C\uAC00 \uB05D\uB098\uB3C4 \uD589\uBCF5\uC740 \uB0A8\uC544 \uC788\uAE30\uB97C.",
+  "\uBE68\uAC04 \uB9AC\uBCF8\uC744 \uD47C \uC790\uB9AC\uC5D0\uC11C \uB2E4\uC815\uD55C \uD558\uB8E8\uAC00 \uC2DC\uC791\uB418\uAE30\uB97C.",
+  "\uB208 \uB0B4\uB9AC\uB294 \uCC3D\uAC00\uC5D0 \uC6C3\uC74C\uC18C\uB9AC\uAC00 \uBA38\uBB3C\uAE30\uB97C.",
+  "\uC0B0\uD0C0\uC758 \uC8FC\uBA38\uB2C8\uC5D0\uC11C \uB2F9\uC2E0 \uBAAB\uC758 \uD589\uC6B4\uC774 \uB098\uC624\uAE30\uB97C.",
+  "\uACA8\uC6B8\uBC24\uC758 \uC885\uC18C\uB9AC\uC5D0 \uC88B\uC740 \uC18C\uC2DD\uC774 \uC2E4\uB824 \uC624\uAE30\uB97C.",
+  "\uBCC4 \uD558\uB098, \uC18C\uC6D0 \uD558\uB098, \uB2F9\uC2E0\uC758 \uD589\uBCF5 \uD558\uB098.",
+  "\uD06C\uB9AC\uC2A4\uB9C8\uC2A4 \uCFE0\uD0A4\uCC98\uB7FC \uB2EC\uCF64\uD55C \uAE30\uC5B5\uC774 \uB0A8\uAE30\uB97C.",
+  "\uCD1B\uBD88 \uD558\uB098\uAC00 \uBC29 \uC548\uC758 \uC5B4\uB460\uC744 \uB2E4\uC815\uD788 \uBC00\uC5B4\uB0B4\uAE30\uB97C.",
+  "\uD558\uC580 \uB208 \uC704\uC5D0 \uB2F9\uC2E0\uC758 \uC6C3\uC74C\uC774 \uAC00\uC7A5 \uBA3C\uC800 \uD53C\uAE30\uB97C.",
+  "\uD2B8\uB9AC \uAF2D\uB300\uAE30 \uBCC4\uCC98\uB7FC \uB2F9\uC2E0\uC758 \uAFC8\uB3C4 \uB192\uC774 \uBE5B\uB098\uAE30\uB97C.",
+  "\uC624\uB298 \uBC24\uC740 \uBAA8\uB4E0 \uC120\uBB3C\uC5D0 \uC628\uAE30\uAC00 \uB2F4\uAE30\uAE30\uB97C.",
+  "\uACA8\uC6B8 \uAC70\uB9AC\uC758 \uBD88\uBE5B\uB4E4\uC774 \uB2F9\uC2E0\uC758 \uADC0\uAC13\uAE38\uC744 \uC9C0\uCF1C\uC8FC\uAE30\uB97C.",
+  "\uB208 \uB0B4\uB9B0 \uB9C8\uC744\uCC98\uB7FC \uACE0\uC694\uD558\uACE0 \uB530\uB73B\uD55C \uBC24\uC774\uAE30\uB97C.",
+  "\uD06C\uB9AC\uC2A4\uB9C8\uC2A4\uC758 \uB9C8\uBC95\uC774 \uB2F9\uC2E0\uC758 \uD3C9\uBC94\uD55C \uD558\uB8E8\uC5D0 \uC228\uC5B4 \uC788\uAE30\uB97C.",
+  "\uC885\uC774\uBCC4\uC5D0 \uC801\uC740 \uC18C\uC6D0\uC774 \uBC24\uD558\uB298\uAE4C\uC9C0 \uB2FF\uAE30\uB97C.",
+  "\uB530\uB73B\uD55C \uBA38\uADF8\uC794\uACFC \uB2E4\uC815\uD55C \uB300\uD654\uAC00 \uACC1\uC5D0 \uC788\uAE30\uB97C.",
+  "\uCE90\uB7F4 \uD55C \uACE1\uB9CC\uD07C \uAE30\uBD84 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC694.",
+  "\uB2F9\uC2E0\uC5D0\uAC8C \uB3C4\uCC29\uD55C \uACA8\uC6B8 \uD3B8\uC9C0\uC5D0\uB294 \uD589\uBCF5\uB9CC \uC801\uD600 \uC788\uAE30\uB97C.",
+  "\uBA54\uB9AC \uD06C\uB9AC\uC2A4\uB9C8\uC2A4, \uC624\uB298\uC758 \uC8FC\uC778\uACF5\uC740 \uB2F9\uC2E0\uC774\uC5D0\uC694.",
+  "\uC88B\uC740 \uC77C\uC774 \uB2F9\uC2E0 \uCABD\uC73C\uB85C \uAC78\uC5B4\uC624\uACE0 \uC788\uC5B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uC6C3\uC74C\uC5D0 \uBD88\uC774 \uCF1C\uC9C0\uB294 \uBC24.",
+  "\uC624\uB298\uC740 \uB9C8\uC74C\uC5D0\uB3C4 \uB208\uAF43\uC774 \uD53C\uB294 \uB0A0.",
+  "\uB2F9\uC2E0\uC758 \uD558\uB8E8\uC5D0 \uBCC4 \uD55C \uC90C\uC744 \uBCF4\uB0C5\uB2C8\uB2E4.",
+  "\uD589\uBCF5\uC774 \uB2F9\uC2E0\uC758 \uBB38\uC744 \uB450\uB4DC\uB9AC\uAE30\uB97C.",
+  "\uC624\uB298\uB3C4 \uB2F9\uC2E0\uC758 \uD3B8\uC774 \uB418\uC5B4\uC904\uAC8C\uC694.",
+  "\uB2F9\uC2E0\uC758 \uC18C\uC6D0\uC5D0 \uB530\uB73B\uD55C \uBC14\uB78C\uC774 \uBD88\uAE30\uB97C.",
+  "\uC791\uC740 \uD589\uC6B4\uC774 \uBC1C\uB05D\uC5D0 \uB530\uB77C\uC624\uAE30\uB97C.",
+  "\uD3EC\uADFC\uD55C \uBC24, \uBC18\uC9DD\uC774\uB294 \uB0B4\uC77C.",
+  "\uB208\uC1A1\uC774\uB9C8\uB2E4 \uC88B\uC740 \uC18C\uC2DD\uC744 \uB2F4\uC544 \uBCF4\uB0C5\uB2C8\uB2E4.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC5D0 \uD3C9\uD654\uAC00 \uB0B4\uB9AC\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uB05D\uC5D0\uC11C \uB2F9\uC2E0\uC744 \uAF2D \uC548\uC544\uC8FC\uACE0 \uC2F6\uC5B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB0B4\uC77C\uC5D0 \uD658\uD55C \uCC3D\uBB38\uC774 \uC5F4\uB9AC\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uD589\uBCF5\uC744 \uC624\uB798 \uAC04\uC9C1\uD574\uC694.",
+  "\uC18C\uC6D0\uC740 \uAC00\uBCCD\uAC8C, \uD76C\uB9DD\uC740 \uC624\uB798\uB3C4\uB85D.",
+  "\uB2F9\uC2E0\uC758 \uACA8\uC6B8\uC5D0 \uBD04\uBE5B\uC774 \uC2A4\uBA70\uB4E4\uAE30\uB97C.",
+  "\uBA54\uB9AC \uD06C\uB9AC\uC2A4\uB9C8\uC2A4, \uB530\uB73B\uD55C \uB2F9\uC2E0\uC5D0\uAC8C.",
+  "\uC88B\uC740 \uB0A0\uC740 \uC544\uC9C1 \uB9CE\uC774 \uB0A8\uC544 \uC788\uC5B4\uC694.",
+  "\uB2F9\uC2E0\uC758 \uBCC4\uC740 \uC624\uB298\uB3C4 \uBE5B\uB098\uACE0 \uC788\uC5B4\uC694.",
+  "\uB208 \uC624\uB294 \uBC24, \uB9C8\uC74C\uC740 \uB9D1\uC74C.",
+  "\uB2F9\uC2E0\uC758 \uC774\uC57C\uAE30\uB294 \uC774\uC81C \uB354 \uD658\uD574\uC9C8 \uAC70\uC608\uC694.",
+  "\uD589\uC6B4 \uD55C \uC870\uAC01, \uC628\uAE30 \uD55C \uC544\uB984.",
+  "\uC624\uB298\uB3C4 \uB2F9\uC2E0\uC758 \uAC78\uC74C\uC744 \uC751\uC6D0\uD574\uC694.",
+  "\uB2F9\uC2E0\uC758 \uBBF8\uC18C\uAC00 \uACA8\uC6B8\uC744 \uC774\uACA8\uC694.",
+  "\uD3C9\uBC94\uD55C \uD558\uB8E8\uC5D0 \uAE30\uC801 \uD55C \uBC29\uC6B8.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC5D0 \uC791\uC740 \uC815\uC6D0\uC774 \uD53C\uAE30\uB97C.",
+  "\uAE30\uC05C \uC18C\uC2DD\uC774 \uB208\uCC98\uB7FC \uC313\uC774\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uC27C\uC774 \uB0B4\uC77C\uC758 \uD798\uC774 \uB418\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uAFC8\uC5D0 \uBCC4\uBE5B\uC774 \uAE38\uC744 \uB0B4\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uB05D\uC790\uB77D\uC5D0 \uB530\uB73B\uD55C \uC120\uBB3C\uC744 \uB193\uACE0 \uAC11\uB2C8\uB2E4.",
+  "\uC9C0\uB098\uC628 \uBAA8\uB4E0 \uB0A0\uC774 \uB2F9\uC2E0\uC758 \uC774\uC57C\uAE30\uB97C \uBE5B\uB0B4\uAE30\uB97C.",
+  "\uACA8\uC6B8\uBC24\uC774 \uAE38\uC5B4\uB3C4 \uC544\uCE68\uC740 \uB2F9\uC2E0\uC744 \uCC3E\uC544\uC640\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC18D \uBD04\uC774 \uCC9C\uCC9C\uD788 \uAE68\uC5B4\uB098\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uB9C8\uC9C0\uB9C9 \uD398\uC774\uC9C0\uC5D0 \uB530\uB73B\uD55C \uBB38\uC7A5\uC774 \uB0A8\uAE30\uB97C.",
+  "\uC0C8\uD574\uC758 \uBB38\uD131\uC5D0\uC11C \uC0C8\uB85C\uC6B4 \uC124\uB818\uC744 \uB9CC\uB098\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uC9C0\uB098\uC628 \uACC4\uC808\uB9C8\uB2E4 \uBC30\uC6C0\uACFC \uBE5B\uC774 \uB0A8\uAE30\uB97C.",
+  "\uD55C \uD574\uC758 \uB05D\uC5D0\uC11C \uB2F9\uC2E0\uC758 \uC218\uACE0\uAC00 \uAF43\uC774 \uB418\uAE30\uB97C.",
+  "\uC0C8 \uB2EC\uB825\uC758 \uBE48\uCE78\uB9C8\uB2E4 \uC6C3\uC74C\uC774 \uCC44\uC6CC\uC9C0\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uAC71\uC815\uC740 \uB208\uCC98\uB7FC \uB179\uACE0 \uAE30\uC068\uC740 \uC624\uB798 \uBA38\uBB3C\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uB2E4\uC74C \uC774\uC57C\uAE30\uAC00 \uB2E4\uC815\uD55C \uCCAB \uBB38\uC7A5\uC73C\uB85C \uC2DC\uC791\uB418\uAE30\uB97C.",
+  "\uACA8\uC6B8\uC758 \uB05D\uC5D0 \uAE30\uB2E4\uB9AC\uB294 \uBD04\uC774 \uB2F9\uC2E0\uC5D0\uAC8C\uB3C4 \uC624\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uB098\uB97C \uD1A0\uB2E5\uC774\uACE0 \uB0B4\uC77C\uC758 \uB098\uB97C \uB9DE\uC774\uD574\uC694.",
+  "\uD55C \uD574 \uB3D9\uC548 \uD488\uC740 \uC18C\uC6D0\uB4E4\uC774 \uAE38\uC744 \uCC3E\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uC0C8\uD574\uAC00 \uC791\uC740 \uAE30\uB300\uB85C \uBC18\uC9DD\uC774\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uBC1C\uC790\uAD6D\uC774 \uB0B4\uB144\uC758 \uC9C0\uB3C4\uAC00 \uB418\uAE30\uB97C.",
+  "\uC9C0\uB098\uAC04 \uB0A0\uC758 \uC6A9\uAE30\uAC00 \uC0C8\uD574\uC758 \uBB38\uC744 \uC5F4\uAE30\uB97C.",
+  "\uC0C8\uB85C\uC6B4 \uACC4\uC808\uC5D0\uB294 \uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC774 \uB354 \uC790\uC720\uB86D\uAE30\uB97C.",
+  "\uC62C\uD574\uC758 \uB9C8\uC9C0\uB9C9 \uBC24\uC5D0 \uD3C9\uC548\uC774 \uCC3E\uC544\uC624\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC774 \uAE30\uB2E4\uB824\uC628 \uC21C\uAC04\uC774 \uC0C8\uD574\uC640 \uD568\uAED8 \uC624\uAE30\uB97C.",
+  "\uD55C \uD574\uC758 \uB05D\uC5D0\uC11C \uC0C8\uB85C\uC6B4 \uC2DC\uC791\uC758 \uC228\uC744 \uC26C\uC5B4\uC694.",
+  "\uC0C8\uD574\uC5D0\uB294 \uB2F9\uC2E0\uC774 \uC88B\uC544\uD558\uB294 \uB0A0\uC774 \uB354 \uB9CE\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uBCC4\uBE5B\uC774 \uB0B4\uC77C\uC758 \uAE38\uC744 \uBE44\uCD94\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uD55C \uD574\uC5D0 \uC791\uC740 \uAE30\uC801\uB4E4\uC774 \uC774\uC5B4\uC9C0\uAE30\uB97C.",
+  "\uACA8\uC6B8 \uCC3D\uBB38\uC5D0 \uBE44\uCE5C \uB2F9\uC2E0\uC758 \uBBF8\uC18C\uAC00 \uC624\uB798 \uB0A8\uAE30\uB97C.",
+  "\uC18C\uC6D0 \uD558\uB098\uCBE4\uC740 \uBCC4\uC5D0\uAC8C \uB9E1\uACA8\uB3C4 \uC88B\uC740 \uBC24\uC774\uC5D0\uC694.",
+  "\uB2F9\uC2E0\uC758 \uB9C8\uC74C\uC774 \uAC00\uC7A5 \uB530\uB73B\uD55C \uC9D1\uC744 \uCC3E\uAE30\uB97C.",
+  "\uB208 \uB0B4\uB9B0 \uACE8\uBAA9 \uB05D\uC5D0\uC11C \uBC18\uAC00\uC6B4 \uC5BC\uAD74\uC744 \uB9CC\uB098\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uD3C9\uC628\uC774 \uC624\uB798\uB41C \uCE5C\uAD6C\uCC98\uB7FC \uACC1\uC5D0 \uBA38\uBB3C\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uD558\uB8E8\uC5D0 \uD5A5\uAE30\uB85C\uC6B4 \uC27C\uC774 \uBC88\uC9C0\uAE30\uB97C.",
+  "\uBCC4\uBE5B\uC774 \uB0B4\uB824\uC549\uC740 \uBC24, \uB2F9\uC2E0\uB3C4 \uD3B8\uC548\uD558\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uC791\uC740 \uAE30\uC068\uB4E4\uC774 \uBAA8\uC5EC \uD070 \uD589\uBCF5\uC774 \uB418\uAE30\uB97C.",
+  "\uCC28\uAC00\uC6B4 \uACC4\uC808\uC5D0\uB3C4 \uB9C8\uC74C\uC758 \uC628\uB3C4\uB97C \uC783\uC9C0 \uC54A\uAE30\uB97C.",
+  "\uC624\uB298\uC740 \uB2F9\uC2E0\uC758 \uC6C3\uC74C\uC774 \uAC00\uC7A5 \uC544\uB984\uB2E4\uC6B4 \uC7A5\uC2DD\uC774\uC5D0\uC694.",
+  "\uB2F9\uC2E0\uC774 \uAC74\uB128 \uB2E4\uC815\uD568\uC774 \uB354 \uD070 \uC628\uAE30\uB85C \uB3CC\uC544\uC624\uAE30\uB97C.",
+  "\uACA8\uC6B8\uC758 \uCE68\uBB35 \uC18D\uC5D0\uC11C \uC0C8\uB85C\uC6B4 \uB178\uB798\uAC00 \uC2DC\uC791\uB418\uAE30\uB97C.",
+  "\uB208\uC1A1\uC774\uCC98\uB7FC \uAC00\uBCCD\uAC8C, \uBCC4\uBE5B\uCC98\uB7FC \uD658\uD558\uAC8C \uC6C3\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uC624\uB298\uC774 \uD6D7\uB0A0 \uAEBC\uB0B4 \uBCF4\uB294 \uC120\uBB3C\uC774 \uB418\uAE30\uB97C.",
+  "\uB9C8\uC74C \uD55C\uD3B8\uC5D0 \uAEBC\uC9C0\uC9C0 \uC54A\uB294 \uC791\uC740 \uB4F1\uBD88\uC744 \uCF1C\uC694.",
+  "\uB2F9\uC2E0\uC758 \uC18C\uC6D0\uC774 \uBC14\uB78C\uC744 \uD0C0\uACE0 \uC81C\uC790\uB9AC\uB97C \uCC3E\uAE30\uB97C.",
+  "\uD06C\uB9AC\uC2A4\uB9C8\uC2A4\uC758 \uACE0\uC694 \uC18D\uC5D0 \uB2F9\uC2E0\uB9CC\uC758 \uD589\uBCF5\uC774 \uBA38\uBB3C\uAE30\uB97C.",
+  "\uC88B\uC740 \uB0A0\uC758 \uC528\uC557\uC774 \uC624\uB298 \uB2F9\uC2E0 \uACC1\uC5D0 \uB0B4\uB824\uC549\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uB2F9\uC2E0\uC774 \uB0B4\uC77C\uC758 \uB2F9\uC2E0\uC5D0\uAC8C \uB2E4\uC815\uD55C \uAE30\uC5B5\uC774 \uB418\uAE30\uB97C.",
+  "\uBCC4\uC774 \uAC00\uC7A5 \uB9CE\uC740 \uBC24\uCC98\uB7FC \uB2F9\uC2E0\uC758 \uAC00\uB2A5\uC131\uB3C4 \uB05D\uC5C6\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uACA8\uC6B8\uC5D0 \uD3EC\uADFC\uD55C \uC774\uC57C\uAE30\uB4E4\uC774 \uC313\uC774\uAE30\uB97C.",
+  "\uC624\uB298\uC758 \uC6C3\uC74C\uC774 \uBA40\uB9AC\uAE4C\uC9C0 \uD37C\uC838 \uB098\uAC00\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uD558\uB8E8\uC5D0 \uC791\uC740 \uC885\uC18C\uB9AC \uAC19\uC740 \uAE30\uC068\uC774 \uC6B8\uB9AC\uAE30\uB97C.",
+  "\uC9C0\uCE5C \uB9C8\uC74C\uC774 \uC81C \uC18D\uB3C4\uB85C \uB2E4\uC2DC \uC228\uC744 \uACE0\uB974\uAE30\uB97C.",
+  "\uB2F9\uC2E0\uC758 \uAFC8\uC774 \uD558\uC580 \uB208 \uC704\uC5D0 \uCCAB \uBC1C\uC790\uAD6D\uC744 \uB0A8\uAE30\uAE30\uB97C.",
+  "\uACA8\uC6B8\uC758 \uD55C\uBCF5\uD310\uC5D0\uC11C\uB3C4 \uB2F9\uC2E0\uC758 \uC628\uAE30\uAC00 \uBE5B\uB098\uAE30\uB97C.",
+  "\uC624\uB298 \uBC24\uC740 \uAC71\uC815\uBCF4\uB2E4 \uBCC4\uC774 \uB354 \uB9CE\uAE30\uB97C."
+];
+
+// card_gift.js
+var K2 = (PORT ? W : H) / 512;
+var GIFT = { pre: 0.14, rise: 0.25, zoom: 0.95, front: 1.55, hold: 10, back: 0.7, restore: 0.6, shake: 0.23, write: 22, cardW: 330, margin: 14 };
+var T_POP2 = GIFT.pre;
+var T_BACK = GIFT.front + GIFT.hold;
+var T_IN = T_BACK + GIFT.back;
+var T_END = T_IN + GIFT.restore;
+var GIFT_T = { pop: T_POP2, front: GIFT.front, back: T_BACK, in: T_IN, end: T_END };
+var BALL_COL2 = [11439176, 9194018, 11837576, 10245156];
+var FLAKE2 = 14081250;
+var FLAKE_TIP2 = 15791093;
+var CONE2 = [3809553, 7226147, 9198126];
+var CAP2 = 11049064;
+var CAP_HI = 14207120;
+var SPARK2 = 16767082;
+var SCRAP = [16246209, 15653558, 15126696, 14528312, 16567617];
+var ZP = 0.39;
+var S_ROUND2 = makeStyle({ z: ZP, occ: 0, emis: 6, emisGI: null, outline: null, shade: "round" });
+var S_FLAT2 = makeStyle({ z: ZP, occ: 0, emis: 6, emisGI: null, outline: null, shade: "flat" });
+var S_SPARK2 = makeStyle({ z: ZP, occ: 0, emis: 255, emisGI: null, outline: null, shade: "flat" });
+var S_SHADOW2 = makeStyle({ z: 0.9, occ: 0, emis: 0, emisGI: null, outline: null, shade: "flat" });
+var LAMP2 = hexToLinear(LAMP_COLOR);
+var CANE2 = [[0, 6], [0, 5], [0, 4], [0, 3], [0, 2], [0, 1], [0, 0], [0, -1], [0, -2], [0, -3], [1, -4], [2, -5], [3, -5], [4, -4], [4, -3]];
+var CARD = { paper: 16446435, speck: 15655881, fold: 15260349, border: 11348526, gold: 14266967, goldHi: 16773296, ink: 1774865, mid: 10195073, shadow: 0, dim: 328458, spark: 16774340 };
+var clamp3 = (x) => Math.min(1, Math.max(0, x));
+var ease4 = (x) => {
+  const u = clamp3(x);
+  return u * u * (3 - 2 * u);
+};
+var easeOut = (x) => 1 - (1 - clamp3(x)) ** 3;
+var lerp3 = (a, b, u) => a + (b - a) * u;
+function createGift({ app: app2, view: view3, reduce: reduce2, hi: hi2 }) {
+  let t0 = -1, fixed = -1, seed = 11, lidOpen = false;
+  let P3 = [];
+  let lines = [];
+  let msgI = -1, want = -1;
+  let bag = [];
+  let holly = null;
+  let cardHolly = null;
+  const vis = { x0: 0, y0: 0, x1: W, y1: H };
+  const spot = () => hi2.prepare().spot;
+  const lid = () => hi2.prepare().lid;
+  function visible() {
+    const L = app2.renderer.layout;
+    if (!L || !L.scale) return vis;
+    vis.x0 = Math.max(0, Math.ceil(-L.x / L.scale));
+    vis.y0 = Math.max(0, Math.ceil(-L.y / L.scale));
+    vis.x1 = Math.min(W, Math.floor((view3.width - L.x) / L.scale));
+    vis.y1 = Math.min(H, Math.floor((view3.height - L.y) / L.scale));
+    return vis;
+  }
+  function hexagon() {
+    const { B, L, R: R2, F, side: side2 } = spot().box;
+    return [[B[0], B[1]], [R2[0], R2[1]], [R2[0], R2[1] + side2], [F[0], F[1] + side2], [L[0], L[1] + side2], [L[0], L[1]]];
+  }
+  function inBox(x, y, margin) {
+    const hx = hexagon(), S = spot(), cx = S.cx, cy = S.top + S.dh / 2 + S.side / 2;
+    for (let i = 0; i < hx.length; i++) {
+      const [ax, ay] = hx[i], [bx, by] = hx[(i + 1) % hx.length];
+      const ex = bx - ax, ey = by - ay, len = Math.hypot(ex, ey) || 1;
+      let nx = ey / len, ny = -ex / len;
+      if (nx * (cx - ax) + ny * (cy - ay) > 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      if (nx * (x - ax) + ny * (y - ay) > margin) return false;
+    }
+    return true;
+  }
+  function setLid(open3) {
+    if (lidOpen === open3) return;
+    const b = hi2.prepare(), L = b.lid, pb = b.play, src = open3 ? L.open : L.closed, m = pb.needMat();
+    for (let y = 0; y < L.h; y++) {
+      const i = (L.y + y) * W + L.x;
+      pb.albedo.set(src.a.subarray(y * L.w * 4, (y + 1) * L.w * 4), i * 4);
+      pb.aux.set(src.u.subarray(y * L.w * 4, (y + 1) * L.w * 4), i * 4);
+      m.set(src.m.subarray(y * L.w * 2, (y + 1) * L.w * 2), i * 2);
+    }
+    app2.renderer.updateLayerRect("bplay", L.x, L.y, L.w, L.h);
+    lidOpen = open3;
+  }
+  function nextMsg() {
+    if (want >= 0) {
+      const w = want % MSGS.length;
+      want = -1;
+      return w;
+    }
+    if (!bag.length) {
+      bag = MSGS.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag[bag.length - 1] === msgI && bag.length > 1) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+    }
+    return (
+      /** @type {number} */
+      bag.pop()
+    );
+  }
+  function cardBox() {
+    const v = visible(), cw = Math.min(GIFT.cardW, v.x1 - v.x0 - 2 * GIFT.margin);
+    lines = penWrap(MSGS[msgI] || "", cw - 44);
+    const ch = 26 + lines.length * PEN.line + 12;
+    return { cw, ch, cx: (v.x0 + v.x1) / 2, cy: (v.y0 + v.y1) / 2 + (PORT ? -10 : 0) };
+  }
+  function build() {
+    const S = spot(), R2 = rng(seed * 7717 + 3), v = visible(), side2 = S.side;
+    const ox = S.box.B[0] + (S.box.R[0] + S.box.L[0] - 2 * S.box.B[0]) / 2, oy = S.box.B[1] + (S.box.R[1] + S.box.L[1] - 2 * S.box.B[1]) / 2;
+    const gcx = ox, gcy = oy + side2;
+    const feet = hi2.feet(), floorTop = S.hemY + Math.round(22 * K2);
+    const target = (a0, far) => {
+      for (let k2 = 0; k2 < 24; k2++) {
+        const a = a0 + (k2 ? (R2() - 0.5) * 2.4 : 0), f4 = far * (0.8 + 0.4 * R2());
+        const rx = S.bw / 2 + (14 + 48 * f4) * (PORT ? 0.8 : 1), ry = S.dh / 2 + (10 + 36 * f4);
+        const x = gcx + Math.cos(a) * rx, y = gcy + Math.sin(a) * ry;
+        if (x < v.x0 + 8 || x > v.x1 - 8 || y < floorTop || y > v.y1 - 6) continue;
+        if (inBox(x, y, 7)) continue;
+        if (feet && Math.abs(x - feet.x) < 20 && y > feet.y - 36 && y < feet.y + 16) continue;
+        return [x, y];
+      }
+      return [gcx + (R2() < 0.5 ? -1 : 1) * (S.bw / 2 + 20), Math.min(v.y1 - 8, gcy + S.dh / 2 + 10)];
+    };
+    const out = [];
+    const add = (kind, vv, a, far, lift, tf, dt) => {
+      const [gx1, gy1] = target(a, far);
+      const h0 = side2, Hp = lift * K2;
+      const s = (Math.sqrt(2 * Hp) + Math.sqrt(2 * Hp + 2 * h0)) / tf;
+      out.push({ kind, v: vv, t0: T_POP2 + dt, gx0: gcx + (R2() - 0.5) * S.bw * 0.22, gy0: gcy + (R2() - 0.5) * S.dh * 0.22, gx1, gy1, h0, vz: s * Math.sqrt(2 * Hp), g: s * s, tf, hop: 4 + 5 * R2(), ang: R2() * Math.PI * 2, spin: (R2() < 0.5 ? -1 : 1) * (5 + 7 * R2()), wob: R2() * 6.28, life: 0 });
+    };
+    const kinds = [0, 0, 0, 1, 1, 2, 2, 3, 3, 3, 0, 5];
+    for (let j = 0; j < kinds.length; j++) {
+      const a = j / kinds.length * Math.PI * 2 + (R2() - 0.5) * 0.5 + 0.3;
+      add(kinds[j], kinds[j] === 0 ? j % 4 : Math.floor(R2() * 2), a, R2(), 70 + 60 * R2(), 0.8 + 0.3 * R2(), 0.03 * R2());
+    }
+    for (let j = 0; j < 26; j++) add(6, Math.floor(R2() * SCRAP.length), R2() * Math.PI * 2, R2() * 1.2, 40 + 50 * R2(), 1.2 + 0.8 * R2(), 0.06 * R2());
+    for (let j = 0; j < 30; j++) {
+      const a = R2() * Math.PI * 2, sp = 20 + 50 * R2();
+      out.push({ kind: 4, v: 0, t0: T_POP2 + 0.04 * R2(), gx0: gcx + Math.cos(a) * 6, gy0: gcy + Math.sin(a) * 4, gx1: gcx + Math.cos(a) * sp, gy1: gcy + Math.sin(a) * sp * 0.6, h0: side2, vz: (120 + 120 * R2()) * K2 + 60, g: 140, tf: 0.5 + 0.6 * R2(), hop: 0, ang: 0, spin: 0, wob: 0, life: 0.5 + 0.6 * R2() });
+    }
+    P3 = out;
+  }
+  function where(p, tau) {
+    const t2 = tau - p.t0;
+    if (p.kind === 4) {
+      const e = 1 - Math.exp(-2.6 * t2), u = clamp3(t2 / p.tf);
+      return [lerp3(p.gx0, p.gx1, e), lerp3(p.gy0, p.gy1, e), p.h0 + p.vz / 2.6 * e - 0.5 * p.g * t2 * t2 * u, 0, 0];
+    }
+    if (t2 < p.tf) {
+      const u = t2 / p.tf, h = p.h0 + p.vz * t2 - 0.5 * p.g * t2 * t2;
+      let gx = lerp3(p.gx0, p.gx1, u), gy = lerp3(p.gy0, p.gy1, u);
+      if (p.kind === 6) gx += 5 * Math.sin(7 * t2 + p.wob) * clamp3(u * 3);
+      return [gx, gy, Math.max(0, h), p.ang + p.spin * t2, 0];
+    }
+    const tb = 0.26, b = t2 - p.tf, dx = (p.gx1 - p.gx0) * 0.08, dy = (p.gy1 - p.gy0) * 0.08, ang = p.ang + p.spin * p.tf;
+    if (b < tb && p.kind !== 6) {
+      const u = b / tb;
+      return [p.gx1 + dx * u, p.gy1 + dy * u, p.hop * 4 * u * (1 - u), ang + p.spin * 0.3 * b, 0];
+    }
+    return [p.gx1 + (p.kind !== 6 ? dx : 0), p.gy1 + (p.kind !== 6 ? dy : 0), 0, p.kind === 6 ? ang : ang + p.spin * 0.3 * tb, 1];
+  }
+  function piece(B, p, x, y, ang, t2) {
+    const px2 = (a, b, c) => B.pixel(a, b, c);
+    if (p.kind === 0) {
+      B.style(S_ROUND2);
+      B.circle(x, y, 8, BALL_COL2[p.v]);
+      B.style(S_FLAT2);
+      B.rect(x - 2, y - 10, 5, 2, CAP2);
+      B.rect(x - 1, y - 10, 2, 1, CAP_HI);
+      px2(x, y - 11, CAP2);
+      px2(x - 1, y - 12, CAP2);
+      px2(x + 1, y - 12, CAP2);
+    } else if (p.kind === 1) {
+      B.style(S_FLAT2);
+      for (let m = 0; m < 6; m++) {
+        const c = Math.cos(ang + m * Math.PI / 3), s = Math.sin(ang + m * Math.PI / 3);
+        for (let d = 1; d <= 9; d++) px2(x + Math.round(c * d), y + Math.round(s * d), d >= 7 ? FLAKE_TIP2 : FLAKE2);
+        for (const sg of [-1, 1]) {
+          const c2 = Math.cos(ang + m * Math.PI / 3 + sg * 0.9), s2 = Math.sin(ang + m * Math.PI / 3 + sg * 0.9);
+          for (let d = 1; d <= 2; d++) px2(x + Math.round(c * 5 + c2 * d), y + Math.round(s * 5 + s2 * d), FLAKE2);
+        }
+      }
+      B.rect(x - 1, y - 1, 3, 3, FLAKE_TIP2);
+    } else if (p.kind === 2) {
+      B.style(S_ROUND2);
+      B.ellipse(x, y, 6, 9, ang, CONE2[1]);
+      B.style(S_FLAT2);
+      const c = Math.cos(ang), s = Math.sin(ang);
+      for (const d of [-6, -3, 0, 3, 6]) for (const w of [-3, 0, 3]) {
+        const q3 = d + (w ? 1.5 : 0);
+        px2(x + Math.round(-s * q3 + c * w), y + Math.round(c * q3 + s * w), CONE2[0]);
+        px2(x + Math.round(-s * (q3 - 1) + c * (w + 1)), y + Math.round(c * (q3 - 1) + s * (w + 1)), CONE2[2]);
+      }
+    } else if (p.kind === 3) {
+      B.style(S_FLAT2);
+      const rot = (Math.round(ang / Math.PI * 2) % 4 + 4) % 4, flip = p.v ? -1 : 1;
+      for (let m = 0; m < CANE2.length; m++) {
+        let cx = CANE2[m][0] * flip, cy = CANE2[m][1];
+        for (let rr = 0; rr < rot; rr++) {
+          const tt = cx;
+          cx = -cy;
+          cy = tt;
+        }
+        B.rect(x + cx * 2, y + cy * 2, 2, 2, (m >> 1) % 2 ? CANE_C.white : CANE_C.red);
+        B.rect(x + cx * 2 + (rot % 2 ? 0 : 2), y + cy * 2 + (rot % 2 ? 2 : 0), 2, 2, (m >> 1) % 2 ? CANE_C.white : CANE_C.edge);
+      }
+    } else if (p.kind === 5) {
+      if (!holly) holly = hollySprite(HOLLY_S());
+      B.style(S_FLAT2);
+      for (const [rx, ry, n, c] of holly) B.rect(x + rx, y + ry, n, 1, c);
+    } else if (p.kind === 6) {
+      B.style(S_FLAT2);
+      const w = 1 + Math.round(2 * Math.abs(Math.cos(t2 * 9 + p.wob)));
+      B.rect(x - (w >> 1), y, w, 2, SCRAP[p.v]);
+    }
+  }
+  function shadow(B, p, gx, gy, h) {
+    if (p.kind === 4 || p.kind === 6) return;
+    const base = p.kind === 0 ? 14 : p.kind === 5 ? 18 : 12, w = Math.round(base * (1 - Math.min(0.6, h / 160)));
+    if (w < 3 || inBox(gx, gy, 0)) return;
+    B.style(S_SHADOW2);
+    const yy = Math.round(gy) + H + (p.kind === 0 ? 8 : 4);
+    B.rect(Math.round(gx - w / 2), yy, w, 1, 1969925);
+    B.rect(Math.round(gx - w / 2) + 2, yy + 1, w - 4, 1, 2823176);
+  }
+  const tauAt = (now) => fixed >= 0 ? fixed : (now - t0) / 1e3;
+  const endT = () => reduce2 ? GIFT.hold : T_END;
+  const busy = (now = performance.now()) => t0 >= 0 && tauAt(now) < endT();
+  function drawCard(ui2, cx, cy, k2, tau, reveal) {
+    const bx = cardBox(), w = Math.max(6, Math.round(bx.cw * k2)), h = Math.max(4, Math.round(bx.ch * k2));
+    const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+    ui2.rect(x + Math.max(1, Math.round(3 * k2)), y + Math.max(1, Math.round(4 * k2)), w, h, CARD.shadow, 0.32);
+    ui2.rect(x, y, w, h, CARD.paper);
+    if (k2 < 0.98) {
+      const ins = Math.max(1, Math.round(5 * k2));
+      if (w > 10) {
+        ui2.rect(x + ins, y + ins, w - 2 * ins, 1, CARD.border);
+        ui2.rect(x + ins, y + h - ins - 1, w - 2 * ins, 1, CARD.border);
+        ui2.rect(x + ins, y + ins, 1, h - 2 * ins, CARD.border);
+        ui2.rect(x + w - ins - 1, y + ins, 1, h - 2 * ins, CARD.border);
+      }
+      for (let i = 0; i < lines.length && k2 > 0.18; i++) {
+        const lw = Math.round(penWidth(lines[i]) * k2), ly = y + Math.round((26 + PEN.asc - 6 + i * PEN.line) * k2);
+        if (ly < y + h - 2) ui2.rect(Math.round(cx - lw / 2), ly, lw, Math.max(1, Math.round(2 * k2)), 6971992);
+      }
+      ui2.rect(Math.round(cx) - 2, y + Math.max(1, Math.round(4 * k2)), 4, Math.max(1, Math.round(3 * k2)), 2778161);
+      ui2.rect(Math.round(cx), y + Math.max(1, Math.round(5 * k2)), 2, Math.max(1, Math.round(2 * k2)), 12592171);
+      return;
+    }
+    for (let i = 0; i < 46; i++) {
+      const sx = x + 2 + Math.floor(hash(i, 701) * (w - 4)), sy = y + 2 + Math.floor(hash(i, 702) * (h - 4));
+      ui2.rect(sx, sy, 1 + (i % 3 === 0 ? 1 : 0), 1, CARD.speck);
+    }
+    ui2.rect(x + 1, y + h - 2, w - 2, 1, CARD.fold);
+    ui2.rect(x + w - 2, y + 1, 1, h - 2, CARD.fold);
+    for (
+      const [ins, c] of
+      /** @type {[number, number][]} */
+      [[5, CARD.border], [8, CARD.gold]]
+    ) {
+      ui2.rect(x + ins, y + ins, w - 2 * ins, 1, c);
+      ui2.rect(x + ins, y + h - ins - 1, w - 2 * ins, 1, c);
+      ui2.rect(x + ins, y + ins, 1, h - 2 * ins, c);
+      ui2.rect(x + w - ins - 1, y + ins, 1, h - 2 * ins, c);
+    }
+    for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const qx = ox ? x + w - 8 : x + 4, qy = oy ? y + h - 8 : y + 4;
+      ui2.rect(qx, qy, 4, 4, CARD.gold);
+      ui2.rect(qx + 1, qy + 1, 2, 2, CARD.goldHi);
+    }
+    if (!cardHolly) cardHolly = hollySprite(6);
+    for (const [rx, ry, n, c] of cardHolly) ui2.rect(Math.round(cx) + rx, y + 9 + ry, n, 1, c);
+    let shown = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const lw = penWidth(lines[i]), base = y + 26 + PEN.asc + i * PEN.line;
+      let gx = Math.round(cx - lw / 2);
+      for (const c of lines[i]) {
+        const g = penGlyph(c);
+        if (!g) {
+          gx += Math.round(PEN.size * 0.5);
+          continue;
+        }
+        if (c !== " ") {
+          const f4 = reveal < 0 ? 1 : clamp3(reveal - shown);
+          shown++;
+          if (f4 > 0 && g.w > 0) {
+            const qx = gx + g.x, qy = base + g.y;
+            if (f4 < 1) ui2.clip(qx, qy, Math.max(1, Math.round(g.w * f4)), g.h);
+            ui2.bitmap(g.mid, g.w, g.h, qx, qy, CARD.mid);
+            ui2.bitmap(g.ink, g.w, g.h, qx, qy, CARD.ink);
+            if (f4 < 1) ui2.unclip();
+          }
+        }
+        gx += g.adv;
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const per = 2 * (w + h), d = hash(i, 703) * per, ph = (tau * 0.9 + hash(i, 704)) % 1;
+      if (ph > 0.45) continue;
+      const a = Math.sin(ph / 0.45 * Math.PI), out = 5 + Math.floor(hash(i, 705) * 6);
+      let sx, sy;
+      if (d < w) {
+        sx = x + d;
+        sy = y - out;
+      } else if (d < w + h) {
+        sx = x + w + out;
+        sy = y + d - w;
+      } else if (d < 2 * w + h) {
+        sx = x + w - (d - w - h);
+        sy = y + h + out;
+      } else {
+        sx = x - out;
+        sy = y + h - (d - 2 * w - h);
+      }
+      sx = Math.round(sx);
+      sy = Math.round(sy);
+      ui2.rect(sx, sy, 1, 1, CARD.spark, a);
+      if (a > 0.5) {
+        ui2.rect(sx - 1, sy, 1, 1, CARD.spark, a * 0.6);
+        ui2.rect(sx + 1, sy, 1, 1, CARD.spark, a * 0.6);
+        ui2.rect(sx, sy - 1, 1, 1, CARD.spark, a * 0.6);
+        ui2.rect(sx, sy + 1, 1, 1, CARD.spark, a * 0.6);
+      }
+      if (a > 0.85) {
+        ui2.rect(sx - 2, sy, 1, 1, CARD.spark, 0.35);
+        ui2.rect(sx + 2, sy, 1, 1, CARD.spark, 0.35);
+        ui2.rect(sx, sy - 2, 1, 1, CARD.spark, 0.35);
+        ui2.rect(sx, sy + 2, 1, 1, CARD.spark, 0.35);
+      }
+    }
+  }
+  function reset() {
+    t0 = -1;
+    fixed = -1;
+    P3 = [];
+    if (lidOpen) setLid(false);
+  }
+  return {
+    /** 상자를 엶 (산타가 마루에 서 있고 열려 있지 않을 때). 열었으면 true @param {number} now */
+    open(now) {
+      if (busy(now) || !hi2.landed()) return false;
+      msgI = nextMsg();
+      seed++;
+      t0 = now;
+      fixed = -1;
+      build();
+      cardBox();
+      if (reduce2) setLid(true);
+      return true;
+    },
+    /** 누른 곳이 상자인가 (화면 이벤트 → 아래 장면 도트, orn.js toFrame과 같은 셈) @param {PointerEvent | MouseEvent} e */
+    hit(e) {
+      const r = view3.getBoundingClientRect(), L = app2.renderer.layout;
+      if (!L || !L.scale) return false;
+      const fx = ((e.clientX - r.left) * (view3.width / r.width) - L.x) / L.scale, fy = ((e.clientY - r.top) * (view3.height / r.height) - L.y) / L.scale;
+      return inBox(fx, fy, 4);
+    },
+    busy,
+    /** 누른 뒤 초 (닫혀 있으면 −1): 산타가 같이 점프 */
+    age() {
+      return t0 < 0 ? -1 : tauAt(performance.now());
+    },
+    reset,
+    /** 캡처용: 누른 뒤 s초 장면에 고정 (−1 = 풀기), msg = 메시지 번호 @param {number} s @param {number} [msg] */
+    fix(s, msg) {
+      if (s < 0) {
+        reset();
+        return;
+      }
+      fixed = s;
+      t0 = 0;
+      seed = 11;
+      msgI = msg !== void 0 && msg >= 0 ? msg % MSGS.length : 0;
+      P3 = [];
+    },
+    /** 다음에 열 때 쓸 메시지 번호 (시험용) @param {number} i */
+    nextMessage(i) {
+      want = i;
+    },
+    /** @param {any} r @param {number} now */
+    render(r, now) {
+      if (t0 < 0) return;
+      const tau = tauAt(now);
+      if (tau >= endT() && fixed < 0) {
+        reset();
+        return;
+      }
+      if (!P3.length) {
+        build();
+        cardBox();
+      }
+      const open3 = reduce2 ? tau < GIFT.hold : tau >= T_POP2 && tau < T_IN + 0.05;
+      setLid(open3);
+      const S = spot(), ox = S.box.B[0] + (S.box.R[0] + S.box.L[0] - 2 * S.box.B[0]) / 2, oy = S.box.B[1] + (S.box.R[1] + S.box.L[1] - 2 * S.box.B[1]) / 2;
+      if (!reduce2) {
+        if (tau < T_POP2) r.addLight({ x: ox, y: oy + H, color: LAMP2, intensity: 0.9 * (tau / T_POP2), radius: 70, kind: "point", soft: true, gi: 0.2, name: "gift-glow" });
+        else if (tau < T_IN) {
+          const fl2 = tau - T_POP2, glow = 0.45 * Math.min(1, (T_IN - tau) / 0.4);
+          r.addLight({ x: ox, y: oy + H - 6, color: LAMP2, intensity: glow + 1.7 * Math.exp(-fl2 / 0.16), radius: 70 + 90 * Math.exp(-fl2 / 0.3), kind: "point", soft: true, gi: 0.3, name: "gift-glow" });
+        }
+        if (tau < T_POP2) app2.renderer.setScreenShake(Math.round(Math.sin(tau * 140)), 0);
+        else if (tau < T_POP2 + GIFT.shake) {
+          const a = 2.6 * (1 - (tau - T_POP2) / GIFT.shake);
+          app2.renderer.setScreenShake(Math.round(a * Math.sin(tau * 95)), Math.round(a * 0.6 * Math.cos(tau * 77)));
+        }
+      } else if (tau < GIFT.hold) r.addLight({ x: ox, y: oy + H - 6, color: LAMP2, intensity: 0.45, radius: 70, kind: "point", soft: true, gi: 0.3, name: "gift-glow" });
+      const B = r.batch, gone = reduce2 ? tau >= GIFT.hold : tau >= T_IN + 0.1;
+      if (gone) return;
+      const blink0 = T_BACK + 0.25;
+      for (let j = 0; j < P3.length; j++) {
+        const p = P3[j], t2 = reduce2 ? 99 : tau;
+        if (p.kind === 4 && reduce2) continue;
+        if (t2 < p.t0) continue;
+        if (p.kind === 4 && t2 - p.t0 > p.life) continue;
+        if (!reduce2 && tau > blink0 && (Math.floor(tau * 14) + j) % 2) continue;
+        const [gx, gy, h, ang] = where(p, t2);
+        if (p.kind === 4) {
+          B.style(S_SPARK2);
+          const sx = Math.round(gx), sy = Math.round(gy - h) + H;
+          B.rect(sx, sy, 2, 2, SPARK2);
+          const [qx, qy, qh] = where(p, Math.max(p.t0, t2 - 0.03));
+          B.pixel(Math.round(qx), Math.round(qy - qh) + H + 1, SPARK2);
+          continue;
+        }
+        shadow(B, p, gx, gy, h);
+        piece(B, p, Math.round(gx), Math.round(gy - h) + H, ang, t2 - p.t0);
+      }
+      if (!reduce2 && tau >= T_IN && tau < T_END) {
+        const u = (tau - T_IN) / GIFT.restore;
+        B.style(S_SPARK2);
+        for (let i = 0; i < 10; i++) {
+          if ((Math.floor(tau * 12) + i) % 3 === 0) continue;
+          const a = hash(i, 801) * Math.PI * 2, rr = (0.35 + 0.3 * hash(i, 802)) * (1 + 0.5 * u);
+          B.pixel(Math.round(ox + Math.cos(a) * S.bw * 0.4 * rr), Math.round(oy + Math.sin(a) * S.dh * 0.4 * rr - 6 * u) + H, SPARK2);
+        }
+      }
+    },
+    /** 종이 카드와 뒤 어둡게 (UI 층, 화면 도트 = 아래 장면 도트) @param {any} ui */
+    drawUi(ui2) {
+      if (t0 < 0) return;
+      const now = performance.now(), tau = tauAt(now), v = visible(), S = spot();
+      if (tau >= endT() && fixed < 0) return;
+      const bx = cardBox();
+      const ox = S.box.B[0] + (S.box.R[0] + S.box.L[0] - 2 * S.box.B[0]) / 2, oy = S.box.B[1] + (S.box.R[1] + S.box.L[1] - 2 * S.box.B[1]) / 2;
+      const bob = (t2) => [Math.round(2 * Math.sin(t2 * 1.9 + 1)), Math.round(3 * Math.sin(t2 * 2.8))];
+      if (reduce2) {
+        if (tau >= GIFT.hold) return;
+        ui2.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, CARD.dim, 0.42);
+        drawCard(ui2, bx.cx, bx.cy, 1, 0, -1);
+        return;
+      }
+      if (tau < GIFT.rise || tau >= T_IN) return;
+      const dim2 = 0.42 * Math.min(ease4((tau - GIFT.zoom) / (GIFT.front - GIFT.zoom)), 1 - ease4((tau - T_BACK) / GIFT.back));
+      if (dim2 > 0.01) ui2.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, CARD.dim, dim2);
+      const k0 = 0.1, kUp = 0.26, upY = oy - 58 * K2;
+      if (tau < GIFT.zoom) {
+        const u2 = easeOut((tau - GIFT.rise) / (GIFT.zoom - GIFT.rise));
+        drawCard(ui2, ox + 2 * Math.sin(tau * 14) * (1 - u2), lerp3(oy, upY, u2), lerp3(k0, kUp, u2), tau, 0);
+        return;
+      }
+      const [dx, dy] = bob(tau);
+      if (tau < GIFT.front) {
+        const u2 = ease4((tau - GIFT.zoom) / (GIFT.front - GIFT.zoom));
+        drawCard(ui2, lerp3(ox, bx.cx + dx, u2), lerp3(upY, bx.cy + dy, u2), lerp3(kUp, 1, u2 * u2), tau, 0);
+        return;
+      }
+      if (tau < T_BACK) {
+        drawCard(ui2, bx.cx + dx, bx.cy + dy, 1, tau, (tau - GIFT.front - 0.15) * GIFT.write);
+        return;
+      }
+      const u = ease4((tau - T_BACK) / GIFT.back);
+      drawCard(ui2, lerp3(bx.cx + dx, ox, u), lerp3(bx.cy + dy, oy, u), lerp3(1, k0, Math.sqrt(u)), tau, -1);
+    },
+    state: () => ({ open: t0 >= 0, tau: t0 >= 0 ? +tauAt(performance.now()).toFixed(2) : -1, busy: busy(), lid: lidOpen, msg: msgI, lines: lines.slice(), pieces: P3.length })
   };
 }
 
@@ -25079,12 +25953,12 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: 
 setFrame(W, H);
 if (COLORS.length) registerPalette("xmas", COLORS);
 var q = new URLSearchParams(location.search);
-var CARD = document.body.classList.contains("card");
+var CARD2 = document.body.classList.contains("card");
 var ENV2 = withUrlEnv({ ...ENV, palette: COLORS.length && !q.has("nosnap") ? "xmas" : null });
 var qDeco = q.get("deco");
 if (qDeco) DECO.seed = qDeco === "random" ? 1 + Math.floor(Math.random() * 1e6) : Math.floor(Number(qDeco)) || DECO.seed;
 var baked = bakeTree();
-var LAMP2 = hexToLinear(LAMP_COLOR);
+var LAMP3 = hexToLinear(LAMP_COLOR);
 var view = (
   /** @type {HTMLCanvasElement} */
   document.getElementById("view")
@@ -25172,7 +26046,7 @@ var scene = (app2) => {
       for (const l of LIGHTS) {
         if (cy > 0 && (l.y < cy - 40 || l.y > cy + H + 40)) continue;
         const k2 = lv[l.tier] * (swing2 ? swing2.lit(l.x, l.y) : 1);
-        if (k2 > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP2, intensity: 0.55 * k2, radius: 64, kind: "point", gi: 0.3, name: l.name });
+        if (k2 > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP3, intensity: 0.55 * k2, radius: 64, kind: "point", gi: 0.3, name: l.name });
       }
       if (extras.length) {
         const now = performance.now();
@@ -25194,14 +26068,14 @@ var app = await createApp({ canvas: (
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main", clock });
 swing2 = createSwing({ app, baked, view, layer: "orn" });
-if (CARD) app.loop.pause(true);
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, mode: CARD ? "card" : "full" });
+if (CARD2) app.loop.pause(true);
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, mode: CARD2 ? "card" : "full" });
 new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
 globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, ui, extras, addLayers };
-if (!CARD) app.start();
+if (!CARD2) app.start();
 
 // card.js
 var q2 = new URLSearchParams(location.search);
@@ -25230,23 +26104,32 @@ var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 var santa = createSanta({ app: X.app, view: view2, reduce });
 var burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
-var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing });
+var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing, baked: X.baked });
 X.swing.onFlick((f4) => {
   if (done && f4.i === 2 && f4.D >= BURST.pull && hi.trigger(performance.now())) santa.stop();
 });
-X.extras.push(santa, burst, hi);
+var gift = createGift({ app: X.app, view: view2, reduce, hi });
+hi.setGift(gift);
+X.extras.push(santa, burst, hi, gift);
 X.card.santa = santa;
 X.card.burst = burst;
 X.card.hi = hi;
+X.card.gift = gift;
 for (const type of ["pointerdown", "pointermove"]) stage.addEventListener(type, (ev) => {
   if (!hi.down() || /** @type {HTMLElement} */
   ev.target.closest?.("#dock")) return;
   ev.stopPropagation();
+  const now = performance.now();
   if (type === "pointerdown") {
     ev.preventDefault();
-    hi.up(performance.now());
     view2.style.cursor = "";
-  } else view2.style.cursor = hi.state().phase === "below" ? "pointer" : "";
+    if (gift.busy(now)) return;
+    if (hi.landed() && gift.hit(
+      /** @type {PointerEvent} */
+      ev
+    )) gift.open(now);
+    else hi.up(now);
+  } else view2.style.cursor = !gift.busy(now) && hi.landed() ? "pointer" : "";
 }, true);
 var gcv = (
   /** @type {HTMLCanvasElement} */
@@ -25306,7 +26189,7 @@ var guide = createSanta({
 X.card.guide = guide;
 var guideOn = false;
 function paintGuide() {
-  const fadeA = enter >= 0 ? 1 - ease4(enter / 0.3) : 1;
+  const fadeA = enter >= 0 ? 1 - ease5(enter / 0.3) : 1;
   const s = t - TL.guide;
   if (!guideOn && (s < 0 || fadeA <= 0)) return;
   gctx.clearRect(0, 0, W, H);
@@ -25384,7 +26267,7 @@ var done = false;
 var full = false;
 var backT0 = -1;
 var covered = true;
-var ease4 = (x) => {
+var ease5 = (x) => {
   const u = Math.min(1, Math.max(0, x));
   return u * u * (3 - 2 * u);
 };
@@ -25394,7 +26277,7 @@ function paint() {
   P.draw(buf, t, { enter, full, reduce });
   ctx.putImageData(img, 0, 0);
   paintGuide();
-  const o = backT0 >= 0 ? ease4((t - backT0) / FADE2) : 1;
+  const o = backT0 >= 0 ? ease5((t - backT0) / FADE2) : 1;
   cv.style.opacity = o < 1 ? o.toFixed(3) : "";
 }
 function frame(now) {
@@ -25462,6 +26345,7 @@ function back() {
   document.body.classList.remove("opened");
   santa.stop();
   burst.clear();
+  gift.reset();
   hi.reset();
   view2.style.cursor = "";
   X.ui.setPlaying(false);
@@ -25489,7 +26373,10 @@ function onKey(ev) {
     else if (hi.down() && (ev.code === "ArrowUp" || ev.code === "Enter" || ev.code === "Space" || ev.code === "NumpadEnter")) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
-      hi.up(performance.now());
+      const now = performance.now();
+      if (gift.busy(now)) return;
+      if (ev.code !== "ArrowUp" && hi.landed()) gift.open(now);
+      else hi.up(now);
     }
     return;
   }
@@ -25539,7 +26426,7 @@ if (skip) {
     burst.fix(Number(q2.get("burstt")) || 0);
   }
   if (!q2.has("hit")) setTimeout(() => hi.prepare(), 600);
-  if (q2.has("hit")) {
+  if (q2.has("hit") && !q2.has("box")) {
     const s = Number(q2.get("hit")) || 0;
     santa.stop();
     hi.fix(s);
@@ -25547,6 +26434,11 @@ if (skip) {
       burst.pop(2);
       burst.fix(s);
     }
+  }
+  if (q2.has("box")) {
+    santa.stop();
+    hi.fix(q2.has("hit") ? Number(q2.get("hit")) || 0 : HI_T.idle + 5);
+    gift.fix(Number(q2.get("box")) || 0, q2.has("msg") ? Number(q2.get("msg")) : void 0);
   }
 } else {
   if (fixT !== null) t = fixT;

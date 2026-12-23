@@ -314,3 +314,39 @@
   inside blue (demoting one took blue pixels with it). Result: portrait 634 (the user's height) 21.4 → 50.9 %, 600 → 50.6 %,
   769 already 54.4 %, landscape already 75.4 % (unchanged); red 90.6 % and left ×0.70 as before. Bake 0.6–0.8 s in node (more
   branches tried in blue). Flows 4/4, budgets clean, base pixel diff 0, card top screen differs only in the version line.
+- **Card v-1.23 (Santa behind the branch, holly gift, paper card with a random pen message):** the user asked for Santa to
+  rise from *behind* the branch that holds the centre ball (he used to appear below it), a 2 s "상자를 눌러줘" bubble after he
+  lands, the gift's ribbon replaced by a holly ornament, and a click on the box that bursts the top open so ornaments and a
+  paper card fly out; the card floats in front for a forced 10 s with a random black pen message from a 200-line md file.
+  - Santa (`card_hi.js` `hostRim`): the feet line moved from the ball's hook (landscape row 136, the middle of the branch) to
+    the host branch's top — per column the first row where ≥ 4 of the next 5 rows belong to that `bend` element, median of
+    5 columns (landscape 103, portrait h 767 → 323). While rising/standing/crouching and on the jump until its apex, a Santa
+    pixel is skipped when it lies below that line or on one of the branch's own needle pixels up to 8 rows above it, both
+    offset by the branch's current bend (`round(D · bend(SWING[2], x))`), so he emerges from behind the branch and his feet
+    sink 2 rows into it. The v-1.15 fringe (extra needle tips drawn over him) is gone — the branch itself occludes now. The
+    jump path is `OUT.y + ΔY·u² − arc·4u(1−u)` so he first rises ~16 dots; behind until the apex u = 2arc/(ΔY + 4arc).
+  - Holly (`card_below.js` `paintHolly`, `hollySprite`): three spiky leaves (lobed outline from |cos(πNu)|, lit/unlit half
+    by the leaf's side vs the top-left light, gloss band beside the midrib, curled rim) and three berries (specular dot,
+    dark calyx), each layer ≥ 1/255 apart in z so the PixelBuf depth test keeps the order; ao shadow on the paper.
+  - Lid (`bakeLid`): at bake time the lid rectangle of `bplay` is stored twice — closed (paper + holly) and open (torn rim
+    teeth along the four top edges with a white fibre line, then the box inside: right inner wall lit, left in shade, fold
+    line, back corner, corrugation, and the floor = the top rhombus shifted down by 0.92·side). Opening swaps albedo/aux/mat
+    of that rectangle in the shared CPU arrays and calls `renderer.updateLayerRect('bplay', …)` — no re-bake.
+  - Burst (`card_gift.js`): pieces live on the floor plane (ground x, y) with a height h; screen y = ground y − h. Each
+    ornament starts on the lid plane (h = side) and lands at t_f on an ellipse ring around the box, `g` and `vz` solved so
+    the apex is `Hp` above the lid and the landing is exactly at t_f; one 0.26 s hop, then rest. Ring targets avoid the box
+    hexagon (+7), Santa's feet, the needle hem and the visible frame edges (24 retries, then a side fallback). Paper scraps
+    flutter (x sine) and flip (width 1–3); sparks are emissive with drag. Everything is a closed-form function of the time
+    since the click, so `?box=<s>` freezes any moment. Light: a warm point light grows inside the box, flashes at the pop,
+    then glows softly while open. Screen shake via `renderer.setScreenShake` each frame (the app resets it to the camera's 0
+    every frame, so it stops by itself).
+  - Card: UI layer (exact colours, not lit), cream paper, red + gold border, gold corners, holly sprig, drop shadow; it
+    rises from the box (0.25–0.95 s), flies to the centre and grows (0.95–1.55 s, background dims to 42 %), floats ±3/±2
+    dots for 10 s while the message is written one glyph per 1/22 s (the glyph being written is revealed left to right with
+    `ui.clip`), then returns into the box; the lid closes with a sparkle at 12.25 s, done at 12.85 s. While busy every
+    pointer/key on the below scene is swallowed (forced 10 s). Enter/Space open the box, ↑ goes up.
+  - Pen glyphs: Nanum Pen Script (Sandoll/NAVER, SIL Open Font License 1.1) rendered at 24 px, only the 374 characters
+    the 200 messages use, 2 bits per cell (paper / soft edge / ink) packed into one base64 string (`card_pen.js`, 20.8 KB
+    raw). The font file is not committed (OFL allows embedding derived bitmaps; the licence notice is kept in the generated
+    header and here). `tools/card_pen_text.py <ttf> <md>` regenerates `card_pen.js` and `card_msgs.js` (the md's json block
+    verbatim, same order). Random pick = a shuffled bag of the 200 (no repeats until all are shown).

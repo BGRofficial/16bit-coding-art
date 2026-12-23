@@ -460,90 +460,98 @@ function paintFloor(pb) {
 //   모서리를 넘어 꺾이는 곳은 밝은 줄, 띠 옆 종이에 두께 그늘. 나비매듭은 고리를 둥근 관처럼 칠함(빛 쪽 밝게, 광택 줄, 구멍 속 어둠, 매듭 주름)
 const PAPER_R = [0x8a7048, 0xa0865c, 0xb49a6e, 0xc4aa7e, 0xd0b78c, 0xdcc49a, 0xe6d0a8, 0xeedab6, 0xf7e5c1];
 const GOLD_R = [0x7e5a21, 0x9f7530, 0xc69039, 0xddaf38, 0xfccd41, 0xfff6b4];
-const SATIN_R = [0x420606, 0x630c0b, 0x841411, 0xa31b18, 0xb21e1a, 0xc3221e, 0xd12921, 0xe22922, 0xed4e2e, 0xf26f5c, 0xfc8b65];
-// 새틴 광택은 낮게(광택이 크면 둥근 고리 면에 회색 반사가 번짐, v-1.15에서 확인), 고리 구멍 속은 광택 없음
-const MAT_PAPER = { receive: 1, gloss: 0.06 }, MAT_GOLD = { receive: 1, gloss: 0.5 }, MAT_SATIN = { receive: 1, gloss: 0.1 }, MAT_HOLE = { receive: 1, gloss: 0 };
-/** 새틴 띠 너비 방향 밝기 (q −1 … 1, q 음수 쪽이 빛 쪽) @param {number} q */
-const satinQ = (q) => {
-  const aq = Math.abs(q);
-  let L = 0.5 - 0.12 * q + 0.1 * (1 - q * q) + 0.28 * Math.exp(-(((q + 0.38) / 0.17) ** 2));   // 둥글게 말림 + 광택 띠
-  if (aq > 0.86) L -= 0.3;                                                                          // 가장자리 접힘
-  else if (aq > 0.72 && aq < 0.82) L += 0.08;                                                       // 테 안쪽 가는 밝은 줄
-  return L;
-};
+// v-1.23: 리본(새틴 띠·나비 매듭)은 뺌. 윗면 가운데에 트리 장식 '홀리'(호랑가시나무 잎 셋 + 빨간 열매 셋)
+const HOLLY_R = [0x0b1f0e, 0x10301a, 0x174020, 0x1f5228, 0x2a6431, 0x377a3c, 0x4b904a, 0x6aa85e, 0x9cc88a];
+const BERRY_R = [0x4a0608, 0x6e0b10, 0x941318, 0xb81c22, 0xd42a2c, 0xe94a40, 0xf47c66, 0xffd8cc];
+const INNER_R = [0x24160a, 0x34210f, 0x472d16, 0x5c3c1f, 0x724d29, 0x8a6034, 0xa27542];      // 상자 속 (갈색 판지)
+const MAT_PAPER = { receive: 1, gloss: 0.06 }, MAT_GOLD = { receive: 1, gloss: 0.5 }, MAT_LEAF = { receive: 1, gloss: 0.3 }, MAT_BERRY = { receive: 1, gloss: 0.45 };
+const MAT_INNER = { receive: 1, gloss: 0 };
 
 /**
- * 새틴 나비 리본: 꼬리 둘(상자 윗면에 눕고 중간에 한 번 꼬여 뒷면이 보임, 끝은 V로 잘림) → 고리 둘(매듭 쪽은 오므라들고 바깥은 부풂) → 둥근 네모 매듭.
- * v-1.18: 색은 면 방향으로 셈한 밝기를 새틴 11단에 바이어로 섞어 칠함. 그린 도트의 오른쪽 아래(빛 반대쪽) 포장지에 리본 그늘(ao)
- * @param {PixelBuf} pb @param {number} cx @param {number} cy @param {number} s 고리 한쪽 너비(도트) @param {number} z
+ * 홀리 (v-1.23, 사용자 "트리 장식중에 홀리라는 장식을 만들어서 상자에 가운데에 배치"): 호랑가시나무 잎 셋(가장자리 가시, 가운데 잎맥에서 접혀
+ * 빛 쪽 반은 밝고 반대쪽은 어둡게, 잎맥 따라 광택) + 빨간 열매 셋(둥근 명암, 왼쪽 위 흰 반사점, 꼭지 점). 상자 윗면에 누워 있어 세로를 sy로 눌러 그림.
+ * 그린 도트의 오른쪽 아래(빛 반대쪽) 바탕에 그늘(ao). 같은 그림을 상자가 터질 때 날아가는 조각으로도 씀(hollySprite)
+ * @param {PixelBuf} pb @param {number} cx @param {number} cy @param {number} s 크기 단위(도트) @param {number} z @param {number} [sy] 세로 비율
+ * @returns {Set<number>} 그린 도트 (y·pb.w + x)
  */
-function paintBow(pb, cx, cy, s, z) {
-  const lh = s * 0.5, tail = s * 1.3, tw = Math.max(2, s * 0.2), drawn = new Set(), m = pb.needMat();
-  /** @param {number} x @param {number} y @param {number} L 밝기 @param {number} nx @param {number} ny @param {number} zz */
-  const put = (x, y, L, nx, ny, zz) => { x = Math.round(x); y = Math.round(y); px(pb, x, y, tone(SATIN_R, L, x, y), nx, ny, zz); drawn.add(y * W + x); };
-  pb.brush({ occ: 0, mat: MAT_SATIN, emis: 0, ao: 0 });
-  // 꼬리 (먼저: 고리·매듭이 덮음). 매듭 아래에서 앞(화면 아래)으로 벌어지며 눕고, 0.42 … 0.56 사이에서 꼬여 뒷면(어두움)이 좁게 보임
-  for (const sd of [-1, 1]) {
-    const ang = Math.PI / 2 + sd * 0.5, ex = Math.cos(ang), ey = Math.sin(ang);
-    for (let k = 0; k <= tail; k += 0.5) {
-      const g = k / tail, twist = clamp(1 - Math.abs(g - 0.49) / 0.09), back = g > 0.49 && g < 0.56;
-      const w = tw * (1 - 0.12 * g) * (1 - 0.65 * twist), bend = Math.sin(g * Math.PI) * sd * s * 0.08;
-      const qx = cx + ex * k + sd * 1.5 + bend * -ey, qy = cy + 2 + ey * k + bend * ex;
-      for (let a = -w; a <= w; a += 0.5) {
-        if (g > 1 - (tw * 1.1) / tail && Math.abs(a) < (k - (tail - tw * 1.1)) * 0.95) continue;   // 끝 V자
-        const q = a / Math.max(0.5, w);
-        const L = back ? 0.16 + 0.12 * (1 - q * q) : satinQ(q * sd) - 0.05 - 0.08 * g - 0.18 * twist;
-        put(qx - ey * a, qy + ex * a, L, sd * 0.3 + q * 0.3, back ? 0.5 : 0.15, z + 0.003);
-      }
+export function paintHolly(pb, cx, cy, s, z, sy = 0.78) {
+  const drawn = new Set(), m = pb.needMat(), PW = pb.w;
+  /** @param {number} x @param {number} y @param {number} c @param {number} nx @param {number} ny @param {number} zz */
+  const put = (x, y, c, nx, ny, zz) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= PW || y >= pb.h) return; px(pb, x, y, c, nx, ny, zz); drawn.add(y * PW + x); };
+  const LX = -0.6, LY = -0.8;                                                       // 빛 쪽 (왼쪽 위)
+  pb.brush({ occ: 0, mat: MAT_LEAF, emis: 0, ao: 0 });
+  // 잎 셋: [각도, 길이 배율, 깊이] — 뒤(위)로 하나를 먼저, 왼쪽·오른쪽으로 벌어진 둘을 그 앞에 (깊이 한 칸 = 1/255)
+  for (const [ang, kl, zo] of [[-Math.PI * 0.62, 0.8, 0.008], [Math.PI * 1.08, 1, 0.004], [-0.16, 1.05, 0]]) {
+    const Lf = 1.7 * s * kl, Wf = 0.36 * s * kl, dx = Math.cos(ang), dy = Math.sin(ang), qx = -dy, qy = dx, N = 3.5;
+    const x0 = Math.floor(cx - Lf - 2), x1 = Math.ceil(cx + Lf + 2), y0 = Math.floor(cy - Lf - 2), y1 = Math.ceil(cy + Lf + 2);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const rx = x + 0.5 - cx, ry = (y + 0.5 - cy) / sy;                            // 누른 것을 펴서 잎 좌표로
+      const a = rx * dx + ry * dy, b = rx * qx + ry * qy, u = (a - s * 0.18) / Lf;  // u: 잎자루(0) → 끝(1), b: 잎맥에서 옆으로
+      if (u < 0 || u > 1) continue;
+      const body = Wf * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.05)), 0.75);  // 잎 몸 반너비
+      const lobe = Math.abs(Math.cos(Math.PI * N * u));                             // 가시 자리(1)와 오목한 곳(0)
+      const edge = body * (0.66 + 0.34 * lobe) + (lobe > 0.93 && u > 0.12 ? 1.1 : 0);   // 가시 끝은 한 도트 더 뾰족
+      if (Math.abs(b) > edge) continue;
+      const side = b < 0 ? -1 : 1, f = Math.abs(b) / Math.max(0.5, edge);           // 잎맥에서 가장자리로 0 → 1
+      const lit = (qx * side * LX + qy * side * LY) > 0;                            // 이쪽 반이 빛을 향하나
+      let L = (lit ? 0.6 : 0.3) + (lit ? -0.12 : 0.08) * f - 0.12 * u;
+      L += 0.32 * Math.exp(-(((f - 0.3) / 0.16) ** 2)) * (lit ? 1 : 0.35) * (1 - u * 0.6);   // 잎맥 옆 광택
+      if (Math.abs(b) < 0.7) L = 0.42 - 0.1 * u;                                    // 잎맥 (오목한 줄)
+      if (f > 0.84) L -= 0.18;                                                       // 가장자리 말림
+      const n = 0.5 * side;
+      put(x, y, tone(HOLLY_R, L, x, y), (qx * n) * 0.9, (qy * n) * 0.9 - 0.25, z + zo);
     }
   }
-  // 고리 둘: 매듭에서 옆 위로 기운 고리. 매듭 쪽(uu → 0)은 높이가 오므라들고 바깥 끝은 둥글게 부풂. 둥근 관처럼: 면 방향(u, v)으로 밝기
-  for (const sd of [-1, 1]) {
-    const ox = cx + sd * s * 0.58, oy = cy - lh * 0.32, rot = sd * -0.24, ca = Math.cos(rot), sa = Math.sin(rot);
-    for (let y = Math.floor(oy - lh - 3); y <= oy + lh + 3; y++) for (let x = Math.floor(ox - s - 3); x <= ox + s + 3; x++) {
-      if (sd < 0 ? x > cx : x < cx) continue;
-      const qx = x + 0.5 - ox, qy = y + 0.5 - oy, u = (qx * ca + qy * sa) / s, uu = (u * sd + 1) / 2;   // uu 0 = 매듭 쪽, 1 = 바깥 끝
-      const pinch = 0.42 + 0.58 * Math.sin(Math.PI / 2 * clamp(uu / 0.55)), v = (-qx * sa + qy * ca) / (lh * pinch), d = u * u + v * v;
+  // 열매 셋 (잎 위, 가운데에 모여)
+  pb.brush({ mat: MAT_BERRY });
+  const rb = Math.max(2.6, s * 0.3);
+  for (const [ox, oy] of [[-0.34, -0.06], [0.3, -0.16], [-0.02, 0.24]]) {
+    const bx = cx + ox * s, by = cy + oy * s * sy;
+    for (let y = Math.floor(by - rb - 1); y <= by + rb + 1; y++) for (let x = Math.floor(bx - rb - 1); x <= bx + rb + 1; x++) {
+      const nx = (x + 0.5 - bx) / rb, ny = (y + 0.5 - by) / rb, d = nx * nx + ny * ny;
       if (d > 1) continue;
-      const hu = (uu - 0.64) / 0.2, hv = (v - 0.08) / 0.24, hole = hu * hu + hv * hv < 1;   // 구멍 (고리 안쪽 면)
-      const nx = u * 0.6, ny = v * 0.7 - 0.25;
-      if (hole) { pb.brush({ mat: MAT_HOLE }); put(x, y, 0.04 + 0.16 * clamp(-hv), -nx * 0.8, -0.4, z); pb.brush({ mat: MAT_SATIN }); continue; }
-      let L = 0.5 + 0.32 * (-0.55 * nx - 0.8 * ny);
-      L += 0.3 * Math.exp(-(((v + 0.52) / 0.1) ** 2)) * sstep(0.12, 0.3, uu) * (1 - sstep(0.8, 0.95, uu));   // 광택 줄 (겉면 위쪽, 고리 따라)
-      if (d > 0.84) L -= 0.16 * (d - 0.84) / 0.16;                                                          // 가장자리 말림
-      if (uu < 0.38) L -= (0.2 * Math.exp(-(((v - 0.34) / 0.07) ** 2)) + 0.16 * Math.exp(-(((v + 0.1) / 0.06) ** 2))) * (1 - uu / 0.38);   // 매듭에서 퍼지는 주름
-      if (hu * hu + hv * hv < 1.7 && hv > 0.5) L -= 0.22;                                                    // 구멍 아래 테 (안으로 말려 드는 그늘)
-      put(x, y, L, nx, ny, z - 0.002);
+      let L = 0.42 + 0.38 * (LX * nx + LY * ny) * 0.9 + 0.1 * (1 - d);
+      if (d > 0.8 && nx + ny > 0.2) L -= 0.2;                                        // 오른쪽 아래 테 어둡게
+      const hx = nx + 0.42, hy = ny + 0.42;
+      if (hx * hx + hy * hy < 0.07) L = 1;                                           // 흰 반사점
+      if (Math.abs(nx - 0.18) < 0.16 && Math.abs(ny + 0.5) < 0.16) L = 0.05;          // 꼭지 (검은 점)
+      put(x, y, tone(BERRY_R, L, x, y), nx * 0.8, ny * 0.8, z - 0.008);
     }
   }
-  // 매듭: 고리 둘을 감아 묶은 짧은 띠 (둥근 모서리 네모). 왼쪽 위 밝고 오른쪽 아래 어둡게, 위·아래 끝은 주름, 가운데 세로로 살짝 패임
-  const kw = Math.max(3, Math.round(s * 0.24)), kh = Math.max(3, Math.round(lh * 0.62));
-  for (let y = cy - kh; y <= cy + kh; y++) for (let x = cx - kw; x <= cx + kw; x++) {
-    const u = (x - cx) / (kw + 0.5), v = (y - cy) / (kh + 0.5);
-    if (u * u * u * u + v * v * v * v > 1) continue;
-    let L = 0.55 - 0.25 * u - 0.15 * v;
-    if (Math.abs(v) < 0.6) L += 0.25 * Math.exp(-(((u + 0.45) / 0.15) ** 2)) - 0.15 * Math.exp(-(((u - 0.08) / 0.1) ** 2));
-    if (Math.abs(v) > 0.74) L -= 0.25;
-    put(x, y, L, u * 0.55, v * 0.45 - 0.2, z - 0.005);
-  }
-  // 리본 그늘: 그린 도트의 오른쪽 아래(빛 반대쪽)에 포장지가 있으면 ao
+  // 그늘: 그린 도트의 오른쪽 아래 바탕에 ao
   for (const i of drawn) {
-    const x = i % W, y = (i - x) / W;
+    const x = i % PW, y = (i - x) / PW;
     for (const [ox, oy, v] of [[2, 3, 150], [1, 2, 110], [3, 5, 80]]) {
-      const xx = x + ox, yy = y + oy, j = yy * W + xx;
-      if (xx < W && yy < pb.h && !drawn.has(j) && pb.has(xx, yy) && v > m[j * 2 + 1]) m[j * 2 + 1] = v;
+      const xx = x + ox, yy = y + oy, j = yy * PW + xx;
+      if (xx < PW && yy < pb.h && !drawn.has(j) && pb.has(xx, yy) && v > m[j * 2 + 1]) m[j * 2 + 1] = v;
     }
   }
   pb.brush({ mat: null });
+  return drawn;
+}
+/** 날아가는 홀리 조각용: 작은 버퍼에 그려 가로 연속 칸 [x, y, 길이, 색] (가운데 기준) @param {number} s */
+export function hollySprite(s) {
+  const n = Math.ceil(s * 2.2) * 2 + 1, c = (n - 1) / 2, pb = new PixelBuf(n, n);
+  paintHolly(pb, c + 0.5, c + 0.5, s, ZB.flake, 0.9);
+  const out = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n;) {
+    const i = (y * n + x) * 4;
+    if (!pb.aux[i]) { x++; continue; }
+    const col = (pb.albedo[i] << 16) | (pb.albedo[i + 1] << 8) | pb.albedo[i + 2];
+    let k = 1;
+    while (x + k < n && pb.aux[(y * n + x + k) * 4] && ((pb.albedo[(y * n + x + k) * 4] << 16) | (pb.albedo[(y * n + x + k) * 4 + 1] << 8) | pb.albedo[(y * n + x + k) * 4 + 2]) === col) k++;
+    out.push([x - c, y - c, k, col]); x += k;
+  }
+  return out;
 }
 
-/** 선물 상자: 위에서 비스듬히 본 마름모 윗면 + 왼·오른 옆면. 크림색 포장지에 금박 눈송이, 빨간 새틴 리본 십자(옆면으로 이어 내려감), 큰 나비 매듭
+/** 선물 상자: 위에서 비스듬히 본 마름모 윗면 + 왼·오른 옆면. 크림색 포장지에 금박 눈송이, 윗면 가운데에 홀리 (v-1.23: 빨간 새틴 리본·나비 매듭은 뺌)
  * @param {PixelBuf} pb */
 function paintGift(pb) {
   const S = SPOT, { B, L, R, F, side } = S.box;
   const ux = R[0] - B[0], uy = R[1] - B[1], vx = L[0] - B[0], vy = L[1] - B[1], det = ux * vy - uy * vx;
   const lenU = Math.hypot(ux, uy), lenV = Math.hypot(vx, vy), lenLF = Math.hypot(F[0] - L[0], F[1] - L[1]), lenFR = Math.hypot(R[0] - F[0], R[1] - F[1]);
-  const RW = 0.085, z = ZB.flake, SEAMR = 0.64, FS = 15;                            // 리본 반너비 (면 비율) · 오른쪽 면 포장지 이음 · 눈송이 칸
+  const z = ZB.flake, SEAMR = 0.64, FS = 15;                                        // 오른쪽 면 포장지 이음 · 눈송이 칸
   /** 금박 눈송이 (면 위 도트 좌표 X·Y, FS칸마다 하나, 줄마다 반 칸 엇갈림): 없으면 −1, 있으면 밝기 0 … 1 @param {number} X @param {number} Y */
   const flake = (X, Y) => {
     const cy = Math.floor(Y / FS), off = cy % 2 ? FS / 2 : 0, cxn = Math.floor((X + off) / FS);
@@ -572,21 +580,6 @@ function paintGift(pb) {
     // 종이 결: 낮은 물결 + 잔 얼룩 (밝기와 면 방향을 함께 흔듦)
     const grain = 0.025 * Math.sin(X * 0.43 + 1.7 * Math.sin(Y * 0.31)) + 0.02 * Math.sin(Y * 0.57 - X * 0.21) + 0.02 * (hash(x, y) - 0.5);
     let nx = (face === 'left' ? -0.45 : face === 'right' ? 0.45 : 0) + grain * 1.5, ny = (face === 'top' ? -0.35 : 0.35) + grain;
-    // 리본: 윗면 두 띠(a·b 가운데) → 왼 옆면은 a 띠가, 오른 옆면은 b 띠가 이어 내려감. q = 띠 너비 방향 (−1 … 1, 음수 = 빛 쪽)
-    const bandA = face !== 'top' || Math.abs(a - 0.5) < Math.abs(b - 0.5);
-    const ra = face === 'top' ? Math.min(Math.abs(a - 0.5), Math.abs(b - 0.5)) : Math.abs(a - 0.5);
-    const q = (bandA ? a - 0.5 : 0.5 - b) / RW, lenQ = face === 'top' ? (bandA ? lenU : lenV) : lenA;
-    if (ra < RW) {
-      const along = face === 'top' ? (bandA ? Y : X) : Y;                                       // 띠 따라 가는 자리 (잔주름)
-      let Lr = satinQ(q) + 0.04 * Math.sin(along * 0.7 + q * 2) + (face === 'top' ? 0.08 : face === 'left' ? -0.06 : -0.2);
-      if (face !== 'top') Lr -= 0.18 * clamp((b - 0.7) / 0.3);                                  // 바닥 쪽 어둑
-      const rim = face === 'top' ? Math.max(a, b) > 1 - 1.6 / Math.min(lenU, lenV) : b < 1.6 / side;   // 모서리를 넘어 꺾이는 곳
-      if (rim && Math.abs(q) < 0.86) Lr += 0.22;
-      if (face !== 'top' && b > 1 - 1.2 / side) Lr -= 0.25;
-      pb.brush({ mat: MAT_SATIN });
-      px(pb, x, y, tone(SATIN_R, Lr, x, y), nx + q * 0.3, ny + (rim ? -0.3 : 0), z - 0.001);
-      continue;
-    }
     // 포장지 밝기: 면마다 빛 쪽이 밝고, 옆면은 바닥 쪽이 어둑
     let Lp = face === 'top' ? 0.8 + 0.07 * (b - a) : face === 'left' ? 0.6 + 0.05 * (1 - a) : 0.4 + 0.05 * a;
     Lp += grain * 1.2;
@@ -603,7 +596,6 @@ function paintGift(pb) {
       if (face === 'right' && Math.abs(a - SEAMR) < 0.7 / lenFR) Lp += 0.12;                           // 포장지 겹친 끝
       else if (face === 'right' && a > SEAMR && a - SEAMR < 2.2 / lenFR) Lp -= 0.08;                   // 그 옆 그늘
     }
-    if (q > 0 && (ra - RW) * lenQ < 1.6) Lp -= 0.14;                                                    // 띠 두께 그늘 (빛 반대쪽 옆)
     const g = flake(X + (face === 'right' ? 5 : 0), Y);
     if (g >= 0) {
       const Lg = g * 0.62 + (face === 'top' ? 0.32 : face === 'left' ? 0.16 : 0) + grain + (Lp - (face === 'top' ? 0.8 : face === 'left' ? 0.6 : 0.4)) * 0.6;
@@ -614,15 +606,77 @@ function paintGift(pb) {
     pb.brush({ mat: MAT_PAPER });
     px(pb, x, y, tone(PAPER_R, Lp, x, y), nx, ny, z);
   }
-  // 큰 나비 매듭 (윗면 가운데)
-  const kx = Math.round(B[0] + 0.5 * ux + 0.5 * vx), ky = Math.round(B[1] + 0.5 * uy + 0.5 * vy);
-  paintBow(pb, kx, ky - 1, Math.round(S.bw * 0.21), ZB.flake - 0.012);
+  // 홀리 (윗면 가운데)
+  const kx = B[0] + 0.5 * ux + 0.5 * vx, ky = B[1] + 0.5 * uy + 0.5 * vy;
+  paintHolly(pb, kx, ky, HOLLY_S(), ZB.flake - 0.02);
   pb.brush({ mat: null });
+}
+
+/** 홀리 크기 단위 (상자 너비의 약 1/10, 가로 15 · 세로 18 도트) */
+export const HOLLY_S = () => Math.max(9, Math.round(SPOT.bw * 0.097));
+
+/**
+ * v-1.23 상자 뚜껑: 윗면(마름모)을 덮는 네모 칸의 닫힌 그림(포장지 + 홀리)과 열린 그림(가장자리에 찢어진 포장지가 들쭉날쭉 남고,
+ * 그 안은 상자 속: 뒤 두 벽 안쪽 — 빛 쪽 오른 벽은 밝고 왼 벽은 어둡게, 깊을수록 어둑 — 과 바닥)을 따로 담아 둠.
+ * card_gift.js가 상자를 누르면 bplay 그 칸을 열린 그림으로 바꿔 올리고(renderer.updateLayerRect), 끝나면 닫힌 그림으로 되돌림
+ * @param {PixelBuf} pb 상자를 그린 bplay
+ */
+function bakeLid(pb) {
+  const { B, L, R, F, side } = SPOT.box;
+  const x0 = Math.floor(L[0]) - 1, y0 = Math.floor(B[1]) - 1, w = Math.ceil(R[0]) + 2 - x0, h = Math.ceil(F[1]) + 2 - y0;
+  const M = pb.needMat();
+  const grab = () => {
+    const a = new Uint8Array(w * h * 4), u = new Uint8Array(w * h * 4), m = new Uint8Array(w * h * 2);
+    for (let y = 0; y < h; y++) { const i = (y0 + y) * W + x0; a.set(pb.albedo.subarray(i * 4, (i + w) * 4), y * w * 4); u.set(pb.aux.subarray(i * 4, (i + w) * 4), y * w * 4); m.set(M.subarray(i * 2, (i + w) * 2), y * w * 2); }
+    return { a, u, m };
+  };
+  const closed = grab(), open = { a: closed.a.slice(), u: closed.u.slice(), m: closed.m.slice() };
+  const ux = R[0] - B[0], uy = R[1] - B[1], vx = L[0] - B[0], vy = L[1] - B[1], det = ux * vy - uy * vx;
+  const lenU = Math.hypot(ux, uy), lenV = Math.hypot(vx, vy), hU = Math.abs(det) / lenU, hV = Math.abs(det) / lenV, D = Math.round(side * 0.92);
+  const st = (/** @type {number} */ qx, /** @type {number} */ qy) => [((qx - B[0]) * vy - (qy - B[1]) * vx) / det, (ux * (qy - B[1]) - uy * (qx - B[0])) / det];
+  /** 찢긴 테 깊이 (도트): 가장자리 e를 따라 p 도트 자리, 4.5도트마다 들쭉날쭉한 이 @param {number} e @param {number} p */
+  const tooth = (e, p) => { const k = Math.floor(p / 4.5), f = p / 4.5 - k; return 1.4 + 3.4 * hash(k, e + 11) * Math.pow(1 - Math.abs(2 * f - 1), 0.7) + 0.9 * hash(k + 31, e); };
+  const tb = new PixelBuf(w, h); tb.needMat();
+  /** @type {Uint8Array} */ const kind = new Uint8Array(w * h);                  // 0 그대로 · 1 찢긴 흰 결 · 2 상자 속
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const qx = x0 + x + 0.5, qy = y0 + y + 0.5, [s, t] = st(qx, qy);
+    if (s < 0 || s > 1 || t < 0 || t > 1) continue;
+    const tear = Math.min(t * hU - tooth(0, s * lenU), s * hV - tooth(1, t * lenV), (1 - s) * hV - tooth(2, t * lenV), (1 - t) * hU - tooth(3, s * lenU));
+    if (tear < 0) continue;                                                      // 남은 포장지 (닫힌 그림 그대로, 금박 눈송이째)
+    const k = y * w + x;
+    if (tear < 1) {                                                              // 찢긴 끝: 종이 속 흰 결
+      kind[k] = 1;
+      tb.brush({ occ: 0, mat: MAT_PAPER, emis: 0, ao: 0, nx: 0, ny: -0.35, z: ZB.flake }); tb.put(x, y, hash(x0 + x, y0 + y) > 0.5 ? 0xfbf3df : 0xf2e6c8);
+      continue;
+    }
+    kind[k] = 2;
+    const [fs, ft] = st(qx, qy - D);                                             // 바닥 = 윗면을 D만큼 내린 마름모
+    let Lc = 0, nx = 0, ny = -0.3;
+    if (fs >= 0 && fs <= 1 && ft >= 0 && ft <= 1) {
+      const back = Math.min(fs * hV, ft * hU);                                    // 뒤 벽까지 (도트)
+      Lc = 0.34 - 0.16 * (1 - clamp(back / 9)) + 0.03 * Math.sin((qx + qy) * 0.9);
+    } else {
+      const right = qx >= B[0], E = right ? R : L, a = (qx - B[0]) / (E[0] - B[0]), g = clamp((qy - (B[1] + a * (E[1] - B[1]))) / D);
+      Lc = right ? 0.66 - 0.3 * g : 0.38 - 0.2 * g;                              // 오른 벽 안쪽 = 빛 쪽(밝음), 왼 벽 안쪽 = 그늘
+      if (g > 0.9) Lc -= 0.12;                                                   // 바닥과 만나는 접힌 줄
+      if (Math.abs(qx - B[0]) < 0.8) Lc -= 0.16;                                 // 뒤 모서리 (두 벽이 만나는 줄)
+      if ((Math.round(qx) + (right ? 0 : 1)) % 3 === 0) Lc -= 0.04;              // 골판지 결 (세로)
+      nx = right ? -0.5 : 0.5; ny = 0.15;
+    }
+    tb.brush({ occ: 0, mat: MAT_INNER, emis: 0, ao: 0, nx, ny, z: ZB.flake });
+    tb.put(x, y, tone(INNER_R, Lc, x0 + x, y0 + y));
+  }
+  const tm = /** @type {Uint8Array} */ (tb.mat);
+  for (let k = 0; k < w * h; k++) {
+    if (!kind[k]) continue;
+    open.a.set(tb.albedo.subarray(k * 4, k * 4 + 4), k * 4); open.u.set(tb.aux.subarray(k * 4, k * 4 + 4), k * 4); open.m.set(tm.subarray(k * 2, k * 2 + 2), k * 2);
+  }
+  return { x: x0, y: y0, w, h, closed, open, depth: D };
 }
 
 /**
  * 아래 장면을 굽는다 (기본 화면 굽기와 별개, 카드판에서 한 번)
- * @returns {{ layers: any[], bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number,i?:number,r?:number}[], spot: typeof SPOT, dots: number, cover: number, accent: ReturnType<typeof paintAccents>, left: ReturnType<typeof thinLeft>, ms: number }}
+ * @returns {{ layers: any[], play: PixelBuf, lid: ReturnType<typeof bakeLid>, bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number,i?:number,r?:number}[], spot: typeof SPOT, dots: number, cover: number, accent: ReturnType<typeof paintAccents>, left: ReturnType<typeof thinLeft>, ms: number }}
  */
 export function bakeBelow() {
   const t0 = performance.now();
@@ -641,11 +695,12 @@ export function bakeBelow() {
   paintFloor(back);
   castShade(play, [mid, back]);
   paintGift(play);
+  const lid = bakeLid(play);                                // v-1.23: 상자를 누르면 바꿔 올릴 뚜껑 칸 (닫힘 · 열림)
   // 점 조명 (v-1.17: 장식·전구 줄을 다 뺐으니 깜빡이는 전구 빛도 없음): 트리 속 전구 빛이 아랫단 밑으로 새어 마루에 번진 것만 (늘 켜짐, 부드럽게)
   /** @type {{x:number,y:number,tier:number,i?:number,r?:number}[]} */ const lights = [];
   for (const f of PORT ? [0.22, 0.78] : [0.2, 0.8]) lights.push({ x: Math.round(W * f), y: SPOT.hemY - Math.round(6 * K) + H, tier: -1, i: 0.3, r: 90 });
   // 산타가 내려설 곳·상자 둘레에 퍼진 따뜻한 빛 (전구 빛이 마루에 고인 것, 심 없는 부드러운 빛)
   lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back.toLayer('bback', ZB.back, [1, 1], 0, H), mid.toLayer('bmid', ZB.mid, [1, 1], 0, H), play.toLayer('bplay', 0.45, [1, 1], 0, H)];
-  return { layers, bulbs: /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]), lights, spot: SPOT, dots: fill.added, cover: fill.cover, accent, left, ms: performance.now() - t0 };
+  return { layers, play, lid, bulbs: /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]), lights, spot: SPOT, dots: fill.added, cover: fill.cover, accent, left, ms: performance.now() - t0 };
 }

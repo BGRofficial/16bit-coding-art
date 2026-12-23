@@ -33,11 +33,15 @@
 // v-1.20: 아래 장면에서 밝은 솔잎이 양끝 위로 갈수록 많아지게(card_below.js FRONT·CORNER)
 // v-1.21: 아래 장면 밝은 솔잎을 사용자가 휴대폰 화면에 그린 칸대로: 오른쪽 위 삼각형 +70 %·가운데 위 삼각형 +40 % 더, 왼쪽 위 −30 %(card_below.js ACCENT)
 // v-1.22: 가운데 위(파란) 삼각형 밝은 솔잎을 그 칸의 50 %까지(ACCENT.blue.min)
+// v-1.23: 산타가 가운데 볼이 달린 가지 뒤에서 위로 솟아오름(card_hi.js hostRim), 아래 장면에 내려서면 두 번 점프 + 말풍선 "상자를 눌러줘" 2초.
+//         상자는 리본 대신 홀리, 누르면 위가 터지며 장식·포장지·불꽃과 종이 카드가 나오고 카드가 앞에 10초 떠서 검은 펜글씨 응원 메시지(200개 중 무작위)
+//         (card_gift.js · card_pen.js · card_msgs.js). ?box=<초>&msg=<번호> 상자를 연 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이: 0.3 터짐 · 0.6 카드 솟음 · 5 카드)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';
 import { createBurst, BURST } from './card_burst.js';
-import { createHi } from './card_hi.js';
+import { createHi, HI_T } from './card_hi.js';
+import { createGift } from './card_gift.js';
 import './main.js';
 
 const q = new URLSearchParams(location.search);
@@ -53,16 +57,25 @@ const santa = createSanta({ app: X.app, view, reduce });
 const burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
 // v-1.14: 가운데 볼을 (폭죽이 터질 만큼) 튕기면 산타 "hi" → 아래 장면으로. 기본 화면 안내 산타가 걷고 있으면 들여보냄
-const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing });
+const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing, baked: X.baked });
 X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i === 2 && f.D >= BURST.pull && hi.trigger(performance.now())) santa.stop(); });
-X.extras.push(santa, burst, hi);
-X.card.santa = santa; X.card.burst = burst; X.card.hi = hi;
-// 아래 장면에 있는 동안: 그림을 누르면 위로 (볼 끌기는 막음, 아래 왼쪽 아이콘은 그대로)
+// v-1.23: 아래 장면 선물 상자를 누르면 위가 터지며 장식·종이 카드(무작위 응원 메시지)가 나옴. 카드가 앞에 떠 있는 10초 동안 누름·키는 막음
+const gift = createGift({ app: X.app, view, reduce, hi });
+hi.setGift(gift);
+X.extras.push(santa, burst, hi, gift);
+X.card.santa = santa; X.card.burst = burst; X.card.hi = hi; X.card.gift = gift;
+// 아래 장면에 있는 동안: 상자를 누르면 열고, 다른 곳을 누르면 위로 (볼 끌기는 막음, 아래 왼쪽 아이콘은 그대로)
 for (const type of ['pointerdown', 'pointermove']) stage.addEventListener(type, (ev) => {
   if (!hi.down() || /** @type {HTMLElement} */ (ev.target).closest?.('#dock')) return;
   ev.stopPropagation();
-  if (type === 'pointerdown') { ev.preventDefault(); hi.up(performance.now()); view.style.cursor = ''; }   // 다음 움직임부터는 orn.js가 볼 위 손 모양을 다시 정함
-  else view.style.cursor = hi.state().phase === 'below' ? 'pointer' : '';   // 누르면 올라가는 때만 손 모양
+  const now = performance.now();
+  if (type === 'pointerdown') {
+    ev.preventDefault();
+    view.style.cursor = '';                                // 다음 움직임부터는 orn.js가 볼 위 손 모양을 다시 정함
+    if (gift.busy(now)) return;                            // 상자가 열려 있는 동안(카드 10초 포함)은 막음
+    if (hi.landed() && gift.hit(/** @type {PointerEvent} */ (ev))) gift.open(now);
+    else hi.up(now);
+  } else view.style.cursor = !gift.busy(now) && hi.landed() ? 'pointer' : '';   // 누를 수 있는 때만 손 모양 (상자 = 열기, 다른 곳 = 위로)
 }, true);
 
 // ---- 인트로 산타 (v-1.13): 기본 화면 그림 칸과 같은 자리·크기의 2D 캔버스. 몸은 칸 색 그대로(빛 계산 없음), 발밑에 옅은 그림자 ----
@@ -229,7 +242,7 @@ function back() {
   t = reduce ? T0 : TL.text - FADE;
   backT0 = t;
   document.body.classList.remove('opened');               // 화살표·음표 숨김
-  santa.stop(); burst.clear(); hi.reset(); view.style.cursor = '';
+  santa.stop(); burst.clear(); gift.reset(); hi.reset(); view.style.cursor = '';
   X.ui.setPlaying(false);                                 // 그림 시계·배경음 멈춤 (트리를 다시 누르면 그 자리에서 이어서)
   cv.style.display = ''; cv.style.cursor = '';
   layout(); paint();
@@ -250,7 +263,13 @@ cv.addEventListener('pointermove', (ev) => { if (enter < 0) cv.style.cursor = t 
 function onKey(ev) {
   if (done) {
     if (ev.code === 'Escape') back();
-    else if (hi.down() && (ev.code === 'ArrowUp' || ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'NumpadEnter')) { ev.preventDefault(); ev.stopImmediatePropagation(); hi.up(performance.now()); }
+    else if (hi.down() && (ev.code === 'ArrowUp' || ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'NumpadEnter')) {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      const now = performance.now();
+      if (gift.busy(now)) return;                                                    // v-1.23: 상자가 열려 있는 동안은 막음
+      if (ev.code !== 'ArrowUp' && hi.landed()) gift.open(now);                      //         Enter·Space = 상자 열기, ↑ = 위로
+      else hi.up(now);
+    }
     return;
   }
   if (enter >= 0) return;
@@ -280,7 +299,8 @@ if (skip) {
   if (q.has('santat')) santa.fix(Number(q.get('santat')) || 0);
   if (q.has('burstt')) { burst.pop(Math.max(0, Math.min(3, Number(q.get('ball')) || 0))); burst.fix(Number(q.get('burstt')) || 0); }
   if (!q.has('hit')) setTimeout(() => hi.prepare(), 600);   // 인트로 없이 열었을 때 아래 장면은 산타가 걸어 나오는 동안 굽기
-  if (q.has('hit')) { const s = Number(q.get('hit')) || 0; santa.stop(); hi.fix(s); if (s < 3) { burst.pop(2); burst.fix(s); } }
+  if (q.has('hit') && !q.has('box')) { const s = Number(q.get('hit')) || 0; santa.stop(); hi.fix(s); if (s < 3) { burst.pop(2); burst.fix(s); } }
+  if (q.has('box')) { santa.stop(); hi.fix(q.has('hit') ? Number(q.get('hit')) || 0 : HI_T.idle + 5); gift.fix(Number(q.get('box')) || 0, q.has('msg') ? Number(q.get('msg')) : undefined); }   // v-1.23 캡처용
 }
 else {
   if (fixT !== null) t = fixT;
