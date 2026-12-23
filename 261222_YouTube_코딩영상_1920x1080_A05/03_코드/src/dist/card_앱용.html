@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.15 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.16 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.15</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 위에서 내려다본 트리 아랫단(빨강·금·은 볼, 솔방울, 빨간 리본, 금 구슬 줄)과 헤링본 마루 위 크림색 선물 상자 하나가 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.16</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 위에서 내려다본 트리 아랫단(층층이 겹친 깃털 모양 전나무 가지에 금·구리·샴페인·주황 볼, 솔방울, 캔디케인, 눈송이, 노란 전구 줄)과 헤링본 마루 위 크림색 선물 상자 하나가 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
@@ -7927,7 +7927,7 @@ float solidAt(ivec2 q, ivec2 hi) {
   else q = clamp(q, ivec2(0), hi);
   float z = texelFetch(u_gAux, q, 0).r, a = texelFetch(u_gAlbedo, q, 0).a;
   if (!(${SOLID_Z} && a >= 0.5)) return 0.0;
-  if (u_mapRect.z >= 0 && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
+  if (u_mapRect.z >= 0 && q.y + u_mapRect.y <= u_mapRect.w && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
   return a;
 }
 void main() {
@@ -8021,6 +8021,13 @@ float cloudCookie(vec2 lp, vec2 par, bool behind, int c) {
   return 1.0 - u_cookie.y * (1.0 - lv);
 }
 
+// A tap BELOW the caster map's last row is outside the scene's own play layer: no caster there. (Clamped, the map's
+// last row would be read again for every row under it: a camera that goes below the play layer \u2014 a second scene
+// stacked under it in world space \u2014 got that row's depth as vertical streaks of shadow down the whole view.
+// [A05 \uCE74\uB4DC\uD310 v-1.16] The other three edges keep the clamp: a scene above or beside the map never reads past it
+// downward, and the last row of a play layer holds no solid in practice.)
+bool belowMap(ivec2 q) { return q.y + u_mapRect.y > u_mapRect.w; }
+
 // One caster of the depth-offset shadow: depth zo at t px toward the light \u2192 0..1 (far-end ramp included).
 float occl(float zo, float z, float t, bool solid) {
   float gap = z - max(zo, u_clampZ);                       // front decoration casts like an actor would
@@ -8048,7 +8055,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
     ivec2 q = ip + ivec2(floor(u_toLight * t + 0.5));
     if (hasMap) {
       // the scene's own casters, at the tap's world position (the same at every camera) \u2026
-      float zm = texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+      float zm = belowMap(q) ? 0.0 : texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
       sh = max(sh, occl(zm, z, t, solid));
       // \u2026 and whatever the frame drew there (actors, moving props); nothing outside the buffer. A px that is not the
       // play layer's own is a MOVER: it shades no farther than u_actor px
@@ -8065,7 +8072,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
 // own from the world mask (exists outside the view too), the frame's from u_occ (inside the buffer only).
 vec2 occAt(ivec2 q, ivec2 hi) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).rg;
-  vec2 o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
+  vec2 o = belowMap(q) ? vec2(0.0) : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
   if (q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).rg);
   return o;
 }
@@ -8073,7 +8080,7 @@ vec2 occAt(ivec2 q, ivec2 hi) {
 // only within u_actor px.
 float casterAt(ivec2 q, ivec2 hi, float d) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).r;
-  float o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+  float o = belowMap(q) ? 0.0 : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
   if (d <= u_actor && q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).r);
   return o;
 }
@@ -8206,7 +8213,7 @@ void main() {
   // a slab's own face: a solid the frame drew, or the scene's solid when this pixel IS the scene's pixel (an actor
   // standing in front of a solid is a free receiver)
   bool solid = castOn && texelFetch(u_occ, ip, 0).g > 0.5;
-  if (castOn && !solid && u_mapRect.z >= 0) {
+  if (castOn && !solid && u_mapRect.z >= 0 && !belowMap(ip)) {
     ivec2 rq = clamp(ip + u_mapRect.xy, ivec2(0), u_mapRect.zw);
     float rz = texelFetch(u_map, rq, 0).r;
     // (an object-owned solid is stamped with its own z byte: whatever the frame drew there is that object's face)
@@ -14980,7 +14987,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.15";
+var CARD_VERSION = "v-1.16";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -22605,6 +22612,7 @@ var BACK = [790282, 1119501, 1514512, 1975059, 2566679, 3355163, 4341025, 558954
 var SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 var KEEP = null;
 var OY = 0;
+var SEAM = { clip: Infinity, fade: 1 };
 var PAD4 = { top: 64, bottom: 48 };
 function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   /** @type {number|undefined} */
@@ -22614,6 +22622,7 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   y = Math.round(y);
   const by = y + OY;
   if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
+  if (by >= SEAM.clip - SEAM.fade && (by >= SEAM.clip || hash(x, by) < (by - SEAM.clip + SEAM.fade) / SEAM.fade)) return;
   const b = (
     /** @type {any} */
     { nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) }
@@ -23008,12 +23017,12 @@ var FLAKES_PORT = [
 var FLAKES = PORT ? FLAKES_PORT : FLAKES_LAND;
 var FLAKE_C = { body: 14081250, edge: 11187390, tip: 15791093, thread: 10660530 };
 var MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
-function paintFlake(pb, f4, bulbs, out) {
+function paintFlake(pb, f4, bulbs, out, keep = KEEP) {
   const done2 = /* @__PURE__ */ new Set();
   const put = (x, y, c, nx, ny) => {
     x = Math.round(x);
     y = Math.round(y);
-    if (x < 0 || y < 0 || x >= W || y >= H || KEEP && KEEP[y * W + x]) return;
+    if (x < 0 || y < 0 || x >= W || y >= H || keep && keep[y * W + x]) return;
     done2.add(y * W + x);
     dot(pb, x, y, c, nx, ny, ZB.flake);
   };
@@ -23540,13 +23549,16 @@ function bakeTree() {
   for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open3++;
   return { back: back2, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, deco, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open3 / (W * H) } };
 }
-function paintTreeBelow(back2, mid, play) {
+function paintTreeBelow(back2, mid, play, clip = Infinity, fade = 1) {
   paintBack(back2, H);
+  SEAM.clip = clip;
+  SEAM.fade = fade;
   const near = (br) => Math.max(...br.pts.map((p) => p[1])) + 70 * (br.len ?? 1) >= H;
   OY = -H;
   mid.brush({ z: ZB.mid, occ: 0 });
   play.brush({ z: ZB.needle, occ: 0 });
   for (const br of [...BRANCHES, ...FILLED]) if (near(br)) paintBranch(br.layer === "mid" ? mid : play, br);
+  SEAM.clip = Infinity;
   BALLS.forEach((b) => {
     if (b.y + b.r >= H) paintBall(play, b);
   });
@@ -23561,11 +23573,6 @@ function paintTreeBelow(back2, mid, play) {
       if (v > m[i * 2 + 1]) m[i * 2 + 1] = v;
     }
   }
-}
-function paintBranchesBelow(pb, list) {
-  OY = -H;
-  for (const br of list) paintBranch(pb, { ...br, pts: br.pts.map(([x, y]) => [x, y + H]) });
-  OY = 0;
 }
 
 // card_burst.js
@@ -23733,67 +23740,9 @@ var FELT = [2759184, 3810326, 4861466];
 var PAPER = { top: 15259308, left: 14468764, right: 13415562, rim: 15918274, edge: 9074256 };
 var GOLDF = { hi: 14200928, lo: 11569724 };
 var SATIN = { hi: 14173242, mid: 11739167, lo: 8786968, dark: 6163472 };
-var BALL_K = {
-  red: { base: 10491932, hi: 13647944, lo: 5901328 },
-  gold: { base: 11439176, hi: 13939816, lo: 7229990 },
-  silver: { base: 10264222, hi: 14211798, lo: 5593178 }
-};
-var BEAD = { hi: 16178320, base: 13674580, lo: 9071152 };
 function hemAt(th, f4) {
   const S = SPOT, ry = S.hemY - S.trunkY;
   return [S.cx + S.rx * f4 * Math.cos(th), S.trunkY + ry * f4 * Math.sin(th)];
-}
-function hemBranches() {
-  const R2 = rng(4242), out = (
-    /** @type {any[]} */
-    []
-  );
-  const n = 13;
-  for (let i = 0; i < n; i++) {
-    const th = (0.05 + 0.9 * (i + 0.5) / n + (R2() - 0.5) * 0.03) * Math.PI;
-    const reach = 0.9 + 0.16 * R2(), side2 = 1 - Math.sin(th);
-    const pts = [0, 0.38, 0.72, 1].map((f4) => {
-      const [x, y] = hemAt(th, 0.06 + (reach - 0.06) * f4);
-      return [x, y + (8 + 18 * side2) * Math.sin(Math.PI * f4 * 0.9) + (f4 === 1 ? 4 * side2 : 0)];
-    });
-    out.push({ pts, seed: 300 + i, len: (PORT ? 1.25 : 1.15) + 0.15 * R2(), frost: 0.12 + 0.12 * R2(), front: 0.3 });
-  }
-  const S = SPOT;
-  for (const s of [-1, 1]) {
-    const y0 = S.trunkY * (0.55 + 0.3 * R2()), span = W * (PORT ? 0.62 : 0.5);
-    const pts = [0, 0.33, 0.66, 1].map((f4) => [S.cx + s * (span * (1 - f4) - W * 0.06), y0 + 10 * f4 + 6 * Math.sin(Math.PI * f4)]);
-    out.push({ pts, seed: 320 + (s > 0 ? 1 : 0), len: 1, frost: 0.1, front: 0.25 });
-  }
-  for (let i = 0; i < n - 1; i++) {
-    const th = (0.05 + 0.9 * (i + 1) / n) * Math.PI;
-    const pts = [0, 0.5, 1].map((f4) => {
-      const [x, y] = hemAt(th + (R2() - 0.5) * 0.04, 0.2 + 0.58 * f4);
-      return [x, y + 6 * Math.sin(Math.PI * f4)];
-    });
-    out.push({ pts, seed: 330 + i, len: 0.9 + 0.15 * R2(), frost: 0.1, front: 0.2 });
-  }
-  return out;
-}
-function midBranches() {
-  const R2 = rng(4343), out = (
-    /** @type {any[]} */
-    []
-  );
-  const n = PORT ? 8 : 12;
-  for (let i = 0; i < n; i++) {
-    const th = (0.02 + 0.96 * i / (n - 1)) * Math.PI;
-    const pts = [0, 0.5, 1].map((f4) => {
-      const [x, y] = hemAt(th + (R2() - 0.5) * 0.05, 0.1 + 0.85 * f4);
-      return [x, y + 5 * Math.sin(Math.PI * f4)];
-    });
-    out.push({ pts, seed: 360 + i, len: 1.05 + 0.15 * R2(), layer: "mid" });
-  }
-  for (let i = 0; i < 7; i++) {
-    const th = (-0.25 + 1.5 * i / 6) * Math.PI, S = SPOT;
-    const pts = [0, 1].map((f4) => [S.cx + Math.cos(th) * (6 + f4 * W * 0.22), S.trunkY + Math.sin(th) * (4 + f4 * 26) + 6 * f4]);
-    out.push({ pts, seed: 380 + i, len: 0.85 + 0.1 * R2(), layer: "mid" });
-  }
-  return out;
 }
 function px(pb, x, y, c, nx = 0, ny = 0, z = (
   /** @type {number|undefined} */
@@ -23806,6 +23755,156 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = (
   if (z !== void 0) b.z = z;
   pb.brush(b);
   pb.put(x, y, c);
+}
+var TIERS_B = [{ reach: 0.46, z: 0.506 }, { reach: 0.64, z: 0.518 }, { reach: 0.82, z: 0.53 }, { reach: 1, z: 0.542 }];
+function fronds() {
+  const S = SPOT, R2 = rng(PORT ? 8181 : 8080), out = (
+    /** @type {Frond[]} */
+    []
+  );
+  TIERS_B.forEach((T2, t2) => {
+    const arc = Math.PI * T2.reach * S.rx, n = Math.max(7, Math.round(arc / (60 * K)));
+    for (let i = 0; i < n; i++) {
+      const th = (-0.05 + 1.1 * (i + 0.5 + (R2() - 0.5) * 0.45) / n) * Math.PI, reach = T2.reach * (0.92 + 0.13 * R2());
+      out.push({ t: t2, th, r0: Math.max(0.05, reach - (t2 ? 0.36 : 0.42)), r1: reach, w: (0.62 + 0.14 * R2()) * arc / n, seed: 600 + t2 * 50 + i, z: T2.z });
+    }
+  });
+  return out;
+}
+function deepFronds() {
+  const S = SPOT, R2 = rng(PORT ? 8282 : 8383), out = (
+    /** @type {Frond[]} */
+    []
+  );
+  const arc = Math.PI * 0.86 * S.rx, n = Math.max(9, Math.round(arc / (44 * K)));
+  for (let i = 0; i < n; i++) {
+    const th = (-0.05 + 1.1 * (i + R2()) / n) * Math.PI;
+    out.push({ t: 4, th, r0: 0.04, r1: 0.8 + 0.1 * R2(), w: 0.7 * arc / n, seed: 900 + i, z: ZB.mid, deep: true });
+  }
+  return out;
+}
+function frond(fr, emit) {
+  const S = SPOT, ry = S.hemY - S.trunkY, R2 = rng(fr.seed * 131 + 7), deep = !!fr.deep;
+  const q3 = clamp(ry / S.rx, 0.5, 1), ct = Math.cos(fr.th), st = Math.sin(fr.th), D = (4 + 4 * Math.min(fr.t, 3)) * K;
+  const G = deep ? MIDN : NEEDLE, top = G.length - 1;
+  const lx = -st, ly = ct * q3, lm = Math.hypot(lx, ly), ux = lx / lm, uy = ly / lm;
+  const P3 = (s) => {
+    const r = fr.r0 + (fr.r1 - fr.r0) * s;
+    return [S.cx + S.rx * r * ct, S.trunkY + ry * r * st + D * s * s];
+  };
+  const [ax, ay] = P3(0), [bx, by] = P3(1), Ls = Math.max(8, Math.hypot(bx - ax, by - ay));
+  const needle = (x0, y0, dx, dy, len, a, s, sb, frostOk) => {
+    const fz = !deep && frostOk && R2() < (0.1 + 0.5 * Math.max(0, s - 0.55)) * (0.4 + sb);
+    for (let k2 = 0; k2 < len; k2++) {
+      const g = k2 / Math.max(1, len - 1), aa = Math.abs(a);
+      let L = 0.26 + 0.3 * (1 - aa) + 0.16 * sb + 0.12 * s + 0.16 * g + 0.12 * (R2() - 0.5) - 0.05 * Math.min(fr.t, 3);
+      if (deep) L = 0.15 + 0.35 * (1 - aa) + 0.2 * g + 0.15 * (R2() - 0.5);
+      const c = fz && g > 0.55 ? FROST[Math.min(2, Math.floor(R2() * 3))] : G[clamp(Math.round(L * top), 0, top)];
+      const ao = deep ? 40 : Math.round(110 * Math.pow(clamp(1 - s / 0.5), 1.5) + 45 * clamp((aa - 0.55) / 0.45));
+      emit(x0 + dx * k2, y0 + dy * k2, c, ux * a * 0.6 + (bx - ax) / Ls * 0.12 * s, uy * a * 0.6 + (by - ay) / Ls * 0.12 * s, ao, fr.z - (deep ? 0 : 4e-3 * (1 - aa)));
+    }
+  };
+  let next = 3 + 3 * R2(), side2 = R2() < 0.5 ? -1 : 1;
+  const gap = deep ? 7 : 5.2, nl = deep ? 5 : 3, step = deep ? 2 : 1;
+  for (let d = 0; d <= Ls; d += 1) {
+    const s = d / Ls, [x, y] = P3(s), [x2, y2] = P3(Math.min(1, s + 1 / Ls)), [x1, y1] = P3(Math.max(0, s - 1 / Ls));
+    const tl = Math.hypot(x2 - x1, y2 - y1) || 1, tx = (x2 - x1) / tl, ty = (y2 - y1) / tl;
+    emit(x, y, deep ? G[0] : hash(Math.round(d), fr.seed) > 0.8 ? TWIG[1] : G[1], 0, 0, deep ? 50 : 70, fr.z + 1e-3);
+    if (d % step === 0) for (const sd of [-1, 1]) {
+      const b = 1.05, nxv = tx * Math.cos(b) + sd * ux * Math.sin(b) * lm, nyv = ty * Math.cos(b) + sd * uy * Math.sin(b) * lm, nm = Math.hypot(nxv, nyv) || 1;
+      needle(x, y, nxv / nm, nyv / nm, Math.round(nl + 2 + 2 * R2()), sd * 0.15, s, 0, false);
+    }
+    if (d >= next && s < 0.97) {
+      next = d + gap * (0.8 + 0.4 * R2());
+      side2 = -side2;
+      const prof = Math.min(1, 1.25 * Math.sin(Math.PI * (0.08 + 0.92 * s))) * (1 - 0.2 * s), al = 0.95 + 0.2 * R2();
+      const vx = tx * Math.cos(al) + side2 * ux * Math.sin(al) * lm, vy = ty * Math.cos(al) + side2 * uy * Math.sin(al) * lm, vm = Math.hypot(vx, vy) || 1;
+      const Lb = Math.max(3, fr.w * prof / Math.sin(al) * (0.85 + 0.3 * R2()));
+      for (let u = 0; u < Lb; u += step) {
+        const sb = u / Lb, bxp = x + vx / vm * u, byp = y + vy / vm * u, a = side2 * clamp(u * Math.sin(al) / fr.w);
+        emit(bxp, byp, G[deep ? 0 : 2], ux * a * 0.6, uy * a * 0.6, deep ? 45 : Math.round(60 * clamp(1 - s / 0.5)), fr.z - (deep ? 0 : 4e-3 * (1 - Math.abs(a))));
+        for (const s2 of [-1, 1]) {
+          const b2 = 0.9, wx = vx / vm * Math.cos(b2) - s2 * vy / vm * Math.sin(b2), wy = vy / vm * Math.cos(b2) + s2 * vx / vm * Math.sin(b2);
+          needle(bxp, byp, wx, wy, Math.round(nl * (1 - 0.35 * sb) + R2() * 2), a, s, sb, sb > 0.6);
+        }
+      }
+    }
+  }
+  const [ex, ey] = P3(1), [px0, py0] = P3(0.97), el = Math.hypot(ex - px0, ey - py0) || 1, etx = (ex - px0) / el, ety = (ey - py0) / el;
+  for (let j = 0; j < (deep ? 6 : 11); j++) {
+    const ang = (j / (deep ? 5 : 10) - 0.5) * 1.9, ca = Math.cos(ang), sa = Math.sin(ang);
+    needle(ex, ey, etx * ca - ety * sa, etx * sa + ety * ca, Math.round((deep ? 6 : 5) + 2 * R2()), ang / 1.9, 1, 1, true);
+  }
+}
+function paintCarpet(mid) {
+  const S = SPOT, ry = S.hemY - S.trunkY;
+  mid.brush({ z: ZB.mid + 8e-3, occ: 0, emis: 0, mat: null, ao: 70 });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / ry, e = dx * dx + dy * dy;
+    if (e >= edgeAt(Math.atan2(dy, dx)) + 0.04) continue;
+    const h = hash(x >> 1, y >> 1), g = hash(x, y);
+    mid.brush({ nx: (g - 0.5) * 0.5, ny: (h - 0.5) * 0.5 });
+    mid.put(x, y, MIDN[h > 0.75 ? 2 : g > 0.5 ? 1 : 0]);
+  }
+  mid.brush({ ao: 0 });
+}
+function paintFronds(play, mid) {
+  const n0 = 1 << 19;
+  let X2 = new Int16Array(n0), Y = new Int16Array(n0), C = new Uint32Array(n0), NX = new Float32Array(n0), NY = new Float32Array(n0), AO = new Uint8Array(n0), Z2 = new Float32Array(n0), T2 = new Uint8Array(n0), n = 0;
+  const cov = new Uint8Array(W * H).fill(9);
+  const collect = (t2) => (
+    /** @type {(x:number,y:number,c:number,nx:number,ny:number,ao:number,z:number)=>void} */
+    (x, y, c, nx, ny, ao, z) => {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      if (n === X2.length) {
+        const g = (A) => {
+          const B = new A.constructor(A.length * 2);
+          B.set(A);
+          return B;
+        };
+        X2 = g(X2);
+        Y = g(Y);
+        C = g(C);
+        NX = g(NX);
+        NY = g(NY);
+        AO = g(AO);
+        Z2 = g(Z2);
+        T2 = g(T2);
+      }
+      X2[n] = x;
+      Y[n] = y;
+      C[n] = c;
+      NX[n] = nx;
+      NY[n] = ny;
+      AO[n] = Math.min(255, ao);
+      Z2[n] = z;
+      T2[n] = t2;
+      n++;
+      if (t2 < 4 && t2 < cov[y * W + x]) cov[y * W + x] = t2;
+    }
+  );
+  for (const fr of deepFronds()) frond(fr, collect(4));
+  for (const fr of fronds()) frond(fr, collect(fr.t));
+  const SH = [[0, -2, 50], [-1, -4, 42], [-1, -6, 34], [-2, -8, 26], [-2, -11, 18]];
+  const topR = Math.round(48 * K);
+  play.brush({ occ: 0, emis: 0, mat: null });
+  mid.brush({ occ: 0, emis: 0, mat: null });
+  for (let i = 0; i < n; i++) {
+    const x = X2[i], y = Y[i], t2 = T2[i];
+    let ao = AO[i] + (y < topR ? Math.round(95 * (1 - y / topR) ** 1.5) : 0);
+    for (const [ox, oy, w] of SH) {
+      const xx = x + ox, yy = y + oy;
+      if (xx >= 0 && yy >= 0 && xx < W && cov[yy * W + xx] < t2) ao += w;
+    }
+    const pb = t2 === 4 ? mid : play;
+    pb.brush({ nx: clamp(NX[i], -1, 1), ny: clamp(NY[i], -1, 1), z: Z2[i], ao: Math.min(230, ao) });
+    pb.put(x, y, C[i]);
+  }
+  play.brush({ ao: 0 });
+  mid.brush({ ao: 0 });
+  return n;
 }
 var edgeAt = (th) => 0.72 + 0.05 * Math.sin(th * 13 + 1) + 0.03 * Math.sin(th * 29);
 var HB = { w: PORT ? 11 : 12, n: 4 };
@@ -23869,7 +23968,7 @@ function paintWire(pb) {
     []
   );
   let n = 0;
-  for (const [ring, hooks] of [[0.5, PORT ? 4 : 5], [0.84, PORT ? 6 : 8]]) {
+  for (const [ring, hooks, wz] of [[0.5, PORT ? 4 : 5, 0.512], [0.84, PORT ? 6 : 8, 0.536]]) {
     const pts = [];
     for (let a = 0.03; a <= 0.97; a += 15e-4) {
       const [x, y] = hemAt(a * Math.PI, ring);
@@ -23880,7 +23979,7 @@ function paintWire(pb) {
     for (let k2 = 1; k2 < pts.length; k2++) {
       const [x, y] = pts[k2], [qx, qy] = pts[k2 - 1], L = Math.hypot(x - qx, y - qy) || 1, tx = (x - qx) / L, ty = (y - qy) / L;
       if (x < 0 || x >= W || y < 18 || y >= pb.h) continue;
-      px(pb, x, y, 1055246, -ty * 0.5, tx * 0.5 - 0.3, ZB.wire);
+      px(pb, x, y, 1055246, -ty * 0.5, tx * 0.5 - 0.3, wz);
       acc += L;
       if (acc < 22 + n % 3 * 4) continue;
       acc = 0;
@@ -23914,29 +24013,32 @@ function paintWire(pb) {
   return bulbs;
 }
 function paintBall2(pb, x, y, r, kind) {
-  const C = BALL_K[kind];
-  pb.brush({ occ: 0, mat: { receive: 0.8, gloss: 0.1 }, emis: 0, ao: 0 });
+  const C = BALL_C[kind], glossy = C.kind === "glossy";
+  pb.brush({ occ: 0, mat: glossy ? { receive: 0.8, gloss: 0.08 } : { receive: 1, gloss: 0 }, emis: 0, ao: 0 });
   for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r); xx <= x + r; xx++) {
     const nx = (xx + 0.5 - x) / r, ny = (yy + 0.5 - y) / r, d2 = nx * nx + ny * ny;
     if (d2 > 1) continue;
-    const d = nx * 0.55 + ny * 0.83;
-    let c = d < -0.5 ? C.hi : d < 0.15 ? C.base : d < 0.6 ? mix(C.base, C.lo, 0.5) : C.lo, e = 0;
-    if (d2 > 0.8 && d > -0.3) c = mix(c, C.lo, 0.5);
-    const wx = (nx + 0.38) / 0.2, wy = (ny + 0.42) / 0.14;
-    if (wx * wx + wy * wy <= 1) {
-      c = mix(C.hi, 16774368, 0.65);
-      e = 40;
+    let c = C.base, e = 0;
+    if (glossy) {
+      const d = nx * 0.55 + ny * 0.83;
+      c = d < -0.55 ? C.hi : d < 0.12 ? C.base : d < 0.6 ? mix(C.base, C.lo, 0.5) : C.lo;
+      if (d2 > 0.88 && d > -0.3) c = mix(c, C.lo, 0.55);
+      const wx = (nx + 0.4) / 0.22, wy = (ny + 0.46) / 0.15;
+      if (wx * wx + wy * wy <= 1) {
+        c = mix(C.hi, 16773848, 0.6);
+        e = 46;
+      }
     }
     pb.brush({ emis: e });
-    px(pb, xx, yy, c, nx * 0.95, ny * 0.95, ZB.ball - 0.02 * Math.sqrt(1 - d2));
+    px(pb, xx, yy, c, nx * 0.98, ny * 0.98, ZB.ball - 0.02 * Math.sqrt(1 - d2));
   }
   pb.brush({ emis: 0, mat: { receive: 0.9, gloss: 0.6 } });
   const cw = Math.max(2, Math.round(r * 0.3)), top = Math.round(y - r) - 1;
   for (let k2 = -cw; k2 <= cw; k2++) {
-    px(pb, x + k2, top, k2 % 2 ? 11044924 : 13150288, k2 / cw * 0.6, -0.5, ZB.cap);
-    px(pb, x + k2, top + 1, 9203248, k2 / cw * 0.6, 0, ZB.cap);
+    px(pb, x + k2, top, k2 % 2 ? 11044924 : 12097608, k2 / cw * 0.6, -0.5, ZB.cap);
+    px(pb, x + k2, top + 1, 6967846, k2 / cw * 0.6, 0, ZB.cap);
   }
-  px(pb, x, top - 1, 12097608, 0, -0.7, ZB.cap);
+  px(pb, x, top - 1, 10127968, 0, -0.7, ZB.cap);
   pb.brush({ mat: null });
 }
 function paintBow(pb, cx, cy, s, z) {
@@ -23973,41 +24075,19 @@ function paintBow(pb, cx, cy, s, z) {
   }
   pb.brush({ mat: null });
 }
-function paintGarland(pb, ring, anchors, sag) {
-  pb.brush({ occ: 0, mat: { receive: 0.9, gloss: 0.5 }, emis: 0, ao: 0 });
-  const z = ZB.bulb - 4e-3;
-  for (let a = 0; a + 1 < anchors.length; a++) {
-    const [x0, y0] = hemAt(anchors[a] * Math.PI, ring), [x1, y1] = hemAt(anchors[a + 1] * Math.PI, ring);
-    const L = Math.hypot(x1 - x0, y1 - y0), nb = Math.floor(L / 3.6);
-    for (let b = 0; b <= nb; b++) {
-      const t2 = b / nb, x = x0 + (x1 - x0) * t2, y = y0 + (y1 - y0) * t2 + sag * 4 * t2 * (1 - t2);
-      if (y < 20 || x < 1 || x > W - 2) continue;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-        const corner = i !== 0 && j !== 0, c = i + j < -1 ? BEAD.hi : i + j < 1 ? BEAD.base : BEAD.lo;
-        if (corner && i + j === 0) continue;
-        px(pb, x + i, y + j, i === 0 && j === 0 ? BEAD.hi : c, i * 0.7, j * 0.7 - 0.2, z - (i === 0 && j === 0 ? 1e-3 : 0));
-      }
-    }
-  }
-  pb.brush({ mat: null });
-}
 function placeOrn() {
   const R2 = rng(PORT ? 7272 : 7171), out = (
     /** @type {{kind:string,x:number,y:number}[]} */
     []
   );
-  for (const [th, f4] of [[0.5, 0.62], [0.7, 0.3]]) {
-    const [x, y] = hemAt(th * Math.PI, f4);
-    out.push({ kind: "bow", x, y });
-  }
-  const kinds = ["red", "cone", "gold", "silver", "red", "cone", "gold", "red", "silver", "cone", "red", "gold", "cone", "silver", "red", "cone", "gold", "silver", "red", "cone"];
+  const kinds = ["gold", "cone", "copper", "champagne", "orange", "cane", "gold", "flake", "copper", "cone", "orange", "champagne", "cane", "gold", "cone", "copper", "orange", "flake", "champagne", "cane"];
   const minD = PORT ? 40 : 38;
   let tries = 0, ki = 0;
   while (ki < kinds.length && tries < 6e3) {
     tries++;
     const th = (0.04 + 0.92 * R2()) * Math.PI, f4 = 0.24 + 0.68 * Math.sqrt(R2()), [x, y] = hemAt(th, f4);
     if (x < 12 || x > W - 12 || y < 24 || y > SPOT.hemY - 8) continue;
-    if (out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.2) < (o.kind === "bow" ? minD * 1.15 : minD))) continue;
+    if (out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.2) < minD)) continue;
     out.push({ kind: kinds[ki++], x, y });
   }
   return out;
@@ -24081,25 +24161,26 @@ function paintGift(pb) {
 function bakeBelow() {
   const t0 = performance.now();
   const back2 = new PixelBuf(W, H), mid = new PixelBuf(W, H), play = new PixelBuf(W, H);
-  paintTreeBelow(back2, mid, play);
+  paintCarpet(mid);
+  const dots = paintFronds(play, mid);
+  paintTreeBelow(back2, mid, play, SPOT.trunkY + Math.round(30 * K), Math.round(26 * K));
   paintFloor(back2);
-  mid.brush({ z: ZB.mid, occ: 0 });
-  paintBranchesBelow(mid, midBranches());
-  play.brush({ z: ZB.needle, occ: 0 });
-  paintBranchesBelow(play, hemBranches());
   const bulbs = paintWire(play);
-  paintGarland(play, 0.4, PORT ? [0.08, 0.5, 0.92] : [0.07, 0.5, 0.93], 16 * K * 1.4);
-  paintGarland(play, 0.74, PORT ? [0.05, 0.35, 0.65, 0.95] : [0.04, 0.33, 0.67, 0.96], 12 * K * 1.4);
-  const sz = PORT ? 0.95 : 1;
+  const sz = PORT ? 0.95 : 1, glints = (
+    /** @type {any[]} */
+    []
+  );
   for (const o of placeOrn()) {
-    if (o.kind === "bow") paintBow(play, Math.round(o.x), Math.round(o.y), Math.round(15 * sz), ZB.flake - 4e-3);
-    else if (o.kind === "cone") paintCone(play, { x: Math.round(o.x), y: Math.round(o.y - 9), len: Math.round(17 * sz), wid: Math.round(12 * sz), frost: false, thread: 3 });
+    const x = Math.round(o.x), y = Math.round(o.y);
+    if (o.kind === "cone") paintCone(play, { x, y: y - 9, len: Math.round(17 * sz), wid: Math.round(12 * sz), frost: false, thread: 3 });
+    else if (o.kind === "cane") paintCane(play, { x, y: y - 10, len: Math.round(20 * sz), rc: 4, hw: 2, dir: hash(x, 5) < 0.5 ? -1 : 1, tilt: (hash(x, 6) - 0.5) * 0.5 });
+    else if (o.kind === "flake") paintFlake(play, { x, y, r: Math.round(10 * sz), rot: hash(x, 7) * 1, hook: 4 }, bulbs, glints, null);
     else paintBall2(
       play,
-      Math.round(o.x),
-      Math.round(o.y),
-      Math.round((9 + hash(Math.round(o.x), 3) * 2) * sz),
-      /** @type {'red'|'gold'|'silver'} */
+      x,
+      y,
+      Math.round((10 + hash(x, 3) * 2) * sz),
+      /** @type {'gold'|'copper'|'champagne'|'orange'} */
       o.kind
     );
   }
@@ -24115,7 +24196,7 @@ function bakeBelow() {
   }
   lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back2.toLayer("bback", ZB.back, [1, 1], 0, H), mid.toLayer("bmid", ZB.mid, [1, 1], 0, H), play.toLayer("bplay", 0.45, [1, 1], 0, H)];
-  return { layers, bulbs, lights, spot: SPOT, ms: performance.now() - t0 };
+  return { layers, bulbs, lights, spot: SPOT, dots, ms: performance.now() - t0 };
 }
 
 // light.js

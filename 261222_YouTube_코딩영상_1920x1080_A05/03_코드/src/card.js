@@ -23,6 +23,8 @@
 //         ?hit=<초> 가운데 볼을 튕긴 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이: 0.8 올라옴 · 2.3 "hi" · 5.1 뛰어내리는 중 · 8 아래 장면)
 // v-1.15: 산타가 가운데 볼 바로 위(볼 걸이가 달린 가지 솔잎)에서 나옴, 볼이 출렁이면 같이 출렁임(createHi swing). 아래 장면은 사용자가 준 사진 구도로
 //         (빨강·금·은 볼·솔방울·리본·금 구슬 줄로 꾸민 트리 아랫단, 헤링본 마루, 크림색 금 눈송이 상자 + 빨간 새틴 리본)
+// v-1.16: 아래 장면 솔잎을 위에서 본 깃털 가지 4층으로 겹쳐 입체로, 장식은 기본 화면에 있는 것만(금·구리·샴페인·주황 볼, 솔방울, 캔디케인,
+//         눈송이, 전구 줄). 엔진 그림자 지도가 아래 장면에서 위 화면 맨 아래 줄을 늘여 읽던 것(세로 줄무늬)을 고침(engine/gfx/passes/sun.js belowMap)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';

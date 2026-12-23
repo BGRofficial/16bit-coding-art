@@ -30,12 +30,15 @@ export const SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 let KEEP = null;
 /** 버퍼 위 여백(도트). 움직이는 장식(v1.4)은 화면 위·아래로 여백이 있는 긴 버퍼에 그린다: 끌어 내리거나 튀어 오르면 화면 밖에 잘렸던 곳이 보인다 */
 let OY = 0;
+/** 아래 장면에서 경계 가지를 몇 줄까지 그릴지 (그 위 SEAM.fade줄은 점점 성기게). 기본 화면은 끝 없음 */
+const SEAM = { clip: Infinity, fade: 1 };
 export const PAD = { top: 64, bottom: 48 };
 /** 도트 하나 (면 방향·깊이 함께). x·y는 화면 도트, 버퍼에는 y + OY 줄에 쓴다 @param {PixelBuf} pb */
 function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (undefined)) {
   x = Math.round(x); y = Math.round(y);
   const by = y + OY;
   if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
+  if (by >= SEAM.clip - SEAM.fade && (by >= SEAM.clip || hash(x, by) < (by - SEAM.clip + SEAM.fade) / SEAM.fade)) return;
   const b = /** @type {any} */ ({ nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) });
   if (z !== undefined) b.z = z === ZB.needleFront && KEEP && y >= 0 && y < H && KEEP[y * W + x] ? ZB.needle : z;
   pb.brush(b); pb.put(x, by, c);
@@ -43,7 +46,7 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (u
 
 // =====================================================================================================
 // 장식 볼: [가운데 x, y, 반지름, 재질, 고리 길이]
-const BALL_C = {
+export const BALL_C = {
   gold: { kind: 'glossy', base: 0xae8c48, hi: 0xc4a462, lo: 0x6e5226 },
   copper: { kind: 'glossy', base: 0x8c4a22, hi: 0xa86430, lo: 0x4a2412 },
   champagne: { kind: 'matte', base: 0xb4a088, hi: 0xb9a58d, lo: 0xae9a82 },
@@ -407,12 +410,13 @@ const FLAKES_PORT = [
 export const FLAKES = PORT ? FLAKES_PORT : FLAKES_LAND;
 const FLAKE_C = { body: 0xd6dce2, edge: 0xaab4be, tip: 0xf0f3f5, thread: 0xa2aab2 };
 const MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
-/** @param {PixelBuf} pb @param {typeof FLAKES[number]} f @param {{cx:number,cy:number,tier:number}[]} bulbs @param {any[]} out */
-function paintFlake(pb, f, bulbs, out) {
+/** @param {PixelBuf} pb @param {{x:number,y:number,r:number,rot:number,hook:number}} f @param {{cx:number,cy:number,tier:number}[]} bulbs @param {any[]} out
+ * @param {Uint8Array|null} [keep] 비워 둘 전구 자리 (기본 = 기본 화면 KEEP, 아래 장면은 null) */
+export function paintFlake(pb, f, bulbs, out, keep = KEEP) {
   const done = new Set();
   const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c, /** @type {number} */ nx, /** @type {number} */ ny) => {
     x = Math.round(x); y = Math.round(y);
-    if (x < 0 || y < 0 || x >= W || y >= H || (KEEP && KEEP[y * W + x])) return;    // 전구 자리는 비운다(전구가 보이게)
+    if (x < 0 || y < 0 || x >= W || y >= H || (keep && keep[y * W + x])) return;    // 전구 자리는 비운다(전구가 보이게)
     done.add(y * W + x);
     dot(pb, x, y, c, nx, ny, ZB.flake);
   };
@@ -598,7 +602,7 @@ function canePath(c) {
 }
 /** 캔디케인 하나: J자(갈고리가 가지 줄기에 걸림), 빨강·흰 줄이 비스듬히 감김. 단면은 둥근 막대(면 방향이 가로로 돌아감)
  * @param {PixelBuf} pb @param {Cane} c */
-function paintCane(pb, c) {
+export function paintCane(pb, c) {
   const P = canePath(c);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
@@ -864,14 +868,17 @@ export function bakeTree() {
 // =====================================================================================================
 // 카드판 v-1.14: 그림 아래로 이어지는 곳. 가운데 볼을 튕기면 화면이 아래로 내려가는데(card_below.js), 기본 화면 아래 끝에서 잘려 있던
 // 가지·볼·뒤 바탕을 같은 씨앗·같은 셈으로 다시 그려 경계에서 그대로 이어지게 한다. 버퍼 0줄 = 화면 H줄. 볼·걸린 가지는 제자리(D 0) 모습
-/** @param {PixelBuf} back @param {PixelBuf} mid @param {PixelBuf} play (모두 너비 W) */
-export function paintTreeBelow(back, mid, play) {
+/** @param {PixelBuf} back @param {PixelBuf} mid @param {PixelBuf} play (모두 너비 W)
+ * @param {number} [clip] 가지를 이 줄까지만 (v-1.16: 그 아래는 card_below.js의 위에서 본 가지 층) @param {number} [fade] 끝 몇 줄을 성기게 */
+export function paintTreeBelow(back, mid, play, clip = Infinity, fade = 1) {
   paintBack(back, H);
+  SEAM.clip = clip; SEAM.fade = fade;
   // 아래 끝 가까이 오는 가지만 (솔잎·끝 다발이 줄기에서 70도트 안쪽까지 뻗는다)
   const near = (/** @type {Branch} */ br) => Math.max(...br.pts.map((p) => p[1])) + 70 * (br.len ?? 1) >= H;
   OY = -H;
   mid.brush({ z: ZB.mid, occ: 0 }); play.brush({ z: ZB.needle, occ: 0 });
   for (const br of [...BRANCHES, ...FILLED]) if (near(br)) paintBranch(br.layer === 'mid' ? mid : play, br);
+  SEAM.clip = Infinity;
   BALLS.forEach((b) => { if (b.y + b.r >= H) paintBall(play, b); });
   OY = 0;
   // 볼 그늘 (applyShade와 같은 셈, 볼은 제자리)

@@ -345,7 +345,7 @@ float solidAt(ivec2 q, ivec2 hi) {
   else q = clamp(q, ivec2(0), hi);
   float z = texelFetch(u_gAux, q, 0).r, a = texelFetch(u_gAlbedo, q, 0).a;
   if (!(${SOLID_Z} && a >= 0.5)) return 0.0;
-  if (u_mapRect.z >= 0 && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
+  if (u_mapRect.z >= 0 && q.y + u_mapRect.y <= u_mapRect.w && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
   return a;
 }
 void main() {
@@ -437,6 +437,13 @@ float cloudCookie(vec2 lp, vec2 par, bool behind, int c) {
   return 1.0 - u_cookie.y * (1.0 - lv);
 }
 
+// A tap BELOW the caster map's last row is outside the scene's own play layer: no caster there. (Clamped, the map's
+// last row would be read again for every row under it: a camera that goes below the play layer — a second scene
+// stacked under it in world space — got that row's depth as vertical streaks of shadow down the whole view.
+// [A05 카드판 v-1.16] The other three edges keep the clamp: a scene above or beside the map never reads past it
+// downward, and the last row of a play layer holds no solid in practice.)
+bool belowMap(ivec2 q) { return q.y + u_mapRect.y > u_mapRect.w; }
+
 // One caster of the depth-offset shadow: depth zo at t px toward the light → 0..1 (far-end ramp included).
 float occl(float zo, float z, float t, bool solid) {
   float gap = z - max(zo, u_clampZ);                       // front decoration casts like an actor would
@@ -464,7 +471,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
     ivec2 q = ip + ivec2(floor(u_toLight * t + 0.5));
     if (hasMap) {
       // the scene's own casters, at the tap's world position (the same at every camera) …
-      float zm = texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+      float zm = belowMap(q) ? 0.0 : texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
       sh = max(sh, occl(zm, z, t, solid));
       // … and whatever the frame drew there (actors, moving props); nothing outside the buffer. A px that is not the
       // play layer's own is a MOVER: it shades no farther than u_actor px
@@ -481,7 +488,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
 // own from the world mask (exists outside the view too), the frame's from u_occ (inside the buffer only).
 vec2 occAt(ivec2 q, ivec2 hi) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).rg;
-  vec2 o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
+  vec2 o = belowMap(q) ? vec2(0.0) : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
   if (q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).rg);
   return o;
 }
@@ -489,7 +496,7 @@ vec2 occAt(ivec2 q, ivec2 hi) {
 // only within u_actor px.
 float casterAt(ivec2 q, ivec2 hi, float d) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).r;
-  float o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+  float o = belowMap(q) ? 0.0 : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
   if (d <= u_actor && q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).r);
   return o;
 }
@@ -616,7 +623,7 @@ void main() {
   // a slab's own face: a solid the frame drew, or the scene's solid when this pixel IS the scene's pixel (an actor
   // standing in front of a solid is a free receiver)
   bool solid = castOn && texelFetch(u_occ, ip, 0).g > 0.5;
-  if (castOn && !solid && u_mapRect.z >= 0) {
+  if (castOn && !solid && u_mapRect.z >= 0 && !belowMap(ip)) {
     ivec2 rq = clamp(ip + u_mapRect.xy, ivec2(0), u_mapRect.zw);
     float rz = texelFetch(u_map, rq, 0).r;
     // (an object-owned solid is stamped with its own z byte: whatever the frame drew there is that object's face)

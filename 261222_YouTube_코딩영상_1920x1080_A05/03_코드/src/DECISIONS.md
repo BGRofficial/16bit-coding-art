@@ -191,3 +191,21 @@
   and a big bow. Bows needed a near-zero gloss and inward-facing "hole" normals; specular on flat normals had turned
   the loops grey. One oak tone came out pink after palette quantization, so the plank colours carry less red. The
   skirt from v-1.14 is gone (not in the photo); only a dark base peeks out. Light budget during the pan peaks at 15 (landscape) and 16 (portrait, at the limit, no warning).
+- **Card v-1.16 (layered fronds; base-screen ornaments only):** the hem branches of v-1.15 read flat on the phone, so
+  `card_below.js` now draws top-down fir fronds (`fronds()`/`frond()`: a stem, alternating branchlets with needles on
+  both sides, a tip tuft) in four tiers by reach (z .506/.518/.530/.542, at least one z byte apart, ridge .004 nearer)
+  plus a sparse deep tier and a dark `paintCarpet` fill in `bmid` so no black holes show between needles. All dots are
+  collected first with the topmost tier per pixel; a lower-tier dot gets extra AO for each higher tier found up-light
+  of it (offsets up to 11 px), which gives each tier a soft shadow on the next. Needle tone runs ridge-bright,
+  edge/base-dark per frond. Rows near the seam get extra AO (fading over 48 K) so the top-down tree starts in the upper
+  canopy's shade instead of a hard bright edge. The seam branches from `paintTreeBelow` are clipped/faded at
+  `trunkY + 30 K` (tree.js `SEAM`, `dot()` dithers them out) — their long hanging needles otherwise run down the fronds.
+  Ornaments are only the base screen's kinds, painted with tree.js's own `paintCone`/`paintCane`/`paintFlake` and
+  `BALL_C` colours (gold/copper glossy, champagne/orange matte); red/silver balls, bows and bead garlands are gone;
+  the gift box stays (a v-1.14 request, not a tree ornament). Base bake unchanged (`SEAM.clip` defaults to Infinity).
+  ENGINE FIX (`engine/gfx/passes/sun.js`, `belowMap`): the sun's world-space caster map is the base `play` layer
+  (W × H); with the camera at y = H every map tap was clamped to that layer's last row, so its needle depths shaded
+  the below scene in vertical streaks (they vanished with the sun pass off; the layered tiers being deeper than the
+  hem made them obvious). Taps below the map's last row now count as no caster (depth, cast and the frame-dilate
+  mask). Other edges keep the clamp. The base `index.html` and the card's top frame are pixel-identical to v-1.15
+  (diffed in the browser); `dist/index.html` is still not rebuilt. Bake ≈ 0.4–0.5 s in node (v-1.15 0.33 s).
