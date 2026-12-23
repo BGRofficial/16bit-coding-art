@@ -1,160 +1,100 @@
 // @ts-check
-// A05 크리스마스 카드판의 인트로: 검은 화면 → 종이 결이 빛을 받아 서서히 드러남 → 트리 아이콘(사용자가 준 트리 그림을 64도트로 줄인 것)이
-// 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡임 → 트리를 누르면 트리가 0.5초 페이드 아웃 → 픽셀 황금색 MERRY CHRISTMAS가 0.5초 페이드 인,
-// 잠시 머물다 0.5초 페이드 아웃 → 종이가 사라지며 기본 화면(트리 그림)으로 (v-1.6. v-1.5는 글자 → 아이콘이 같이 보이고 누르면 둘 다 사라졌음).
+// A05 크리스마스 카드판의 인트로: 검은 화면 → 눈 내리는 밤하늘이 서서히 밝아짐(별이 하나씩 돋고 눈이 세 겹으로 내림, 아래는 쌓인 눈)
+// → 트리 아이콘(사용자가 준 트리 그림을 48줄로 줄여 다시 찍은 것)이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡임
+// → 트리를 누르면 트리가 0.5초 페이드 아웃 → 금박 손글씨 Merry / Christmas가 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃
+// → 밤하늘이 사라지며 기본 화면(트리 그림)으로 (v-1.8. v-1.5~1.7은 밤하늘 대신 종이 질감, 글씨는 직접 그린 대문자).
 // 그림은 도트 하나 = 기기 픽셀 k개(정수)인 작은 캔버스에 직접 찍고 CSS로 키운다(image-rendering: pixelated). 엔진(pixelcore)은 쓰지 않는다.
-// 모든 그림은 시각 t(초)의 함수: 같은 t면 같은 그림(캡처·시험용 ?introt=).
+// 모든 그림은 시각 t(초)의 함수: 같은 t면 같은 그림(캡처·시험용 ?introt=). 눈송이도 상태 없이 t로 자리를 셈.
 import { clamp, hash, rng, mix } from './period.js';
 
 /** 카드판 버전. 카드 화면(card.html·card.js·card_intro.js, 카드에서 보이는 그림)을 고칠 때만 올린다(v-1.5 → v-1.6 …). 기본 트리 판(v1.x)만 고치면 그대로.
- * v-1.7: 휴대폰 세로면 기본 화면이 세로로 다시 짠 트리 그림(tree.js *_PORT, 가로 그림은 그대로) */
-export const CARD_VERSION = 'v-1.7';
+ * v-1.7: 휴대폰 세로면 기본 화면이 세로로 다시 짠 트리 그림(tree.js *_PORT, 가로 그림은 그대로)
+ * v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨(Norican), 트리 아이콘 64 → 48줄 */
+export const CARD_VERSION = 'v-1.8';
 
-// ---- 글자: 직접 그린 12줄 로마 대문자 (굵은 세로획 2도트, 가는 획 1도트, 세리프) ----
-/** @type {Record<string, string[]>} */
-export const FONT = {
-  M: ['###.......###',
-      '.##.......##.',
-      '.###.....###.',
-      '.#.##...#.##.',
-      '.#.##...#.##.',
-      '.#..##.#..##.',
-      '.#..##.#..##.',
-      '.#...###..##.',
-      '.#...###..##.',
-      '.#....#...##.',
-      '.#........##.',
-      '###......####'],
-  E: ['#########',
-      '.##....##',
-      '.##.....#',
-      '.##......',
-      '.##...#..',
-      '.######..',
-      '.##...#..',
-      '.##......',
-      '.##......',
-      '.##.....#',
-      '.##....##',
-      '#########'],
-  R: ['########..',
-      '.##....##.',
-      '.##.....##',
-      '.##.....##',
-      '.##....##.',
-      '.######...',
-      '.##..##...',
-      '.##...##..',
-      '.##...##..',
-      '.##....##.',
-      '.##....##.',
-      '####....##'],
-  Y: ['###.....###',
-      '.##......#.',
-      '..##....#..',
-      '..##....#..',
-      '...##..#...',
-      '....####...',
-      '....##.....',
-      '....##.....',
-      '....##.....',
-      '....##.....',
-      '....##.....',
-      '...####....'],
-  C: ['...####.#',
-      '.##....##',
-      '##......#',
-      '##......#',
-      '##.......',
-      '##.......',
-      '##.......',
-      '##.......',
-      '##......#',
-      '##......#',
-      '.##....#.',
-      '...####..'],
-  H: ['####...####',
-      '.##.....##.',
-      '.##.....##.',
-      '.##.....##.',
-      '.##.....##.',
-      '.#########.',
-      '.##.....##.',
-      '.##.....##.',
-      '.##.....##.',
-      '.##.....##.',
-      '.##.....##.',
-      '####...####'],
-  I: ['####',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '.##.',
-      '####'],
-  S: ['..#####.#',
-      '.##....##',
-      '##......#',
-      '##.......',
-      '.###.....',
-      '...####..',
-      '......###',
-      '.......##',
-      '#......##',
-      '##.....##',
-      '###...##.',
-      '#.#####..'],
-  T: ['##########',
-      '#...##...#',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '....##....',
-      '...####...'],
-  A: ['.....#.....',
-      '....###....',
-      '....###....',
-      '...#.###...',
-      '...#.###...',
-      '..#...###..',
-      '..#...###..',
-      '.#######...',
-      '.#.....###.',
-      '#......###.',
-      '#.......###',
-      '###...#####']
-};
-export const LINES = ['MERRY', 'CHRISTMAS'];
-const GAP = 2, LEAD = 6;                     // 글자 사이, 줄 사이 (도트)
-
-// ---- 트리 아이콘: 사용자 그림(2048×2048, 투명 바탕)의 불투명 부분을 64줄로 줄여 반을 넘게 덮은 도트만 남김 (v-1.5는 90줄).
-// 트리 속 가는 띠(흰 줄)는 둘레가 거의 다 초록인 칸이면 종이로 남겨 끊기지 않게. 줄마다 '.'·'#' 번갈아 이어진 수 (첫 수는 '.'), 0~8줄은 별
-const TREE_RLE = '22,1,22/22,1,22/21,3,21/18,9,18/19,7,19/20,5,20/20,5,20/20,2,1,2,20/20,1,3,1,20/22,1,22/21,3,21/21,3,21/20,5,20/20,5,20/19,7,19/19,8,18/18,9,18/17,9,19/16,9,2,2,16/15,9,2,4,15/14,8,3,6,14/13,8,2,9,13/14,3,4,7,1,2,14/19,10,16/16,13,16/15,1,1,13,15/14,2,2,13,14/13,4,2,13,13/12,7,2,12,12/11,9,2,12,11/10,11,3,11,10/10,13,4,8,10/14,12,19/13,17,15/12,17,2,2,12/12,16,2,3,12/11,16,2,5,11/10,16,2,7,10/9,15,2,11,8/7,15,3,13,7/6,14,3,16,6/5,13,3,19,5/6,7,5,21,6/15,19,11/10,23,12/9,22,2,3,9/8,22,2,5,8/7,21,2,8,7/6,20,3,10,6/5,18,4,13,5/6,13,5,18,3/2,3,16,22,2/1,43,1/0,45/2,8,2,21,2,8,2/11,8,2,4,1,8,11/10,6,4,5,4,6,10/20,5,20/20,5,20/20,5,20/20,5,20/20,5,20/17,11,17/14,17,14';
-export const TREE = { w: 45, h: 64, star: 9, sx: 22, sy: 4, sr: 4.5 };   // sx, sy: 별 가운데, sr: 별 반지름
-/** 장식 점 7개 (원본 구멍 자리를 줄인 것): 중심, 반지름(도트), 무리(0·1이 번갈아 켜짐) */
+// ---- 트리 아이콘 (48줄): 사용자 그림(투명 바탕)의 불투명 부분을 48줄로 줄여 반을 넘게 덮은 칸 + 장식 구멍은 메움.
+// '#' 초록, '=' 흰 띠(원본의 가는 흰 줄, 줄인 띠 몫이 위아래보다 큰 칸 1도트), '*' 별(작아서 뭉개지므로 손으로 찍음), '.' 빈칸
+const TREE_ROWS = [
+  '................**................',
+  '................**................',
+  '.............********.............',
+  '..............******..............',
+  '...............****...............',
+  '..............**..**..............',
+  '..............*....*..............',
+  '................##................',
+  '................##................',
+  '...............####...............',
+  '...............####...............',
+  '..............######..............',
+  '.............#######..............',
+  '............#######==.............',
+  '............######=###............',
+  '..........#######=######..........',
+  '..........#####==#######..........',
+  '...........====######==...........',
+  '...........############...........',
+  '...........#=##########...........',
+  '..........###=##########..........',
+  '.........#####==#########.........',
+  '........########=#########........',
+  '.......##########===#######.......',
+  '.........==#########=====.........',
+  '.........################.........',
+  '.........#############=##.........',
+  '........############==####........',
+  '.......############=#######.......',
+  '......###########==#########......',
+  '....###########==#############....',
+  '....########===###############....',
+  '......======##############=#......',
+  '.......##################=#.......',
+  '......#################==###......',
+  '.....################==######.....',
+  '....###############==#########....',
+  '...#############===############...',
+  '..#=============################..',
+  '##################################',
+  '##################################',
+  '........######..##..######........',
+  '........####...####...####........',
+  '...............####...............',
+  '...............####...............',
+  '...............####...............',
+  '...............####...............',
+  '...........############...........',
+];
+export const TREE = { w: 34, h: 48, star: 7, ray: { y: 2, l: 13, r: 20, top: 0, c0: 16, c1: 17 } };   // ray: 별 빛줄기 자리 (별 가장 넓은 줄 y의 왼쪽·오른쪽 끝, 맨 위 줄 top의 두 칸 c0·c1)
+/** 장식 점 7개 (원본 구멍 자리를 48줄로 줄인 것): 중심, 반지름(도트), 무리(0·1이 번갈아 켜짐) */
 export const BULBS = [
-  { x: 20.3, y: 17.6, r: 0.85, g: 0 }, { x: 26.9, y: 27.0, r: 0.8, g: 1 }, { x: 16.5, y: 36.5, r: 1.25, g: 0 }, { x: 30.5, y: 39.6, r: 1.25, g: 1 },
-  { x: 22.0, y: 44.8, r: 0.83, g: 0 }, { x: 12.2, y: 48.3, r: 1.22, g: 1 }, { x: 34.2, y: 49.4, r: 0.83, g: 0 },
+  { x: 15.3, y: 13.2, r: 0.62, g: 0 }, { x: 20.2, y: 20.3, r: 0.60, g: 1 }, { x: 12.3, y: 27.4, r: 0.92, g: 0 }, { x: 22.8, y: 29.7, r: 0.91, g: 1 },
+  { x: 16.5, y: 33.7, r: 0.60, g: 0 }, { x: 9.2, y: 36.3, r: 0.91, g: 1 }, { x: 25.7, y: 37.1, r: 0.62, g: 0 },
 ];
 
+// ---- 손글씨 ----
+/** 손글씨 두 줄 (tools/card_script_text.py가 만든 것, 글씨체 Norican · OFL). m = Merry, c = Christmas, '.' = 빈칸 */
+const SCRIPT = {
+  S: { w: 111, h: 39, rows: ['39.2m5.1m64.','38.3m4.2m64.','37.3m4.3m64.','37.3m4.3m64.','36.4m3.4m64.','36.1m1.2m3.4m64.','36.1m1.2m2.1m1.2m11.2m4.2m46.','35.1m2.2m2.1m1.2m5.4m2.2m4.2m4.2m3.1m36.','35.1m2.2m1.1m2.2m4.2m2.1m2.4m2.4m2.2m2.2m36.','34.1m3.3m3.2m3.2m3.1m3.3m3.3m1.2m3.2m36.','34.1m3.3m2.3m3.6m2.3m3.3m2.2m3.2m36.','33.1m4.2m3.3m3.2m1.1m3.1m1.2m2.1m1.2m2.2m3.1m2.1m34.','33.1m4.2m3.3m2.3m4.1m2.1m2.1m2.1m2.3m2.2m1.1m35.','32.1m5.1m4.8m2.2m2.2m1.1m2.7m1.4m36.','31.2m5.1m4.4m2.5m3.3m3.3m1.4m1.2m37.','11.4c14.3m12.1m26.3m37.','8.9c7.2c2.3m38.4m38.','6.4c4.4c5.3c2.1m39.2m1.2m38.','5.3c7.3c5.3c42.1m2.1m39.','4.3c8.4c4.3c20.2c20.3m40.','3.3c9.4c3.4c19.4c13.3c46.','3.3c9.3c4.3c20.3c13.3c47.','2.3c9.2c6.3c36.3c47.','1.3c8.3c6.4c35.4c47.','1.3c6.3c8.3c10.2c24.3c48.','1.3c17.3c4.2c3.3c16.4c4.3c12.1c6.1c11.2c7.4c4.','1.3c17.3c2.5c2.3c7.3c4.5c3.9c1.2c3.4c3.4c7.7c4.5c4.','4c16.4c1.6c2.7c3.3c4.4c5.3c5.3c2.5c2.5c5.3c2.3c4.4c6.','4c16.3c1.2c1.3c5.5c2.3c4.4c6.3c5.3c1.2c1.3c1.2c1.3c4.3c3.3c4.3c7.','4c16.4c3.3c4.5c3.3c4.4c6.3c4.6c2.5c2.3c3.3c4.3c4.4c6.','4c16.4c3.3c3.2c1.3c3.3c5.4c4.4c4.5c3.4c3.3c2.3c5.3c4.5c5.','4c15.4c4.2c3.2c1.3c4.3c4.6c3.3c5.4c3.4c4.3c2.3c5.2c5.6c4.','4c14.4c5.2c2.2c2.3c3.3c4.2c1.5c2.3c5.4c3.4c4.3c1.4c4.3c4.7c2.2c','1.4c12.5c5.2c1.2c3.2c3.4c3.2c3.9c4.4c4.4c3.3c2.3c5.3c3.2c2.4c1.2c1.','1.5c9.7c4.6c2.3c2.5c2.2c4.9c2.6c3.4c4.3c1.5c3.4c2.2c4.5c2.','2.5c6.4c1.3c5.5c3.3c1.2c1.3c1.3c5.3c1.4c1.6c4.4c4.9c2.8c5.4c3.','3.12c3.3c5.4c4.5c2.7c4.3c2.6c2.3c4.3c4.5c1.7c1.4c1.2c4.3c4.','4.10c4.3c5.2c6.3c4.3c3.6c5.4c3.3c4.3c4.3c4.4c3.3c3.6c6.','5.6c100.'] },
+  L: { w: 190, h: 67, rows: ['68.1m10.2m109.','66.3m8.4m109.','65.4m7.5m109.','64.5m7.4m110.','64.5m6.5m110.','63.6m6.5m110.','63.6m5.6m110.','62.7m5.1m1.4m110.','62.7m4.2m1.4m110.','61.2m1.5m4.1m2.3m111.','61.2m1.5m3.2m1.4m20.1m10.1m79.','60.2m2.5m3.1m2.4m18.4m7.3m79.','60.2m2.4m3.2m2.4m10.4m4.3m7.4m79.','59.2m3.4m3.1m3.4m8.8m2.3m7.4m7.3m5.3m61.','59.2m3.4m2.2m3.4m7.3m3.3m2.8m3.7m3.3m5.3m61.','58.3m3.4m1.2m3.4m7.3m4.3m4.5m5.6m2.4m4.4m61.','58.2m4.4m1.1m4.4m6.4m4.3m3.6m5.5m3.3m5.3m62.','58.2m4.6m4.4m6.4m4.2m3.6m5.6m3.3m5.3m62.','57.2m5.5m5.4m5.10m3.2m1.4m4.2m1.3m3.4m5.3m62.','57.2m5.5m5.4m5.4m2.2m5.1m2.3m4.2m2.3m3.4m4.3m4.1m58.','56.2m6.4m6.4m4.4m9.2m2.3m3.2m2.3m3.4m5.3m2.3m58.','56.2m6.4m6.4m3.5m8.2m2.3m3.2m3.3m2.5m5.3m1.3m59.','55.2m7.3m7.4m2.7m5.3m3.3m2.2m3.4m1.6m3.8m60.','54.3m7.3m7.7m2.4m4.3m4.6m4.20m62.','53.3m8.2m8.6m4.8m6.5m5.5m2.7m1.4m63.','51.4m9.2m8.5m6.6m7.3m7.4m4.4m3.3m64.','20.4c25.5m21.2m44.5m64.','15.12c21.5m67.6m64.','13.15c13.4c3.4m66.3m2.2m65.','11.8c4.6c11.5c3.3m66.3m2.3m65.','10.6c8.6c9.6c71.3m3.2m66.','9.5c11.6c8.5c72.2m3.2m67.','8.5c12.6c8.5c36.1c35.3m1.2m68.','7.5c13.7c6.6c34.5c34.4m69.','6.5c15.6c6.6c33.6c24.4c79.','5.5c16.6c6.5c34.6c23.4c80.','4.5c17.5c7.5c34.6c22.5c80.','4.5c16.5c7.6c34.5c23.5c80.','3.5c15.5c9.6c35.2c24.5c81.','3.5c13.5c11.5c62.5c81.','2.5c12.5c13.5c61.6c81.','2.5c11.5c13.6c17.3c41.5c82.','1.6c10.4c15.5c17.4c41.5c82.','1.5c11.2c17.5c16.5c28.5c7.6c70.5c7.','1.5c30.5c5.6c4.6c25.8c6.14c11.5c8.5c14.9c9.8c6.','1.5c29.6c4.7c4.5c13.5c7.9c4.15c2.5c4.6c6.7c12.11c8.8c7.','6c29.5c3.9c5.7c1.3c6.4c7.8c8.6c8.5c4.8c4.9c9.5c3.5c7.8c8.','6c29.5c2.10c5.11c5.5c7.5c11.6c8.5c3.9c3.10c8.5c4.5c6.5c12.','6c28.6c1.11c7.9c5.5c6.6c11.5c8.6c2.10c2.11c6.5c6.5c6.5c12.','6c28.9c4.5c8.7c5.6c6.6c11.5c8.5c2.3c3.4c2.3c3.6c5.5c7.4c7.6c11.','6c28.8c5.4c8.8c5.5c7.7c9.6c8.5c1.3c4.4c1.3c5.5c5.5c6.5c7.7c10.','6c28.7c6.4c7.9c5.5c8.7c8.6c7.9c4.5c1.2c6.4c5.5c7.5c7.7c10.','6c27.7c6.5c6.3c1.5c6.5c8.8c7.5c8.8c5.8c5.5c4.5c8.5c8.8c8.','6c27.6c7.4c6.3c2.5c5.5c8.10c6.5c8.7c6.7c6.5c4.5c8.4c8.10c7.','7c26.6c7.4c5.3c2.5c6.5c8.11c4.6c8.7c6.6c7.5c3.5c8.5c7.11c6.1c','1.6c25.6c8.4c4.3c3.5c6.5c7.3c1.8c4.6c7.7c6.7c6.5c4.5c8.5c6.3c1.9c4.2c','1.6c24.7c8.3c4.3c3.5c6.6c6.3c3.7c3.6c8.7c6.7c6.5c3.6c8.5c5.3c3.8c3.3c','1.7c21.9c7.4c3.3c4.5c4.7c6.3c4.7c2.7c7.8c6.6c7.5c2.7c8.5c4.3c5.7c1.4c1.','1.8c19.9c8.4c2.3c5.4c4.8c5.3c6.15c5.9c6.7c6.5c2.8c7.6c3.3c7.5c1.4c2.','2.8c16.5c1.5c8.4c1.4c4.5c3.9c4.3c7.15c4.10c6.6c7.5c1.9c6.7c2.4c7.9c3.','2.9c13.5c2.6c7.9c5.5c2.4c1.5c3.4c8.7c1.6c3.10c7.6c7.15c5.13c9.7c4.','3.10c8.7c3.5c8.8c6.5c1.4c2.5c1.6c8.6c2.12c1.6c7.6c6.9c1.7c2.3c1.12c8.5c6.','4.22c5.5c8.7c7.8c4.8c1.4c7.4c4.11c2.6c6.6c7.7c3.11c2.8c1.3c8.4c7.','5.20c6.5c8.6c8.7c5.7c2.5c5.4c6.8c4.5c7.6c7.6c5.9c3.7c2.5c4.5c8.','6.17c7.5c9.4c10.6c6.6c4.11c8.7c5.5c7.6c7.5c6.8c4.5c5.11c10.','8.13c23.3c12.3c9.3c8.7c11.4c33.2c9.5c7.3c8.7c12.','11.6c173.'] },
+};
+
 // ---- 색 ----
-// 종이: 빛이 없는 검정 → 따뜻한 상아색 17단 (빛 받은 양으로 고르고 4×4 바이어 무늬로 섞음)
-const PAPER = [0x000000, 0x0b0806, 0x17110b, 0x241a11, 0x332518, 0x443220, 0x57412b, 0x6b5237, 0x806445, 0x957754, 0xa98a65, 0xbc9e78, 0xccb08b, 0xdac19e, 0xe6d1b1, 0xf0dfc3, 0xf8ecd6];
-// 금박: 그림자 → 빛 (마지막은 반짝 띠)
+// 밤하늘: 위(깊은 남색) → 아래(지평선 쪽 조금 밝은 남색) 12단, 4×4 바이어 무늬로 섞음
+const SKY = [0x020309, 0x04060f, 0x060915, 0x080c1b, 0x0a0f22, 0x0c1329, 0x0f1730, 0x121b38, 0x151f40, 0x192448, 0x1d2950, 0x222f59];
+// 쌓인 눈: 그늘 → 달빛 받은 윗면
+const GROUND = [0x2a3452, 0x36415f, 0x435072, 0x536287, 0x66769c, 0x7d8db2, 0x98a8ca, 0xb9c6e2, 0xdde5f5];
+const STAR = [0x3a4670, 0x6f7eab, 0xb3c0e6, 0xf4f7ff];
+const SNOW = { far: 0x56648c, mid: 0xa3b1d6, near: 0xf0f4ff, nearEdge: 0xb8c4e2 };
+// 금박: 그림자 → 빛 (마지막은 반짝)
 const GOLD = [0x4a2e0c, 0x7a5418, 0xa77a26, 0xc9993a, 0xe3bb57, 0xf2d47e, 0xfbe9ae, 0xfff8e0];
-// 트리 초록 (원본 #1B4129 = 3번째)
-const GREEN = [0x0c1d12, 0x132d1c, 0x1b4129, 0x24533a, 0x2f6648];
+const GLOW = 0x6a4a18;                              // 금박 둘레 은은한 빛
+// 트리 초록 (원본 #1B4129 = 3번째), 흰 띠, 꼭대기 눈
+const GREEN = [0x0c1d12, 0x132d1c, 0x1b4129, 0x24533a, 0x2f6648, 0x3e7d58];
+const GARL = [0xa9a392, 0xddd6c3, 0xf7f2e4];
+const SNOWCAP = [0xb8c4e2, 0xe6edfa];
 const BULB_ON = [0xffd04a, 0xffe9a0, 0xfffbe6];   // 테두리 → 속
+const BULB_OFF = 0xb3aa94;                          // 꺼진 전구 (원본 그림의 흰 구멍처럼 옅은 상아색)
+const WARM = 0x5a4220;                              // 트리 뒤 따뜻한 빛
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const bay = (/** @type {number} */ x, /** @type {number} */ y) => BAYER[(y & 3) * 4 + (x & 3)];
 
@@ -163,17 +103,19 @@ export const FADE = 0.5;
 /** 때 (초) */
 export const TL = {
   black: 0.5,                 // 처음 검은 화면
-  paper: [0.5, 3.4],          // 종이에 빛이 번져 오는 동안 (오른쪽 위부터)
+  sky: [0.5, 2.6],            // 밤하늘이 검정에서 밝아지는 동안
+  stars: [0.8, 2.8],          // 별이 하나씩 돋는 동안
+  snow: [0.9, 2.4],           // 눈이 짙어지는 동안
   icon: 3.0,                  // 트리 아이콘 페이드 인 시작 (FADE초)
   ready: 3.5,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
   star: 3.5, blink: 3.8,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
   hint: 6.0,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
   // ↓ 누른 뒤 지난 초(enter) 기준
   iconOut: 0,                 // 트리 아이콘 페이드 아웃 (장식 점은 다 켜진 채)
-  text: 0.5,                  // 그다음 금박 MERRY CHRISTMAS 페이드 인
+  text: 0.5,                  // 그다음 금박 손글씨 페이드 인
   shine: 1.1,                 // 글씨에 반짝 띠가 한 번 지나감 (1초)
   textOut: 2.6,               // 글씨 페이드 아웃
-  paperOut: 3.1,              // 종이가 FADE초에 걸쳐 투명해지며 아래 기본 화면 (card.js)
+  skyOut: 3.1,                // 밤하늘이 FADE초에 걸쳐 투명해지며 아래 기본 화면 (card.js)
   enter: 3.6,                 // 누른 뒤 인트로가 다 사라지는 때
 };
 export const BLINK = { half: 1.2, fade: 0.18 };   // 장식 점: 한 무리가 켜져 있는 시간, 바뀌는 페이드
@@ -181,94 +123,104 @@ export const BLINK = { half: 1.2, fade: 0.18 };   // 장식 점: 한 무리가 �
 /** 0~1 → 0~1 부드럽게 */
 const ease = (/** @type {number} */ x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 const rgba = (/** @type {number} */ c) => 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255);   // 0xRRGGBB → 리틀엔디언 ABGR
+const abgr2rgb = (/** @type {number} */ c) => ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255);
+/** 색을 f배 (0~1) 어둡게 @param {number} c @param {number} f */
+const dim = (c, f) => mix(0, c, f);
 
-function decodeTree() {
-  const rows = TREE_RLE.split('/'), m = new Uint8Array(TREE.w * TREE.h);
-  rows.forEach((row, y) => { let x = 0, on = 0; for (const n of row.split(',').map(Number)) { if (on) m.fill(1, y * TREE.w + x, y * TREE.w + x + n); x += n; on ^= 1; } });
-  return m;
-}
+/** '<수><글자>' 반복 → 한 줄 문자열 @param {string} s */
+const unrle = (s) => s.replace(/(\d+)(\D)/g, (_, n, ch) => ch.repeat(Number(n)));
 
-/** 값 잡음 (격자 위 해시를 부드럽게 이음) @param {number} x @param {number} y @param {number} seed */
-function vnoise(x, y, seed) {
-  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
-  const h = (/** @type {number} */ i, /** @type {number} */ j) => hash(Math.imul(i, 73856093) ^ Math.imul(j, 19349663), seed);
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+/** 값 잡음 (1차원, 격자 위 해시를 부드럽게 이음) @param {number} x @param {number} seed */
+function vnoise1(x, seed) {
+  const xi = Math.floor(x), f = x - xi, u = f * f * (3 - 2 * f);
+  return hash(xi, seed) * (1 - u) + hash(xi + 1, seed) * u;
 }
 
 /**
- * 크기 lw×lh 도트의 인트로 그림을 미리 계산해 둔다 (종이 결·빛, 글자·트리 자리)
+ * 크기 lw×lh 도트의 인트로 그림을 미리 계산해 둔다 (밤하늘·쌓인 눈·별·눈송이, 글자·트리 자리)
  * @param {number} lw @param {number} lh
  */
 export function createPainter(lw, lh) {
-  const N = lw * lh, R = rng(1225);
-  // ---- 종이: 높이(결) → 면 방향 → 오른쪽 위 낮은 빛. 섬유 결은 짧은 선, 고운 입자, 큰 굴곡 ----
-  const hgt = new Float32Array(N), alb = new Float32Array(N).fill(1);
+  const N = lw * lh;
+  // ---- 쌓인 눈: 화면 아래 낮은 언덕 (높이 6~7 %) ----
+  const gh = Math.max(5, Math.round(lh * 0.065)), amp = Math.max(2, lh * 0.022);
+  const groundY = new Int16Array(lw);
+  for (let x = 0; x < lw; x++) groundY[x] = Math.round(lh - gh - amp * ((vnoise1(x / 46, 31) - 0.5) * 2 + 0.45 * (vnoise1(x / 13, 32) - 0.5)));
+  // ---- 다 밝은 바탕(하늘 + 쌓인 눈)을 한 번 찍어 둠 ----
+  const full = new Uint32Array(N);
   for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
-    const i = y * lw + x;
-    hgt[i] = 0.5 * vnoise(x / 30, y / 30, 11) + 0.22 * vnoise(x / 7, y / 7, 12) + 0.16 * hash(i, 13);
-    alb[i] = 0.97 + 0.04 * (vnoise(x / 16, y / 16, 14) - 0.5) + 0.025 * (hash(i, 15) - 0.5);
-  }
-  const fibers = Math.round(N / 70);
-  for (let f = 0; f < fibers; f++) {                 // 섬유: 4~14도트 짧은 선 (아주 조금 솟고, 몇 개는 조금 어두움)
-    let x = R() * lw, y = R() * lh; const a = R() * Math.PI, len = 4 + R() * 10, up = 0.12 + 0.12 * R(), dark = R() < 0.12;
-    for (let s = 0; s < len; s++) {
-      const xi = Math.round(x), yi = Math.round(y);
-      if (xi >= 0 && yi >= 0 && xi < lw && yi < lh) { const i = yi * lw + xi; hgt[i] += up; if (dark) alb[i] -= 0.035; }
-      x += Math.cos(a); y += Math.sin(a) + (R() - 0.5) * 0.4;
+    const i = y * lw + x, g = groundY[x];
+    let c;
+    if (y < g) {
+      const v = y / Math.max(1, g);                                 // 0 위 → 1 지평선
+      const lv = 1.2 + 7.2 * v ** 1.6 + 2.2 * Math.max(0, v - 0.78) / 0.22 + 0.7 * (vnoise1(x / 37 + y / 61, 33) - 0.5);
+      c = SKY[clamp(Math.floor(lv + bay(x, y)), 0, SKY.length - 1)];
+    } else {
+      const d = y - g;                                              // 윗면에서 깊이
+      const lv = d === 0 ? 8 : d === 1 ? 7 : 6.4 - 4.8 * Math.min(1, (d - 2) / Math.max(1, lh - g - 2)) + 0.8 * (vnoise1(x / 9, 34) - 0.5);
+      c = GROUND[clamp(Math.floor(lv + (d > 1 ? bay(x, y) : 0)), 0, GROUND.length - 1)];
     }
+    full[i] = rgba(c);
   }
-  // 빛: 오른쪽 위에서 낮게 (결이 보이게), 오른쪽 위에 둥근 빛 웅덩이(사진처럼), 모서리는 어둡게
-  const L = [0.55, -0.45, 0.70], Ln = Math.hypot(L[0], L[1], L[2]);
-  const lx = L[0] / Ln, ly = L[1] / Ln, lz = L[2] / Ln;
-  const base = new Float32Array(N), delay = new Float32Array(N);
-  const cx = lw * 0.74, cy = lh * 0.16, sig = Math.max(lw, lh) * 0.62, diag = Math.hypot(lw, lh);
-  for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
-    const i = y * lw + x;
-    const hx = (hgt[y * lw + Math.min(lw - 1, x + 1)] - hgt[y * lw + Math.max(0, x - 1)]) * 0.5;
-    const hy = (hgt[Math.min(lh - 1, y + 1) * lw + x] - hgt[Math.max(0, y - 1) * lw + x]) * 0.5;
-    const nx = -hx * 1.1, ny = -hy * 1.1, nl = Math.hypot(nx, ny, 1);
-    const dif = Math.max(0, (nx * lx + ny * ly + lz) / nl) / lz;
-    const spot = Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * sig * sig));
-    const vig = 1 - 0.35 * Math.pow(Math.hypot((x / lw - 0.5) * 2, (y / lh - 0.5) * 2) / Math.SQRT2, 2.2);
-    base[i] = alb[i] * dif * (0.30 + 0.80 * spot) * vig;            // 0.2 ~ 1.05 쯤
-    delay[i] = Math.hypot(x - lw * 1.05, y + lh * 0.1) / diag;     // 빛이 오른쪽 위에서 번져 옴 (0.1 ~ 1.1)
+  // ---- 별: 하늘 위쪽에 더 많이, 몇 개만 밝음 ----
+  const R = rng(1225);
+  /** @type {{x:number,y:number,lv:number,w:number,ph:number,t0:number}[]} */ const stars = [];
+  const nStar = Math.round(N / 300);
+  for (let s = 0; s < nStar * 3 && stars.length < nStar; s++) {
+    const x = Math.floor(R() * lw), y = Math.floor(R() * lh), r = R();
+    if (y >= groundY[x] - 3 || R() > 1 - 0.75 * y / lh) continue;   // 아래로 갈수록 드묾
+    stars.push({ x, y, lv: r < 0.06 ? 3 : r < 0.3 ? 2 : r < 0.65 ? 1 : 0, w: 0.8 + R() * 2.6, ph: R() * 6.283, t0: TL.stars[0] + R() * (TL.stars[1] - TL.stars[0]) });
   }
-  // ---- 자리: 글자 두 줄 + 트리, 화면 가운데에 한 덩어리 ----
-  const lineW = LINES.map((ln) => [...ln].reduce((s, c) => s + FONT[c][0].length + GAP, -GAP));
-  // 트리와 글씨는 따로 나오므로 둘 다 화면 가운데(조금 위)
-  const top = Math.max(2, Math.round((lh - (24 + LEAD)) / 2 - lh * 0.03));
-  /** @type {{x:number,y:number,row:number,letter:number,edge:number}[]} */ const text = [];
+  // ---- 눈송이: 세 겹 (먼 것 1도트 어둡고 느림, 가운데 1도트, 가까운 것 2×2 빠름·글씨·트리 앞) ----
+  const layer = (/** @type {number} */ n, /** @type {number} */ v0, /** @type {number} */ v1, /** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ seed) => {
+    const r = rng(seed);
+    return Array.from({ length: n }, () => ({ x: r() * lw, y: r() * (lh + 6), v: v0 + r() * (v1 - v0), a: a0 + r() * (a1 - a0), w: 0.4 + r() * 0.9, ph: r() * 6.283 }));
+  };
+  const snow = { far: layer(Math.round(N / 190), 4, 7, 0.6, 1.6, 41), mid: layer(Math.round(N / 420), 8, 13, 1.5, 3.2, 42), near: layer(Math.max(6, Math.round(N / 1500)), 15, 22, 2.5, 5, 43) };
+
+  // ---- 손글씨: 화면이 넓으면 큰 것(L), 좁으면 작은 것(S). 화면 가운데(조금 위) ----
+  const S = lw >= 200 && lh >= 120 ? SCRIPT.L : SCRIPT.S;
+  const sx0 = Math.round((lw - S.w) / 2), sy0 = Math.max(2, Math.round((lh - S.h) / 2 - lh * 0.04));
+  /** @type {{x:number,y:number,v:number,edge:number,grain:number,glint:number}[]} */ const text = [];
   const isText = new Uint8Array(N);
-  let letter = 0;
-  LINES.forEach((ln, li) => {
-    let x = Math.round((lw - lineW[li]) / 2); const y0 = top + li * (12 + LEAD);
-    for (const ch of ln) {
-      const g = FONT[ch];
-      for (let r = 0; r < 12; r++) for (let c = 0; c < g[r].length; c++) if (g[r][c] === '#') {
-        const X = x + c, Y = y0 + r; if (X < 0 || X >= lw || Y < 0 || Y >= lh) continue;
-        text.push({ x: X, y: Y, row: r, letter, edge: 0 }); isText[Y * lw + X] = 1;
-      }
-      x += g[0].length + GAP; letter++;
+  const rowsS = S.rows.map(unrle);
+  // 줄마다 위·아래 끝 (그러데이션은 줄마다 따로)
+  const span = { m: [1e9, -1], c: [1e9, -1] };
+  rowsS.forEach((row, y) => { for (const ch of row) if (ch !== '.') { const s = span[/** @type {'m'|'c'} */ (ch)]; s[0] = Math.min(s[0], y); s[1] = Math.max(s[1], y); } });
+  rowsS.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x]; if (ch === '.') continue;
+      const X = sx0 + x, Y = sy0 + y; if (X < 0 || X >= lw || Y < 0 || Y >= lh) continue;
+      const sp = span[/** @type {'m'|'c'} */ (ch)];
+      text.push({ x: X, y: Y, v: (y - sp[0]) / Math.max(1, sp[1] - sp[0]), edge: 0, grain: hash(Y * lw + X, 51), glint: hash(Y * lw + X, 52) });
+      isText[Y * lw + X] = 1;
     }
   });
-  const tb = { x0: Math.round((lw - lineW[1]) / 2), y0: top, x1: Math.round((lw + lineW[1]) / 2), y1: top + 24 + LEAD };
-  for (const p of text) {                                           // 빛(오른쪽 위)을 향한 가장자리 밝게, 반대쪽 어둡게 → 눌러 찍은 금박
-    const up = p.y > 0 && !isText[(p.y - 1) * lw + p.x], right = p.x < lw - 1 && !isText[p.y * lw + p.x + 1];
-    const dn = p.y < lh - 1 && !isText[(p.y + 1) * lw + p.x], left = p.x > 0 && !isText[p.y * lw + p.x - 1];
+  const tb = { x0: sx0, y0: sy0, x1: sx0 + S.w, y1: sy0 + S.h };
+  for (const p of text) {                                           // 위·오른쪽 가장자리 밝게, 아래·왼쪽 어둡게 → 도톰한 금박
+    const i = p.y * lw + p.x;
+    const up = p.y > 0 && !isText[i - lw], right = p.x < lw - 1 && !isText[i + 1];
+    const dn = p.y < lh - 1 && !isText[i + lw], left = p.x > 0 && !isText[i - 1];
     p.edge = (up || right ? 1 : 0) - (dn || left ? 1 : 0);
   }
-  const tree = decodeTree(), tx = Math.round((lw - TREE.w) / 2), ty = Math.max(2, Math.round((lh - TREE.h) / 2 - lh * 0.03));
-  const isTree = new Uint8Array(N);
-  for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) if (tree[y * TREE.w + x]) {
-    const X = tx + x, Y = ty + y; if (X >= 0 && X < lw && Y >= 0 && Y < lh) isTree[Y * lw + X] = y < TREE.star ? 2 : 1;
+  // 금박 둘레 빛: 글자에서 1·2도트 떨어진 칸
+  /** @type {{i:number,k:number}[]} */ const halo = [];
+  for (let y = Math.max(0, tb.y0 - 2); y < Math.min(lh, tb.y1 + 2); y++) for (let x = Math.max(0, tb.x0 - 2); x < Math.min(lw, tb.x1 + 2); x++) {
+    const i = y * lw + x; if (isText[i]) continue;
+    let d = 9;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= lw || Y >= lh || !isText[Y * lw + X]) continue;
+      d = Math.min(d, Math.max(Math.abs(dx), Math.abs(dy)));
+    }
+    if (d <= 2) halo.push({ i, k: d === 1 ? 0.38 : 0.16 });
   }
-  const treeBox = { x0: tx - 4, y0: ty - 4, x1: tx + TREE.w + 4, y1: ty + TREE.h + 4, cx: tx + TREE.w / 2, cy: ty + TREE.h * 0.55 };
-  const sparkR = rng(77);
-  const sparks = Array.from({ length: 24 }, () => text[Math.floor(sparkR() * text.length)]);   // 금박 위 반짝임 자리
+  const sparkR = rng(77), tops = text.filter((p) => p.edge > 0);
+  const sparks = Array.from({ length: 24 }, () => tops[Math.floor(sparkR() * tops.length)]);   // 금박 위 반짝임 자리 (윗면)
 
-  /** 종이 한 도트의 색 번호 (0~16) @param {number} i @param {number} x @param {number} y @param {number} lit 빛 0~1 */
-  const paperIdx = (i, x, y, lit) => Math.max(0, Math.min(16, Math.floor(base[i] * lit * 15.4 + bay(x, y))));
+  // ---- 트리 아이콘 ----
+  const tx = Math.round((lw - TREE.w) / 2), ty = Math.max(2, Math.round((lh - TREE.h) / 2 - lh * 0.04));
+  const kindAt = (/** @type {number} */ x, /** @type {number} */ y) => (x < 0 || y < 0 || x >= TREE.w || y >= TREE.h ? '.' : TREE_ROWS[y][x]);
+  const treeBox = { x0: tx - 4, y0: ty - 4, x1: tx + TREE.w + 4, y1: ty + TREE.h + 4, cx: tx + TREE.w / 2, cy: ty + TREE.h * 0.55 };
 
   /** 글자(a)·트리 아이콘(b)이 보이는 몫(0~1): 아이콘 0.5초 페이드 인 → (누르면) 아이콘 0.5초 페이드 아웃 → 글자 0.5초 페이드 인 → 머묾 → 글자 0.5초 페이드 아웃
    * @param {number} t @param {number} enter */
@@ -280,80 +232,101 @@ export function createPainter(lw, lh) {
 
   /**
    * t초의 그림을 buf(Uint32, lw×lh, ABGR)에 찍는다
-   * @param {Uint32Array} buf @param {number} t @param {{ enter: number, full?: boolean }} st enter: 누른 뒤 지난 초 (−1 = 아직) · full: 종이가 처음부터 다 밝음 (기본 화면에서 돌아왔을 때)
+   * @param {Uint32Array} buf @param {number} t @param {{ enter: number, full?: boolean }} st enter: 누른 뒤 지난 초 (−1 = 아직) · full: 밤하늘이 처음부터 다 밝음 (기본 화면에서 돌아왔을 때)
    */
   function draw(buf, t, st) {
     const enter = st.enter, { a, b } = alphas(t, enter);
-    const lightT = st.full ? () => 1 : (/** @type {number} */ i) => ease((t - TL.paper[0] - delay[i] * 1.3) / 1.5);
+    const rev = st.full ? 1 : ease((t - TL.sky[0]) / (TL.sky[1] - TL.sky[0]));
+    const snowA = st.full ? 1 : ease((t - TL.snow[0]) / (TL.snow[1] - TL.snow[0]));
     const all = enter >= 0 ? 1 : 0;
+    // 1) 바탕: 다 밝으면 그대로 복사, 밝아지는 중이면 바이어로 흔들며 어둡게
+    if (rev >= 1) buf.set(full);
+    else for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+      const i = y * lw + x, f = clamp((y >= groundY[x] ? rev * rev : rev) + (bay(x, y) - 0.5) * 0.14);   // 쌓인 눈은 조금 늦게
+      buf[i] = f <= 0 ? 0xff000000 : rgba(dim(abgr2rgb(full[i]), f));
+    }
+    // 2) 트리 뒤 따뜻한 빛 (아이콘과 같이, 누르기 전엔 숨 쉬듯, 누르면 잠깐 밝게)
     const hintK = t > TL.hint && enter < 0 ? 0.5 - 0.5 * Math.cos(((t - TL.hint) / 2.4) * Math.PI * 2) : 0;
-    const glowK = (0.10 * hintK + 0.25 * all * ease(enter / 0.3)) * b;
-    // 종이 + 트리 뒤 숨 쉬는 빛 + 글자·트리 그림자(빛 반대쪽 왼쪽 아래 1도트, 글자·아이콘과 같이 페이드)
-    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
-      const i = y * lw + x;
-      let lit = lightT(i);
-      if (glowK > 0) { const d = Math.hypot(x - treeBox.cx, (y - treeBox.cy) * 0.8) / (TREE.h * 0.75); if (d < 1) lit *= 1 + glowK * (1 - d * d); }
-      const k = paperIdx(i, x, y, lit);
-      let c = PAPER[k];
-      const sx = x + 1, sy = y - 1;                                 // 그림자: 오른쪽 위 이웃이 글자·트리면 이 도트는 그늘
-      if (sx < lw && sy >= 0) {
-        const j = sy * lw + sx;
-        if (isText[j] && a > 0) c = mix(c, PAPER[Math.max(0, k - 6)], a);
-        else if (isTree[j] && b > 0) c = mix(c, PAPER[Math.max(0, k - 3)], b);
-      }
-      buf[i] = rgba(c);
-    }
-    // 금박 글자 (종이 위에 a만큼)
-    const shineP = a < 1 ? -1 : (enter - TL.shine) / 1.0;
-    if (a > 0) for (const p of text) {
-      const i = p.y * lw + p.x;
-      let g = p.row < 3 ? 4 : p.row < 6 ? 3 : p.row < 9 ? 3 : 2;   // 위가 밝은 금박 (종이가 밝아 조금 깊은 금색)
-      if ((p.row === 2 || p.row === 5 || p.row === 8) && bay(p.x, p.y) < 0.5) g--;   // 단 사이를 바이어로 섞음
-      g += p.edge;
-      if (shineP >= 0 && shineP <= 1.4) {                            // 비스듬한 반짝 띠가 왼쪽 → 오른쪽
-        const u = (p.x - tb.x0) / (tb.x1 - tb.x0) + (p.y - tb.y0) / (tb.y1 - tb.y0) * 0.22 - (shineP * 1.3 - 0.15);
-        if (Math.abs(u) < 0.025) g = 7; else if (Math.abs(u) < 0.07) g += 2;
-      }
-      const G = GOLD[clamp(g, 0, 7)], k = a * lightT(i);             // 금박도 빛이 닿은 만큼만
-      buf[i] = rgba(k >= 0.999 ? G : mix(abgr2rgb(buf[i]), G, k));
-    }
-    // 금박 위 작은 반짝임 (+ 모양, 0.55초마다 한 곳) — 글자가 다 보일 때만
-    const sp0 = TL.text + FADE;
-    if (enter > sp0 && a >= 1) {
-      const n = Math.floor((enter - sp0) / 0.55), ph = ((enter - sp0) % 0.55) / 0.45;
-      if (ph < 1) {
-        const s = sparks[n % sparks.length], v = Math.sin(ph * Math.PI), arm = v > 0.66 ? 2 : v > 0.25 ? 1 : 0;
-        put(buf, s.x, s.y, GOLD[7], 1);
-        for (let d = 1; d <= arm; d++) { const c = GOLD[d === arm ? 5 : 6]; put(buf, s.x + d, s.y, c, 1); put(buf, s.x - d, s.y, c, 1); put(buf, s.x, s.y + d, c, 1); put(buf, s.x, s.y - d, c, 1); }
+    const glowK = (0.42 + 0.30 * hintK + 0.45 * all * ease(enter / 0.3)) * b * rev;
+    if (glowK > 0.01) {
+      const rx = TREE.h * 0.95, x0 = Math.max(0, Math.floor(treeBox.cx - rx)), x1 = Math.min(lw - 1, Math.ceil(treeBox.cx + rx));
+      const y0 = Math.max(0, Math.floor(treeBox.cy - rx)), y1 = Math.min(lh - 1, Math.ceil(treeBox.cy + rx));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const d = Math.hypot(x - treeBox.cx, (y - treeBox.cy) * 0.85) / rx; if (d >= 1) continue;
+        const k = glowK * (1 - d) ** 2 * 0.9, i = y * lw + x;
+        if (k > bay(x, y) * 0.12) buf[i] = rgba(mix(abgr2rgb(buf[i]), WARM, Math.min(0.85, k)));
       }
     }
-    // 트리 아이콘 (b만큼) — 초록, 빛 쪽(오른쪽·위) 가장자리 밝게. 별은 금박
+    // 3) 별: 하나씩 돋아 반짝임 (밝은 별 몇 개는 가장 밝을 때 열십자)
+    for (const s of stars) {
+      const on = st.full ? 1 : ease((t - s.t0) / 0.35); if (on <= 0) continue;
+      const tw = 0.62 + 0.38 * Math.sin(t * s.w + s.ph), k = on * rev * tw;
+      put(buf, s.x, s.y, STAR[s.lv], k);
+      if (s.lv === 3 && tw > 0.9) { const c = STAR[1], kk = k * (tw - 0.9) * 10; put(buf, s.x + 1, s.y, c, kk); put(buf, s.x - 1, s.y, c, kk); put(buf, s.x, s.y + 1, c, kk); put(buf, s.x, s.y - 1, c, kk); }
+    }
+    // 4) 먼·가운데 눈 (쌓인 눈 속으로 들어가면 안 보임)
+    if (snowA > 0) { flakes(buf, t, snow.far, SNOW.far, snowA * rev, 0, false); flakes(buf, t, snow.mid, SNOW.mid, snowA * rev, 0.4, false); }
+    // 5) 금박 손글씨 (a만큼): 둘레 빛 → 글자. 줄마다 위가 밝은 금, 가장자리, 금가루 결, 반짝이는 낱알, 비스듬한 반짝 띠
+    if (a > 0) {
+      for (const h of halo) buf[h.i] = rgba(mix(abgr2rgb(buf[h.i]), GLOW, h.k * a));
+      const shineP = a < 1 ? -1 : (enter - TL.shine) / 1.0;
+      for (const p of text) {
+        const i = p.y * lw + p.x;
+        let g = 5.2 - p.v * 3.2;                                     // 5.2(위) → 2.0(아래)
+        g = Math.floor(g + bay(p.x, p.y)) + p.edge;
+        if (p.grain < 0.13) g -= 1; else if (p.grain > 0.9) g += 1;   // 금가루 결
+        if (p.glint > 0.93 && Math.sin(t * (2 + p.glint * 30) + p.grain * 40) > 0.75) g = 7;   // 반짝이는 낱알
+        if (shineP >= 0 && shineP <= 1.4) {                          // 반짝 띠가 왼쪽 → 오른쪽
+          const u = (p.x - tb.x0) / (tb.x1 - tb.x0) + (p.y - tb.y0) / (tb.y1 - tb.y0) * 0.22 - (shineP * 1.3 - 0.15);
+          if (Math.abs(u) < 0.022) g = 7; else if (Math.abs(u) < 0.065) g += 2;
+        }
+        const G = GOLD[clamp(g, 0, 7)];
+        buf[i] = rgba(a >= 0.999 ? G : mix(abgr2rgb(buf[i]), G, a));
+      }
+      // 금박 위 작은 반짝임 (+ 모양, 0.55초마다 한 곳) — 글자가 다 보일 때만
+      const sp0 = TL.text + FADE;
+      if (enter > sp0 && a >= 1 && sparks.length) {
+        const n = Math.floor((enter - sp0) / 0.55), ph = ((enter - sp0) % 0.55) / 0.45;
+        if (ph < 1) {
+          const s = sparks[n % sparks.length], v = Math.sin(ph * Math.PI), arm = v > 0.66 ? 2 : v > 0.25 ? 1 : 0;
+          put(buf, s.x, s.y, GOLD[7], 1);
+          for (let d = 1; d <= arm; d++) { const c = GOLD[d === arm ? 5 : 6]; put(buf, s.x + d, s.y, c, 1); put(buf, s.x - d, s.y, c, 1); put(buf, s.x, s.y + d, c, 1); put(buf, s.x, s.y - d, c, 1); }
+        }
+      }
+    }
+    // 6) 트리 아이콘 (b만큼) — 초록(위·오른쪽 가장자리 밝게), 층 끝 윗면에 눈, 흰 띠, 별은 금박
     const twinkle = t < TL.star ? 0 : 0.5 - 0.5 * Math.cos((t - TL.star) * Math.PI * 2 / 2.4);
     if (b > 0) for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) {
+      const kind = TREE_ROWS[y][x]; if (kind === '.') continue;
       const X = tx + x, Y = ty + y; if (X < 0 || Y < 0 || X >= lw || Y >= lh) continue;
-      const i = Y * lw + X, kind = isTree[i];
-      if (!kind) continue;
-      const up = !isTree[i - lw], right = !isTree[i + 1], dn = !isTree[i + lw], left = !isTree[i - 1];
-      const C = kind === 2 ? GOLD[clamp(3 + Math.round(twinkle * 2 + all * 2) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 7)]
-        : GREEN[2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0)];
+      const up = kindAt(x, y - 1) === '.', right = kindAt(x + 1, y) === '.', dn = kindAt(x, y + 1) === '.', left = kindAt(x - 1, y) === '.';
+      let C;
+      if (kind === '*') C = GOLD[clamp(3 + Math.round(twinkle * 2 + all) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 6)];
+      else if (kind === '=') C = GARL[1 + (up ? 1 : 0) - (dn ? 1 : 0)];
+      else if (up && y > TREE.star && y < TREE.h - 8 && (kindAt(x - 1, y - 1) === '.' || kindAt(x + 1, y - 1) === '.') && (kindAt(x - 1, y) !== '.' && kindAt(x + 1, y) !== '.')) C = SNOWCAP[(x + y) % 3 ? 1 : 0];   // 가지 윗면 눈
+      else C = GREEN[2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0) + (y >= TREE.h - 7 ? -1 : 0)];
+      const i = Y * lw + X;
       buf[i] = rgba(b >= 1 ? C : mix(abgr2rgb(buf[i]), C, b));
     }
-    // 별 끝 반짝임 (밝을 때 네 갈래)
+    // 별 빛줄기 (밝을 때 세 갈래: 왼쪽·오른쪽·위)
     if (b > 0 && (twinkle > 0.8 || all)) {
-      const sx = Math.round(tx + TREE.sx), sy = Math.round(ty + TREE.sy), arm = all ? 3 : twinkle > 0.95 ? 2 : 1, R = Math.round(TREE.sr);
-      for (let d = 1; d <= arm; d++) { const c = GOLD[d < arm ? 6 : 5]; put(buf, sx + d + R, sy, c, b); put(buf, sx - d - R, sy, c, b); put(buf, sx, sy - d - R, c, b); }
+      const arm = all ? 3 : twinkle > 0.95 ? 2 : 1, r = TREE.ray, Y = ty + r.y;
+      for (let d = 1; d <= arm; d++) {
+        const c = GOLD[d < arm ? 6 : 5];
+        put(buf, tx + r.l - d, Y, c, b); put(buf, tx + r.r + d, Y, c, b);
+        put(buf, tx + r.c0, ty + r.top - d, c, b * 0.85); put(buf, tx + r.c1, ty + r.top - d, c, b * 0.85);
+      }
     }
-    // 장식 점 = 조명: 두 무리가 번갈아 (꺼지면 원래 그림처럼 종이색 점), 누르면 다 켜짐
+    // 장식 점 = 조명: 두 무리가 번갈아 (꺼지면 옅은 상아색), 누르면 다 켜짐
     if (b > 0) for (const bl of BULBS) {
       const X = tx + bl.x, Y = ty + bl.y;
       const lv = all ? 1 : t < TL.blink ? 0 : bulbLevel(bl.g, t - TL.blink);
-      const rr = Math.max(1.6, bl.r + 0.4), glow = rr + 2.5;
+      const rr = Math.max(1.3, bl.r + 0.35), glow = rr + 2.2;
       for (let y = Math.floor(Y - glow); y <= Y + glow; y++) for (let x = Math.floor(X - glow); x <= X + glow; x++) {
         if (x < 0 || y < 0 || x >= lw || y >= lh) continue;
         const d = Math.hypot(x + 0.5 - X, y + 0.5 - Y), i = y * lw + x;
         if (d <= rr) {
-          const paper = PAPER[paperIdx(i, x, y, lightT(i))];
-          const c = lv <= 0.02 ? paper : mix(paper, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
+          const c = lv <= 0.02 ? BULB_OFF : mix(BULB_OFF, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
           buf[i] = rgba(mix(abgr2rgb(buf[i]), c, b));
         } else if (lv > 0.05) {                                      // 둘레 빛 번짐: 바이어로 섞음
           const k = lv * b * (1 - (d - rr) / (glow - rr)) * 0.55;
@@ -361,10 +334,25 @@ export function createPainter(lw, lh) {
         }
       }
     }
+    // 7) 가까운 눈 (글씨·트리 앞)
+    if (snowA > 0) flakes(buf, t, snow.near, SNOW.near, snowA * rev, 1.2, true);
+  }
+
+  /** 눈송이 한 겹 (t로 자리를 셈: 아래로 v도트/초, 좌우로 a도트 흔들림, 바람 wind도트/초)
+   * @param {Uint32Array} buf @param {number} t @param {{x:number,y:number,v:number,a:number,w:number,ph:number}[]} L @param {number} c @param {number} al @param {number} wind @param {boolean} big */
+  function flakes(buf, t, L, c, al, wind, big) {
+    const H = lh + 6;
+    for (const f of L) {
+      const y = Math.floor(((f.y + f.v * t) % H + H) % H) - 3;
+      const x = Math.floor((((f.x + wind * t + f.a * Math.sin(t * f.w + f.ph)) % lw) + lw) % lw);
+      if (!big) { if (y >= 0 && y < groundY[x]) put(buf, x, y, c, al); continue; }
+      if (y >= groundY[x] + 1) continue;                            // 가까운 눈은 쌓인 눈 윗면까지
+      put(buf, x, y, c, al); put(buf, x + 1, y, SNOW.nearEdge, al * 0.85); put(buf, x, y + 1, SNOW.nearEdge, al * 0.85); put(buf, x + 1, y + 1, SNOW.far, al * 0.7);
+    }
   }
   /** (x, y)에 색 c를 al만큼 @param {Uint32Array} buf @param {number} x @param {number} y @param {number} c @param {number} al */
-  function put(buf, x, y, c, al) { if (x >= 0 && y >= 0 && x < lw && y < lh) { const i = y * lw + x; buf[i] = rgba(al >= 1 ? c : mix(abgr2rgb(buf[i]), c, al)); } }
-  return { lw, lh, draw, treeBox, textBox: tb, count: { text: text.length, fibers } };
+  function put(buf, x, y, c, al) { if (al > 0 && x >= 0 && y >= 0 && x < lw && y < lh) { const i = y * lw + x; buf[i] = rgba(al >= 1 ? c : mix(abgr2rgb(buf[i]), c, al)); } }
+  return { lw, lh, draw, treeBox, textBox: tb, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? 'L' : 'S' } };
 }
 /** 무리 g의 밝기 0~1 (s = 깜빡이기 시작한 뒤 초) @param {number} g @param {number} s */
 export function bulbLevel(g, s) {
@@ -374,4 +362,3 @@ export function bulbLevel(g, s) {
   if (p < 1 + f) return 1 - (p - 1) / f;
   return 0;
 }
-const abgr2rgb = (/** @type {number} */ c) => ((c & 255) << 16) | (c & 0xff00) | ((c >> 16) & 255);

@@ -93,3 +93,21 @@
   same-kind spacing); the dock corner is kept free; the gap shrinks with H and retries at 85 % if nothing fits.
   Re-baking at runtime would mean rebuilding the engine app, so card.js reloads when the stage orientation flips
   (sessionStorage flag skips the intro if the base screen was showing).
+- **Card v-1.8 (night sky):** the paper is gone. The intro background is one pre-rendered buffer (sky: 12 navy tones,
+  top dark → horizon lighter, Bayer-dithered, with a faint value-noise drift; a low snow bank along the bottom), copied
+  each frame once revealed and dimmed per pixel with a little Bayer jitter while it fades up from black (0.5–2.6 s; the
+  snow bank lags as rev²). Stars (N/300, sparser near the ground) pop in one by one (0.8–2.8 s) and twinkle; the
+  brightest flash a 1-dot cross. Snow is stateless: three layers of flakes whose position is a function of t only
+  (fall speed, sway, a little wind for the near layer), so `?introt=` still freezes an exact frame. Far and mid flakes
+  are drawn behind the text and tree and vanish into the snow bank; near flakes (2×2) are drawn last, in front.
+  The text is the OFL script font Norican rasterised offline by `tools/card_script_text.py` ("Christmas" 8× size,
+  "Merry" at 0.64× set up-right and overlapping by 22 %, cells with > 42 % coverage kept), two sizes: L (190 wide,
+  used when the intro is ≥ 200×120 dots) and S (111 wide, phones). Each cell stores which word it belongs to so the
+  gold gradient runs per line; glitter = edge light, a per-cell grain, ~7 % cells that blink to the brightest gold,
+  a 2-dot warm halo. A flourish under the word was tried and dropped (at this size it read as an underline).
+  The tree icon is re-sampled to 48 rows from the user's mask: ornament holes filled, the garland kept as a 1-dot ridge
+  where its coverage peaks vertically, the star (7 rows) drawn by hand; it is stored as readable rows ('#', '=', '*').
+  The garland is now painted (it used to be paper showing through), top-edge cells of each tier get snow, unlit bulbs are
+  pale ivory like the icon's holes, and a warm radial glow sits behind the tree so the dark green reads on the navy sky.
+  `TL.paper`/`TL.paperOut` became `TL.sky`/`TL.skyOut`; timing and the tap/back logic are unchanged.
+
