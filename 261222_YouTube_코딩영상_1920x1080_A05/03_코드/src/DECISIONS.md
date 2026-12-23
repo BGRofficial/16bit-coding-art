@@ -306,3 +306,11 @@
   Result on the user's height (634): red 58.8 → 90.6 % (×1.54, capped), blue 21.4 → 31.0 % (×1.45), left 68.7 → 47.6 %
   (×0.69); by rendered luminance ≥ 50: ×1.55 / ×1.46 / ×0.80. Landscape: red 80.6 → 90.5, blue 53.4 → 75.4, left ×0.68.
   Other heights 600–820: blue ×1.41–1.45, left ×0.68–0.70, red reaches the 90 % cap. Bake 0.4 → 0.45–0.55 s.
+- **Card v-1.22 (blue triangle to 50 %):** the user, again marked as a priority edit: "raise the blue triangle area's bright-needle
+  ratio up to 50 % too". Read the same way as v-1.21 (share of the region covered by bright front needles, the "too" pointing
+  at the red one's 90 %); `ACCENT.blue.min = 0.5` → goal = max(0.5, v-1.20 share × 1.4), capped at 0.9, never lowered. Two
+  guards so only the blue region changes: the red pass may spill into blue only up to the v-1.21 blue goal (`room`), so its
+  branches and RNG sequence are exactly v-1.21's; and `thinLeft` no longer picks a front branch with more than 2 % of its pixels
+  inside blue (demoting one took blue pixels with it). Result: portrait 634 (the user's height) 21.4 → 50.9 %, 600 → 50.6 %,
+  769 already 54.4 %, landscape already 75.4 % (unchanged); red 90.6 % and left ×0.70 as before. Bake 0.6–0.8 s in node (more
+  branches tried in blue). Flows 4/4, budgets clean, base pixel diff 0, card top screen differs only in the version line.

@@ -94,10 +94,13 @@ export const FRONT = { base: 0.1, top: 0.12, side: 0.7, pe: 1.2 };
  * 가지는 고른 자리에서 바깥쪽(몸통 반대)으로 뻗고, 빨간 삼각형에 더한 가지가 파란 삼각형으로 넘어가 그 몫을 spill 넘게 넘기면 안 놓음(파란 쪽 +40 %를 지킴, 반대도).
  * left는 v-1.20 몫의 drop(30 %)만큼 밝은 가지를 통째로 어두운 가지로 바꿈: 그 칸에 대부분(inside 이상) 들어 있는 앞 가지(빈 곳 채우기·양끝 위 가지)를
  * 무작위 순서로 골라, 그 가지에서 보이는 도트를 뒤 가지 층(bmid)에 같은 단계의 어두운 색(MIDN)으로 옮김 → 가지 모양은 그대로, 밝은 가지가 듬성듬성 남음.
- * (처음엔 도트를 얼룩으로 골라 옮겼는데 솔잎 결이 깨져 잡음처럼 보였음) 기본 화면에서 이어 그린 가지는 그대로(맞닿는 줄이 안 바뀌게) */
+ * (처음엔 도트를 얼룩으로 골라 옮겼는데 솔잎 결이 깨져 잡음처럼 보였음) 기본 화면에서 이어 그린 가지는 그대로(맞닿는 줄이 안 바뀌게)
+ * v-1.22 (사용자 "[우선편집] 파란 삼각형 영역도 50%까지 밝은 솔잎의 비율을 높여"): 파란 삼각형 몫이 min(0.5) 아래면 0.5까지(×1.4가 더 크면 그대로).
+ * 빨간 삼각형을 채울 때 파란 쪽으로 넘치는 한도는 v-1.21 몫(×1.4) 그대로 둬서 빨간 쪽 가지는 v-1.21과 같고, 파란 쪽만 가지가 더 붙음.
+ * 왼쪽 위를 줄일 때 파란 삼각형에 도트가 2 % 넘게 걸친 앞 가지는 고르지 않음(파란 쪽 몫이 도로 줄지 않게) */
 export const ACCENT = {
   red: { tri: [[0.606, 0.014], [0.983, 0.013], [0.922, 0.3]], gain: 0.7 },
-  blue: { tri: [[0.508, 0.013], [0.217, 0.21], [0.703, 0.18]], gain: 0.4 },
+  blue: { tri: [[0.508, 0.013], [0.217, 0.21], [0.703, 0.18]], gain: 0.4, min: 0.5 },   // v-1.22: 몫이 0.5 아래면 0.5까지
   left: { x: 0.3, y: 0.33, drop: 0.3, inside: 0.6 },
   max: 0.9, len: 50, lenR: 40, cand: 24, rad: 18, tries: 160, spill: 0.015,
 };
@@ -218,7 +221,8 @@ function paintAccents(play) {
   for (const k of /** @type {const} */ (['red', 'blue'])) for (const i of reg[k]) inReg[k][i] = 1;
   const lit = (/** @type {number[]} */ cells) => { let c = 0; for (const i of cells) if (play.aux[i * 4]) c++; return c; };
   const before = { red: lit(reg.red) / reg.red.length, blue: lit(reg.blue) / reg.blue.length };
-  const goal = { red: Math.min(ACCENT.max, before.red * (1 + ACCENT.red.gain)), blue: Math.min(ACCENT.max, before.blue * (1 + ACCENT.blue.gain)) };
+  const goal = { red: Math.min(ACCENT.max, before.red * (1 + ACCENT.red.gain)), blue: Math.min(ACCENT.max, Math.max(ACCENT.blue.min, before.blue * (1 + ACCENT.blue.gain))) };
+  const room = { red: goal.red, blue: Math.min(ACCENT.max, before.blue * (1 + ACCENT.blue.gain)) };   // 다른 삼각형으로 넘쳐도 되는 끝 (빨간 쪽 차례엔 v-1.21 파란 몫)
   let n = 0;
   for (const key of /** @type {const} */ (['red', 'blue'])) {
     const cells = reg[key], other = key === 'red' ? 'blue' : 'red';
@@ -250,7 +254,7 @@ function paintAccents(play) {
       const add = stampFront(play, br, true);
       let gain = 0, spill = 0;
       for (const i of add) { if (inReg[key][i]) gain++; if (inReg[other][i]) spill++; }
-      if (!gain || (haveO + spill) / reg[other].length > goal[other] + ACCENT.spill) continue;   // 다른 삼각형 몫을 넘기면 안 놓음
+      if (!gain || (haveO + spill) / reg[other].length > room[other] + ACCENT.spill) continue;   // 다른 삼각형 몫을 넘기면 안 놓음
       if ((have + gain) / cells.length > goal[key] + ACCENT.spill) continue;                       // 제 몫을 크게 넘겨도 다른 자리로
       stampFront(play, br);
       have += gain; haveO += spill; n++;
@@ -261,7 +265,7 @@ function paintAccents(play) {
 /** v-1.21: 왼쪽 위 칸의 밝은 솔잎이 base(v-1.20 도트 수)의 (1 − drop)이 될 때까지 앞 가지를 통째로 어두운 가지로 (ACCENT.left)
  * @param {PixelBuf} mid @param {PixelBuf} play @param {number} base @returns {{ before: number, after: number, moved: number, branches: number }} */
 function thinLeft(mid, play, base) {
-  const A = ACCENT.left, inC = new Map(), all = new Map();
+  const A = ACCENT.left, inC = new Map(), all = new Map(), inB = new Map();
   let now = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
@@ -271,9 +275,10 @@ function thinLeft(mid, play, base) {
     if (id < 0) continue;
     all.set(id, (all.get(id) || 0) + 1);
     if (L) inC.set(id, (inC.get(id) || 0) + 1);
+    else if (inTri(ACCENT.blue.tri, (x + 0.5) / W, (y + 0.5) / H)) inB.set(id, (inB.get(id) || 0) + 1);
   }
   const want = Math.max(0, now - Math.round(base * (1 - A.drop)));
-  const cand = [...inC.keys()].filter((id) => inC.get(id) / all.get(id) >= A.inside).sort((p, q) => hash(p, 4303) - hash(q, 4303));
+  const cand = [...inC.keys()].filter((id) => inC.get(id) / all.get(id) >= A.inside && (inB.get(id) || 0) <= 0.02 * all.get(id)).sort((p, q) => hash(p, 4303) - hash(q, 4303));
   /** @type {Set<number>} */ const pick = new Set();
   let moved = 0;
   for (const id of cand) {

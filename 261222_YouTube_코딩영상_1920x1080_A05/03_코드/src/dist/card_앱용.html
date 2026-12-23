@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.21 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.22 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.21</title>
+<title>크리스마스 카드 v-1.22</title>
 <meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다(밝은 솔잎은 화면 위 30 %, 어두운 솔잎은 40 %까지만 내려오고, 밝은 솔잎은 오른쪽 위와 가운데 위에 더 많고 왼쪽 위는 듬성듬성). 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
@@ -14991,7 +14991,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.21";
+var CARD_VERSION = "v-1.22";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -23766,7 +23766,8 @@ var capAt = (cap, x) => {
 var FRONT2 = { base: 0.1, top: 0.12, side: 0.7, pe: 1.2 };
 var ACCENT = {
   red: { tri: [[0.606, 0.014], [0.983, 0.013], [0.922, 0.3]], gain: 0.7 },
-  blue: { tri: [[0.508, 0.013], [0.217, 0.21], [0.703, 0.18]], gain: 0.4 },
+  blue: { tri: [[0.508, 0.013], [0.217, 0.21], [0.703, 0.18]], gain: 0.4, min: 0.5 },
+  // v-1.22: 몫이 0.5 아래면 0.5까지
   left: { x: 0.3, y: 0.33, drop: 0.3, inside: 0.6 },
   max: 0.9,
   len: 50,
@@ -23907,7 +23908,8 @@ function paintAccents(play) {
     return c;
   };
   const before = { red: lit(reg.red) / reg.red.length, blue: lit(reg.blue) / reg.blue.length };
-  const goal = { red: Math.min(ACCENT.max, before.red * (1 + ACCENT.red.gain)), blue: Math.min(ACCENT.max, before.blue * (1 + ACCENT.blue.gain)) };
+  const goal = { red: Math.min(ACCENT.max, before.red * (1 + ACCENT.red.gain)), blue: Math.min(ACCENT.max, Math.max(ACCENT.blue.min, before.blue * (1 + ACCENT.blue.gain))) };
+  const room = { red: goal.red, blue: Math.min(ACCENT.max, before.blue * (1 + ACCENT.blue.gain)) };
   let n = 0;
   for (
     const key of
@@ -23953,7 +23955,7 @@ function paintAccents(play) {
         if (inReg[key][i]) gain++;
         if (inReg[other][i]) spill++;
       }
-      if (!gain || (haveO + spill) / reg[other].length > goal[other] + ACCENT.spill) continue;
+      if (!gain || (haveO + spill) / reg[other].length > room[other] + ACCENT.spill) continue;
       if ((have + gain) / cells.length > goal[key] + ACCENT.spill) continue;
       stampFront(play, br);
       have += gain;
@@ -23964,7 +23966,7 @@ function paintAccents(play) {
   return { n, before, goal, after: { red: lit(reg.red) / reg.red.length, blue: lit(reg.blue) / reg.blue.length } };
 }
 function thinLeft(mid, play, base) {
-  const A = ACCENT.left, inC = /* @__PURE__ */ new Map(), all = /* @__PURE__ */ new Map();
+  const A = ACCENT.left, inC = /* @__PURE__ */ new Map(), all = /* @__PURE__ */ new Map(), inB = /* @__PURE__ */ new Map();
   let now = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
@@ -23974,9 +23976,10 @@ function thinLeft(mid, play, base) {
     if (id < 0) continue;
     all.set(id, (all.get(id) || 0) + 1);
     if (L) inC.set(id, (inC.get(id) || 0) + 1);
+    else if (inTri(ACCENT.blue.tri, (x + 0.5) / W, (y + 0.5) / H)) inB.set(id, (inB.get(id) || 0) + 1);
   }
   const want = Math.max(0, now - Math.round(base * (1 - A.drop)));
-  const cand = [...inC.keys()].filter((id) => inC.get(id) / all.get(id) >= A.inside).sort((p, q3) => hash(p, 4303) - hash(q3, 4303));
+  const cand = [...inC.keys()].filter((id) => inC.get(id) / all.get(id) >= A.inside && (inB.get(id) || 0) <= 0.02 * all.get(id)).sort((p, q3) => hash(p, 4303) - hash(q3, 4303));
   const pick = /* @__PURE__ */ new Set();
   let moved = 0;
   for (const id of cand) {
