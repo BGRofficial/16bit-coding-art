@@ -5,14 +5,19 @@
 // v-1.9: 순서가 글씨 → 트리. 트리를 누르면 트리 안으로 들어간 뒤(확대) 솔잎 사이가 벌어지며 기본 화면. 인트로 캔버스는 그 동안 칸마다 투명해짐(알파)
 // v-1.10: 트리 아이콘 초록을 기본 화면 솔잎 색으로(card_intro.js GREEN). 흐름은 그대로
 // v-1.11: 엔진이 열 때 그려 둔 기본 화면 한 장을 읽어(grabBase) 인트로에 줌 → 트리 아이콘 솔잎 칸 = 기본 화면의 같은 자리 솔잎 색, 들어갈 때 그 칸이 커지며 잘게 갈라져 기본 화면이 됨
+// v-1.12: 기본 화면이 되면 작은 도트 산타가 오른쪽 아래에서 걸어 나와 말풍선 "볼 오너먼트를 튕겨보세요"를 2초 띄우고 다시 걸어 들어감(card_santa.js).
+//         볼을 끌었다 놓아 튕기면 그 볼 뒤에서 장식들의 작은 판(볼·눈송이·솔방울·캔디케인)과 금빛 불꽃이 폭죽처럼 사방으로 흩어짐(card_burst.js). 둘 다 카드판에만
 // 순서(v-1.11): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가
 // 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 트리 아이콘이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도)
 // 장식 점이 다 켜지고 트리 몸통으로 1.3초 들어감(솔잎 칸이 커지며 잘게 갈라져 끝엔 화면 = 기본 화면) → 0.5초에 걸쳐 인트로가 투명해지며 기본 화면(v1.5 트리, 볼 오너먼트)이 돈다.
 // 배경음은 트리를 누르는 순간 시작한다(누름 = 브라우저가 소리를 허락하는 입력이라 막히지 않음). 기본 화면엔 콘솔·조작 막대 없이 왼쪽 아래에
 // 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 밤하늘이 덮인 뒤 글씨부터 다시(트리를 누르면 이어서 재생).
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
+// ?santat=<초> 산타를 나온 뒤 그 시각에 멈춤 · ?burstt=<초>&ball=<0~3> 그 볼을 터뜨리고 터진 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort } from './period.js';
+import { createSanta } from './card_santa.js';
+import { createBurst } from './card_burst.js';
 import './main.js';
 
 const q = new URLSearchParams(location.search);
@@ -23,6 +28,12 @@ const ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d'));
 const X = /** @type {any} */ (globalThis).__xmas;
 X.card = { version: CARD_VERSION };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 기본 화면에 카드판만 더 그리는 것 (v-1.12): 산타 안내 · 볼 튕기면 장식 폭죽
+const santa = createSanta({ app: X.app, view, reduce });
+const burst = createBurst({ swing: X.swing, reduce });
+X.swing.onFlick(burst.onFlick);
+X.extras.push(santa, burst);
+X.card.santa = santa; X.card.burst = burst;
 
 // 도트 1개 = 기기 픽셀 k개(정수). 가로 화면은 높이 216도트 안팎, 세로 화면은 너비 131도트 안팎이 되게 → 글자·트리가 어느 화면에서도 같은 몫
 /** @type {ReturnType<typeof createPainter> | null} */ let P = null;
@@ -120,6 +131,7 @@ function finish() {
   document.body.classList.remove('intro');
   document.body.classList.add('opened');
   view.focus({ preventScroll: true });
+  santa.start(performance.now() + 300);                  // 기본 화면이 되고 0.3초 뒤 산타가 걸어 나옴
 }
 /** 화살표(또는 Esc): 인트로로 돌아가기. 그림·배경음을 멈추고, 다 밝은 밤하늘이 FADE초에 걸쳐 덮은 뒤 글씨부터 다시 */
 function back() {
@@ -128,6 +140,7 @@ function back() {
   t = reduce ? T0 : TL.text - FADE;
   backT0 = t;
   document.body.classList.remove('opened');               // 화살표·음표 숨김
+  santa.stop(); burst.clear();
   X.ui.setPlaying(false);                                 // 그림 시계·배경음 멈춤 (트리를 다시 누르면 그 자리에서 이어서)
   cv.style.display = ''; cv.style.cursor = '';
   layout(); paint();
@@ -169,7 +182,11 @@ new ResizeObserver(() => {
 let skip = q.get('intro') === '0';
 try { if (sessionStorage.getItem(SKIP)) { skip = true; sessionStorage.removeItem(SKIP); } } catch { /* 위와 같음 */ }
 
-if (skip) { t = TL.ready; open(); enter = TL.enter; finish(); }
+if (skip) {
+  t = TL.ready; open(); enter = TL.enter; finish();
+  if (q.has('santat')) santa.fix(Number(q.get('santat')) || 0);
+  if (q.has('burstt')) { burst.pop(Math.max(0, Math.min(3, Number(q.get('ball')) || 0))); burst.fix(Number(q.get('burstt')) || 0); }
+}
 else {
   if (fixT !== null) t = fixT;
   layout(); paint();                                     // 첫 장을 바로 그려 기본 화면이 비치는 틈이 없게
@@ -177,4 +194,4 @@ else {
   else { const wait = () => { if (grabBase()) paint(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }   // 멈춘 장면(?introt)도 기본 화면을 읽으면 다시 그림
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0 });   // 시험용
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state() });   // 시험용

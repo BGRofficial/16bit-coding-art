@@ -5,6 +5,7 @@
 // v1.4: 볼을 끌었다 놓으면 볼과 걸린 가지가 튕긴다(orn.js). 볼·걸린 가지·그 가지의 눈송이는 따로 'orn' 층에 있고 움직일 때만 다시 찍는다.
 // v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
 // 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
+// 카드판 v-1.12: 카드만 더 그리는 것(산타·말풍선, 볼을 튕기면 장식 폭죽)은 card.js가 extras에 넣는다. 기본 판(index.html)은 비어 있어 그림이 그대로.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, PORT, T, fract, tierLevel } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
@@ -53,6 +54,9 @@ for (let i = 0; i < TIERS; i++) {
 
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다. 배경음이 1배속으로 재생 중이면 소리 시각을 따라간다(ui.js)
 export const ctl = { sec: 0, speed: 1, hold: false };
+/** 카드판만 더 그리는 것 (v-1.12, card.js가 넣음): render(r, now) · drawUi(ui)
+ * @type {{ render?: (r: any, now: number) => void, drawUi?: (ui: any) => void }[]} */
+export const extras = [];
 /** @type {{ painted: () => void, setPlaying: (play: boolean) => void } | null} */ let ui = null;
 
 /** @param {any} app */
@@ -93,7 +97,10 @@ const scene = (app) => {
         const k = lv[l.tier] * (swing ? swing.lit(l.x, l.y) : 1);   // 움직이는 볼이 조명을 덮으면 그 조명은 잠깐 꺼진다
         if (k > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k, radius: 64, kind: 'point', gi: 0.3, name: l.name });
       }
+      if (extras.length) { const now = performance.now(); for (const e of extras) if (e.render) e.render(r, now); }
     },
+    /** @param {any} ui */
+    drawUi(ui) { for (const e of extras) if (e.drawUi) e.drawUi(ui); },
     inspect: () => ({ warnings: [], loop: T, sec: ctl.sec, bulbs: baked.bulbs.length, lights: LIGHTS.length }),
     boxes: () => [],
   };
@@ -108,5 +115,5 @@ swing = createSwing({ app, baked, view, layer: 'orn' });
 if (CARD) app.loop.pause(true);   // 카드판: 인트로 동안 멈춤 (createUI가 배경음을 바로 틀지 않게 그 전에). 트리를 누르면 card.js가 ui.setPlaying(true) + app.start()
 ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, mode: CARD ? 'card' : 'full' });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui };
+/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui, extras };
 if (!CARD) app.start();

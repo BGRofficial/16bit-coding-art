@@ -140,3 +140,18 @@
   for the icon and outside the window, where the base is mirrored, so no half ornaments); the dive picks the level whose
   blocks are 2–3 dots (Bayer-dithered between levels), last level samples the base per dot = SNES-style mosaic resolve.
   All averages are snapped to the 256-colour palette. Fallback when no frame: a GREEN-noise stand-in, same flow.
+- **Card v-1.12 (Santa guide + ornament fireworks):** card-only additions hang on two small hooks so the base page
+  (index.html, v1.5) draws exactly as before: `main.js` exports `extras` (render(r, now) inside scene.render, drawUi(ui)
+  after the snap; empty in the base page) and `orn.js` gains `swing.onFlick(cb)` (called on every release with the pull D).
+  Santa (`card_santa.js`) is hand-placed pixel art (27 px: side walk 4 frames stepping every 5 px, front wave 2 frames),
+  drawn with `r.batch` rect runs at Z.ACTOR, flat shade, emis 36 so the fur stays white over the dark needles; a
+  createBiped attempt at 28 px did not read as Santa (beard and hat merged), so it was dropped. He is placed from the
+  VISIBLE frame rect (renderer.layout), not the frame, so a cropped phone-landscape view still shows his feet. The speech
+  bubble is drawn in `drawUi` (exact colours, after the palette snap) with 11 Galmuri11 glyphs (OFL 1.1) stored as 12×11
+  bitmaps; one line when ≥ 400 px are visible, two lines otherwise. Fireworks (`card_burst.js`): on release with D ≥ 6,
+  emit when the ball springs back through rest (or after 200 ms) up to 36 mini ornaments + 28 emissive sparks at z .434
+  (behind balls .43, in front of hung decorations .44 and needles), radial with an upward bias, closed-form drag + gravity
+  motion (pure function of time since the burst, so captures freeze any instant), blink-out in the last 0.4 s, at most 4
+  live bursts. A point-light flash was tried and removed: the 2D light has no depth, so it lit the ball's face.
+  `dist/index.html` is not rebuilt: a rebuild from these sources renders pixel-identical to the v1.5 file (checked at
+  ?ui=0&t=40), so the base page file stays as it was.

@@ -17,7 +17,7 @@ const unsoft = (/** @type {number} */ d) => (d >= 0 ? SPRING.down * Math.atanh(M
 
 /**
  * @param {{ app: any, baked: any, view: HTMLCanvasElement, layer: string }} o
- * @returns {{ tick: (now: number) => void, levels: (lv: ArrayLike<number>) => void, lit: (x: number, y: number) => number, state: () => { D: number[], held: number, moving: number } }}
+ * @returns {{ tick: (now: number) => void, levels: (lv: ArrayLike<number>) => void, lit: (x: number, y: number) => number, state: () => { D: number[], held: number, moving: number }, onFlick: (cb: (f: { i: number, D: number, V: number }) => void) => void }}
  */
 export function createSwing({ app, baked, view, layer }) {
   const n = BALLS.length, D = new Float64Array(n), V = new Float64Array(n), Ds = new Float64Array(n);   // Ds: 지금 찍혀 있는 자리
@@ -27,6 +27,7 @@ export function createSwing({ app, baked, view, layer }) {
   /** @type {{x0:number,y0:number,x1:number,y1:number}|null} */ let dirtyShade = null;
   const join = (/** @type {any} */ a, /** @type {{x0:number,y0:number,x1:number,y1:number}} */ b) => (a ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : { ...b });
   let last = -1;
+  /** 볼을 놓은 순간 알림 받을 곳 (카드판 v-1.12 장식 폭죽, card_burst.js). 기본 판은 없음 @type {((f: { i: number, D: number, V: number }) => void)[]} */ const flicks = [];
 
   // ---- 손 → 그림 도트 ----
   const toFrame = (/** @type {PointerEvent} */ e) => {
@@ -69,6 +70,7 @@ export function createSwing({ app, baked, view, layer }) {
     const still = e.timeStamp - h1[0] > 60;
     V[g.i] = dt > 0.008 && !still ? Math.max(-SPRING.vmax, Math.min(SPRING.vmax, (h1[1] - h0[1]) / dt)) : 0;
     view.style.cursor = grab.size ? 'grabbing' : '';
+    for (const cb of flicks) cb({ i: g.i, D: D[g.i], V: V[g.i] });
   };
   view.addEventListener('pointerup', release);
   view.addEventListener('pointercancel', release);
@@ -134,5 +136,7 @@ export function createSwing({ app, baked, view, layer }) {
       return Math.max(0, (dmin - 1) / 3);
     },
     state: () => ({ D: Array.from(D), held: grab.size, moving: Array.from(D).filter((d, i) => d !== 0 || V[i] !== 0).length }),
+    /** 볼을 놓을 때마다 cb({ i: 볼 번호, D: 그때 내려간 도트, V: 놓는 속도 }) @param {(f: { i: number, D: number, V: number }) => void} cb */
+    onFlick(cb) { flicks.push(cb); },
   };
 }
