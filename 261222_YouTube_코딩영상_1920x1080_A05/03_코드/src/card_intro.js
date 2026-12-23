@@ -16,8 +16,10 @@ import { COLORS } from './palette.js';
  * v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨(Norican), 트리 아이콘 64 → 48줄
  * v-1.9: 순서가 글씨 → 트리, 트리를 누르면 트리 안으로 들어간 뒤 솔잎 사이로 기본 화면(볼 오너먼트)
  * v-1.10: 트리 아이콘(과 들어갈 때 솔잎 속) 초록을 기본 화면 솔잎 색(올리브 초록)으로
- * v-1.11: 아이콘 솔잎 칸 = 기본 화면의 같은 자리 솔잎 색, 들어갈 때 그 칸이 그대로 커지며 잘게 갈라져 기본 화면으로 이어짐 */
-export const CARD_VERSION = 'v-1.12';
+ * v-1.11: 아이콘 솔잎 칸 = 기본 화면의 같은 자리 솔잎 색, 들어갈 때 그 칸이 그대로 커지며 잘게 갈라져 기본 화면으로 이어짐
+ * v-1.12: 기본 화면에 산타 안내("볼 오너먼트를 튕겨보세요")·볼 튕기면 장식 폭죽 (card_santa.js·card_burst.js)
+ * v-1.13: 인트로에도 트리가 다 나온 뒤 같은 산타가 쌓인 눈 위로 걸어 나와 "트리를 눌러 들어가세요."라고 말함 (TL.guide, ground) */
+export const CARD_VERSION = 'v-1.13';
 
 // ---- 트리 아이콘 (48줄): 사용자 그림(투명 바탕)의 불투명 부분을 48줄로 줄여 반을 넘게 덮은 칸 + 장식 구멍은 메움.
 // '#' 초록, '=' 흰 띠(원본의 가는 흰 줄, 줄인 띠 몫이 위아래보다 큰 칸 1도트), '*' 별(작아서 뭉개지므로 손으로 찍음), '.' 빈칸
@@ -124,6 +126,7 @@ export const TL = {
   ready: 5.5,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
   star: 5.5, blink: 5.8,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
   hint: 8.0,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
+  guide: 5.7,                 // 산타가 오른쪽 아래에서 걸어 나오기 시작 (v-1.13, 트리가 다 나온 뒤. 걸음·말풍선 2초·들어감은 card_santa.js)
   // ↓ 누른 뒤 지난 초(enter) 기준
   zoom: 1.3,                  // 0 → zoom: 장식 점이 다 켜진 채 트리 몸통으로 들어감(천천히 → 빠르게 → 천천히). 솔잎 칸이 커지며 잘게 갈라져 끝엔 화면 = 기본 화면
   open: 0.5,                  // 그다음 이만큼: 인트로가 투명해지며 아래 진짜 기본 화면(같은 그림, 더 고운 도트)으로 넘어감
@@ -584,7 +587,9 @@ export function createPainter(lw, lh) {
   }
   /** (x, y)에 색 c를 al만큼 @param {Uint32Array} buf @param {number} x @param {number} y @param {number} c @param {number} al */
   function put(buf, x, y, c, al) { if (al > 0 && x >= 0 && y >= 0 && x < lw && y < lh) { const i = y * lw + x; buf[i] = rgba(al >= 1 ? c : mix(abgr2rgb(buf[i]), c, al)); } }
-  return { lw, lh, draw, setBase, treeBox, textBox: tb, zEnd: zE, win, levels: LM + 1, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? 'L' : 'S' } };
+  /** 쌓인 눈 윗면 줄 (인트로 도트, x는 화면 밖이면 끝 칸) — 산타 발 자리 (v-1.13) @param {number} x */
+  const ground = (x) => groundY[clamp(Math.round(x), 0, lw - 1)];
+  return { lw, lh, draw, setBase, ground, treeBox, textBox: tb, zEnd: zE, win, levels: LM + 1, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? 'L' : 'S' } };
 }
 /** 무리 g의 밝기 0~1 (s = 깜빡이기 시작한 뒤 초) @param {number} g @param {number} s */
 export function bulbLevel(g, s) {

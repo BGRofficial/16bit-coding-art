@@ -155,3 +155,14 @@
   live bursts. A point-light flash was tried and removed: the 2D light has no depth, so it lit the ball's face.
   `dist/index.html` is not rebuilt: a rebuild from these sources renders pixel-identical to the v1.5 file (checked at
   ?ui=0&t=40), so the base page file stays as it was.
+- **Card v-1.13 (intro Santa + hop before the bubble):** the same Santa now also appears on the intro once the tree icon
+  is in (TL.guide 5.7 s) and says "트리를 눌러 들어가세요." (6 more Galmuri11 glyphs + '.', advance 4 from the BDF). The
+  engine is paused during the intro and `renderer.layout` is then stale (measured: scale 3 on a 1280×703 CSS canvas), so
+  card.js computes the frame rect itself in device px (same cover + integer-snap rule as main.js fitCover) and draws on a
+  W×H 2D canvas `#guide` CSS-placed on that rect (`createSanta({ frame, ground, shadow })` + `paintAt(s, B, ui)` with a
+  2D brush that has the same rect/bitmap signature as r.batch/ui). Result: identical size and place to the base-screen
+  Santa, finer than the intro's own dots (k 5 vs 3 px at 1080p) — drawing him in intro dots would make him and the text
+  1.7× (2.7× on iPhone portrait), and the one-line bubble would not fit 131 dots. Feet follow the intro snow surface
+  (`painter.ground(x)`), with a 2-row 30 % navy shadow that stays down when he hops. Tapping fades #guide over 0.3 s;
+  pointer-events none so taps reach the intro canvas. Both Santas now hop twice in 1 s (8 px parabola, raised hand in the
+  air) with the bubble riding along, then wave for 2 s; reduce-motion shows the bubble 3 s with no walk or hop.

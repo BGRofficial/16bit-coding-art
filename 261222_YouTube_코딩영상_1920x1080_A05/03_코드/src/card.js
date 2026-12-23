@@ -7,16 +7,20 @@
 // v-1.11: 엔진이 열 때 그려 둔 기본 화면 한 장을 읽어(grabBase) 인트로에 줌 → 트리 아이콘 솔잎 칸 = 기본 화면의 같은 자리 솔잎 색, 들어갈 때 그 칸이 커지며 잘게 갈라져 기본 화면이 됨
 // v-1.12: 기본 화면이 되면 작은 도트 산타가 오른쪽 아래에서 걸어 나와 말풍선 "볼 오너먼트를 튕겨보세요"를 2초 띄우고 다시 걸어 들어감(card_santa.js).
 //         볼을 끌었다 놓아 튕기면 그 볼 뒤에서 장식들의 작은 판(볼·눈송이·솔방울·캔디케인)과 금빛 불꽃이 폭죽처럼 사방으로 흩어짐(card_burst.js). 둘 다 카드판에만
+// v-1.13: 인트로에서도 트리가 다 나온 뒤 같은 산타가 쌓인 눈 위로 걸어 나와 "트리를 눌러 들어가세요."를 2초 띄우고 다시 걸어 들어감.
+//         인트로 동안 엔진은 멈춰 있어서, 기본 화면 그림 칸과 같은 자리·크기의 캔버스(#guide, 도트 = 기본 화면 도트)에 직접 그림. 트리를 누르면 0.3초에 사라짐
+//         말풍선이 뜰 때 산타와 말풍선이 1초 동안 두 번 뛰어오른 뒤 2초 동안 말풍선 (인트로·기본 화면 둘 다, card_santa.js)
 // 순서(v-1.11): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가
 // 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 트리 아이콘이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도)
 // 장식 점이 다 켜지고 트리 몸통으로 1.3초 들어감(솔잎 칸이 커지며 잘게 갈라져 끝엔 화면 = 기본 화면) → 0.5초에 걸쳐 인트로가 투명해지며 기본 화면(v1.5 트리, 볼 오너먼트)이 돈다.
 // 배경음은 트리를 누르는 순간 시작한다(누름 = 브라우저가 소리를 허락하는 입력이라 막히지 않음). 기본 화면엔 콘솔·조작 막대 없이 왼쪽 아래에
 // 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 밤하늘이 덮인 뒤 글씨부터 다시(트리를 누르면 이어서 재생).
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
+// (인트로 산타는 ?introt=<초>로: 트리가 다 나온 뒤 TL.guide = 5.7초에 걸어 나오기 시작, 말풍선 약 7.8~10.8초 = 점프 1초 + 2초)
 // ?santat=<초> 산타를 나온 뒤 그 시각에 멈춤 · ?burstt=<초>&ball=<0~3> 그 볼을 터뜨리고 터진 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
-import { PORT, wantPort } from './period.js';
-import { createSanta } from './card_santa.js';
+import { PORT, wantPort, W, H } from './period.js';
+import { createSanta, SAY_TREE } from './card_santa.js';
 import { createBurst } from './card_burst.js';
 import './main.js';
 
@@ -34,6 +38,62 @@ const burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
 X.extras.push(santa, burst);
 X.card.santa = santa; X.card.burst = burst;
+
+// ---- 인트로 산타 (v-1.13): 기본 화면 그림 칸과 같은 자리·크기의 2D 캔버스. 몸은 칸 색 그대로(빛 계산 없음), 발밑에 옅은 그림자 ----
+const gcv = /** @type {HTMLCanvasElement} */ (document.getElementById('guide'));
+const gctx = /** @type {CanvasRenderingContext2D} */ (gcv.getContext('2d'));
+gcv.width = W; gcv.height = H;
+const hex = (/** @type {number} */ c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+/** 엔진의 r.batch·ui 대신 쓰는 2D 붓 (같은 부름꼴: rect(x, y, w, h, 색, 알파) · bitmap(비트, w, h, x, y, 색)) */
+const G2 = {
+  style() { /* 엔진 재질 없음 */ },
+  /** @param {number} x @param {number} y @param {number} w @param {number} h @param {number} c @param {number} [a] */
+  rect(x, y, w, h, c, a = 1) { gctx.globalAlpha = a; gctx.fillStyle = hex(c); gctx.fillRect(x, y, w, h); gctx.globalAlpha = 1; },
+  /** @param {Uint8Array} bits @param {number} w @param {number} h @param {number} x @param {number} y @param {number} c */
+  bitmap(bits, w, h, x, y, c) {
+    gctx.fillStyle = hex(c);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w;) {
+      if (!bits[j * w + i]) { i++; continue; }
+      let n = 1; while (i + n < w && bits[j * w + i + n]) n++;
+      gctx.fillRect(x + i, y + j, n, 1); i += n;
+    }
+  },
+};
+/** 기본 화면 그림 칸의 자리 (기기 픽셀, stage 왼쪽 위 기준): 엔진이 돌 때 덮는 자리와 같은 셈 — view 캔버스 크기로 main.js fitCover(정수 배 맞춤)
+ * + present.js 가운데 놓기를 한 뒤 기기 픽셀로 바꿈. 인트로 동안은 엔진이 멈춰 renderer.layout이 실제 자리와 다를 수 있어 직접 셈 */
+function frameRect() {
+  const vw = view.width || Wd, vh = view.height || Hd, fx = Wd / vw, fy = Hd / vh;
+  const s = Math.max(vw / W, vh / H), r = Math.ceil(s), sc = (r - s) / r <= 0.1 ? r : s;
+  return { x: Math.floor((vw - Math.round(W * sc)) / 2) * fx, y: Math.floor((vh - Math.round(H * sc)) / 2) * fy, scale: sc * fx, cw: Wd, ch: Hd };
+}
+const guide = createSanta({
+  app: X.app, view, reduce, say: SAY_TREE, frame: frameRect,
+  // 발 = 그 x(기본 화면 도트)에서 인트로 쌓인 눈 윗면 줄의 아래 끝 (윗면 흰 줄에 발바닥이 살짝 묻힘)
+  ground: (x) => {
+    if (!P) return null;
+    const L = frameRect(), ix = (L.x + (x + 0.5) * L.scale - cvx) / k;
+    return Math.floor((cvy + (P.ground(ix) + 1) * k - L.y) / L.scale) - 1;
+  },
+  shadow: { c: 0x1a2340, a: 0.3 },
+});
+X.card.guide = guide;
+let guideOn = false;
+/** 인트로 산타를 지금 t로 그림 (누른 뒤 0.3초에 걸쳐 사라짐) */
+function paintGuide() {
+  const fadeA = enter >= 0 ? 1 - ease(enter / 0.3) : 1;
+  const s = t - TL.guide;
+  if (!guideOn && (s < 0 || fadeA <= 0)) return;            // 아직 안 나옴: 지울 것도 없음
+  gctx.clearRect(0, 0, W, H);
+  const on = !done && fadeA > 0 && guide.paintAt(s, G2, G2);
+  if (on) {                                               // 캔버스를 기본 화면 그림 칸에 겹침 (stage 밖은 잘림)
+    const L = frameRect();
+    gcv.style.left = (L.x / dpr) + 'px'; gcv.style.top = (L.y / dpr) + 'px';
+    gcv.style.width = (W * L.scale / dpr) + 'px'; gcv.style.height = (H * L.scale / dpr) + 'px';
+  }
+  gcv.style.display = on ? 'block' : 'none';               // (CSS 기본이 none)
+  gcv.style.opacity = on && fadeA < 1 ? fadeA.toFixed(3) : '';
+  guideOn = on;
+}
 
 // 도트 1개 = 기기 픽셀 k개(정수). 가로 화면은 높이 216도트 안팎, 세로 화면은 너비 131도트 안팎이 되게 → 글자·트리가 어느 화면에서도 같은 몫
 /** @type {ReturnType<typeof createPainter> | null} */ let P = null;
@@ -90,6 +150,7 @@ function paint() {
   const buf = new Uint32Array(img.data.buffer);
   P.draw(buf, t, { enter, full, reduce });               // 누른 뒤 솔잎 사이가 벌어지는 곳은 투명 → 아래 기본 화면이 보임
   ctx.putImageData(img, 0, 0);
+  paintGuide();
   // 돌아올 때는 인트로가 FADE초에 걸쳐 기본 화면을 덮음
   const o = backT0 >= 0 ? ease((t - backT0) / FADE) : 1;
   cv.style.opacity = o < 1 ? o.toFixed(3) : '';
@@ -128,6 +189,7 @@ function finish() {
   if (raf) cancelAnimationFrame(raf);
   raf = 0;
   cv.style.display = 'none';                             // 지우지 않고 숨김 (화살표로 돌아올 때 다시 씀)
+  gcv.style.display = 'none'; guideOn = false;
   document.body.classList.remove('intro');
   document.body.classList.add('opened');
   view.focus({ preventScroll: true });
@@ -194,4 +256,4 @@ else {
   else { const wait = () => { if (grabBase()) paint(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }   // 멈춘 장면(?introt)도 기본 화면을 읽으면 다시 그림
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state() });   // 시험용
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state() });   // 시험용
