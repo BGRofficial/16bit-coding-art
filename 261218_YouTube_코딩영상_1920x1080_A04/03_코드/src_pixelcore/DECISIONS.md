@@ -33,7 +33,7 @@
 - **Motion:** loop 180 s = 10,800 ticks; every mover is a pure function of the tick. Layers move by whole px, rounded (never
   floored). Wheels 306 turns (no slip). Engine shake 288 cycles + 36 road joints, each wheel kicks and settles; rider .09 s
   late, helmet later still. Poncho: 3 travelling waves (378, 648, 1314 cycles) + gusts (15 a loop), 15 poses a second (2700),
-  collar pinned, freedom ≥ .3 everywhere below it. Backpack (v1.1, 201 px cut out of the poncho part): its own plane in
+  collar pinned, freedom ≥ .3 everywhere below it. Backpack (v1.1–v1.5, removed in v1.6; 201 px cut out of the poncho part): its own plane in
   front of the cloth, follows the torso half a beat late, blended .6 → 0 px 47 %, 1 px 51 %, 2 px 1 % of the time, pushed back 1 px
   in strong gusts (9 %); the cloth under it moves 35 % as much. Reeds: one wind wave across the frame (63) + flutter (306, 414), the
   same gust as the poncho.
@@ -49,4 +49,28 @@
   (play/pause, clock, scrub, speeds ¼–16×, keys Space ←/→ F; console rows show the scene state:
   τ, tick, road, wheel, body/rider bob, pack lag, seam bumps, poncho pose, gust, sway, layer offsets, swatches).
   `?ui=0` hides both; the frame itself is unchanged (0 px different from v1.1 at t=0 and t=60).
-- **Out of scope:** sound and the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).
+- **v1.3 (2026-12-22, "fill the screen, no black margins"):** the page layout of A05 v1.1 (stage height = 9/16 of the width,
+  min 96 px; the console takes the rest, min 132/200 px; landscape phones hide it). The frame is no longer fixed: scale
+  s = round(stage device height / 216), frame = stage / s (ceil), and the world is drawn over the union of the 384x216 core
+  and that frame (`fitFrame` in period.js, `createWorld(frame)`). Sideways: every band already repeats, so it simply runs on.
+  Above: the sky goes on into a zenith ramp (7 tones, half steps between; 3/4 of the extra height goes up). Below: a crumbly
+  road edge, then a dry grass bank moving at the near-reed speed. Narrow stages crop around the safe box (x 110–272, y 70–200)
+  so the rider always stays. A 'riding_sky' palette (236 + 12 sky tones) only when ≥ 7 rows of sky are added. Shown with the
+  A05 cover rule (integer when it crops ≤ 10 % more); a resize rebuilds the app in place after 400 ms (tick and pause kept).
+  Engine: one line in present.js (a forced scale under 1 is kept). 1920x1080 = 384x216 x5, 0 px different from v1.2.
+- **v1.4 (2026-12-23, "the forearm pixels don't match — make them the poncho's"):** inside the arm zone (`armW`: x 181 →
+  wrist, y 97 → 126, smooth edges) the poncho uses only its base step and dark lines (step 2 -> 1, step-0 islands < 6 dots
+  -> 1) and keeps 0.3 of its edge inflate, so the band faces front like the body instead of turning blue-grey; the limb
+  part's khaki sleeve (largest component + dark dots within 2 px) becomes the same cloth (`sleeveAsCloth`). Glove, bar,
+  jeans unchanged. Only x 179–201 × y 98–126 differs from v1.3 (~280 px a frame).
+- **v1.5 (2026-12-23, "lay this BGM under the riding"):** the user's song 'Tall Grass Morning' is used as it is for 0–180 s
+  (its own fade-out ends at 179.5 s, so one song = one picture loop with no stretch; it ends and restarts every 3 min), plus
+  a synthesized ride bed (tools/bgm/scenes/riding.py): wind on gustAt, road rumble, a small engine, and a thud at every
+  seam crossing at the bike.js kick times. BGM_SAMPLES 7,938,000, BGM_LOOPS 1. At 1× the integer tick follows the audio.
+- **v1.6 (2026-12-23, "delete the bag — only the bag stays still, it looks off"):** the backpack is gone. Its pack plane
+  (0–2 px half a beat behind the torso) and the 65 % damping of the cloth around it made the back stand still while the
+  hem flaps. The part of the poncho left of a new back line is cleared (`backX`: collar end (168.5, 99) → waist (154.5, 117),
+  bowed out 2 px in the middle); the rest of the old pack area is plain cloth (base step, no strap pattern) and sways like
+  the rest (back edge travel 1–3 → 3–5 px over the loop). Console row `pack` removed. Only x 143–176 × y 95–131 and 1–6 px
+  of road shadow differ from v1.5.
+- **Out of scope:** the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).

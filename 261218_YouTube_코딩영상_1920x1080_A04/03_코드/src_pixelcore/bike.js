@@ -12,7 +12,7 @@ const SC = 1.5, OX = 114, OY = 69;                                      // 아�
 const SW = Math.round(ART.w * SC), SH = Math.round(ART.h * SC);
 export const REV = 306;                                                 // 한 바퀴(루프)에 바퀴가 도는 횟수
 const WHEEL_R = 20.25, RW = [149.25, 173.25], FW = [239.6, 173.4];       // 바퀴 반지름·가운데 (화면 도트)
-const Z_WHEEL = 0.41, Z_BODY = 0.40, Z_RIDER = 0.39, Z_PONCHO = 0.375, Z_PACK = 0.37, Z_HEAD = 0.36;
+const Z_WHEEL = 0.41, Z_BODY = 0.40, Z_RIDER = 0.39, Z_PONCHO = 0.375, Z_HEAD = 0.36;
 
 const lum = (/** @type {number} */ c) => 0.299 * (c >> 16) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
 /** 재질 무리: 1 어두운 선 2 초록 3 갈색·주황 4 청바지 5 은색 6 빨강 @param {number} c */
@@ -144,27 +144,29 @@ const PM = 12, PX0 = 118 - PM, PY0 = 78 - PM;                           // 판�
 const PWD = 92 + 2 * PM, PHT = 66 + 2 * PM;
 /** 자유도: 어깨에서 멀수록 크다. 옷깃 둘레 말고는 어디도 0이 아니다 (멈춘 곳이 있으면 '뚝 끊겨' 보인다) */
 const freeW = (/** @type {number} */ ax, /** @type {number} */ ay) => Math.max(clamp(((119 - ax) * 0.75 + (ay - 64) * 0.66) / 24), 0.3 * sstep(65, 75, ay));
-// ---- 배낭 (v1.1): 원본 그림에서 등에 멘 검은 배낭. 판초 위에 따로 얹고, 몸통을 반 박자 늦게 따라 1~2도트 들썩인다 ----
-/** 배낭의 오른쪽 아래 가장자리(멜빵 선): [줄 y, 그 줄에서 배낭이 끝나는 x] (아트 좌표, 픽셀 아트의 밝은 선을 따라 잰 것) */
+// ---- v1.6 배낭 뺌 ----
+// v1.1–v1.5는 원본 그림에서 등에 멘 검은 배낭을 판초에서 떼어 따로 얹었다(몸통보다 반 박자 늦게 0~2도트). 판초 자락은 바람에 크게 펄럭이는데
+// 배낭과 그 둘레 천(눌림 65 %)은 거의 서 있어서 '배낭만 고정된' 것처럼 보였다 → 배낭을 빼고, 그 자리는 판초 천으로 덮는다.
+// 배낭이 등 뒤로 튀어나와 있던 만큼은 비우고, 옷깃에서 내려오는 등선을 허리 쪽 자락까지 둥글게 이어 준다
+/** 배낭이 있던 자리의 오른쪽 아래 가장자리(멜빵 선): [줄 y, 그 줄에서 배낭이 끝나는 x] (아트 좌표). 그 안의 천 무늬(배낭 끈)는 지우고 바탕색으로 둔다 */
 const PACK_EDGE = [[67, 113.5], [69, 113.5], [70, 112.5], [72, 111.5], [73, 111.5], [75, 110.5], [76, 110.5], [77, 109.5], [78, 108.5], [79, 107.5], [80, 106.5], [81, 105.5], [82, 103.5], [83, 101.5], [83.5, 98]];
-/** 아트 좌표의 점이 배낭 안인가 @param {number} ax @param {number} ay */
+/** 아트 좌표의 점이 배낭이 있던 자리 안인가 @param {number} ax @param {number} ay */
 function inPack(ax, ay) {
   const E = PACK_EDGE; if (ay < 66.5 || ay > E[E.length - 1][0]) return false;
   let k = 0; while (k < E.length - 2 && ay > E[k + 1][0]) k++;
   const [y0, x0] = E[k], [y1, x1] = E[k + 1];
   return ax <= (ay <= y0 ? x0 : x0 + (x1 - x0) * (ay - y0) / (y1 - y0)) + 0.5;
 }
-/** 배낭에 눌린 정도 0~1 (판초 작업판 위, createBike가 채운다): 배낭 둘레의 천은 덜 움직인다. 0이 되지는 않는다 */
-let packSoft = new Float32Array(0);
-const packAt = (/** @type {number} */ ax, /** @type {number} */ ay) => { if (!packSoft.length) return 0; const x = Math.round(ax * SC - PX0 - 0.5), y = Math.round(ay * SC - PY0 - 0.5); return x >= 0 && y >= 0 && x < PWD && y < PHT ? packSoft[y * PWD + x] : 0; };
+const BACK = { y0: 99, y1: 117, x0: 168.5, dx: 14, bulge: 2 };          // 새 등선 (화면 도트): 옷깃 끝 (168.5, 99) → 허리 (154.5, 117), 가운데가 2도트 둥글게 (굽은 등)
+/** 그 줄에서 등선이 지나는 x. 이보다 왼쪽(뒤)의 천은 비운다. 등선 구간 밖은 비우지 않는다 @param {number} y 화면 도트 (가운데) */
+const backX = (y) => { const s = (y - BACK.y0) / (BACK.y1 - BACK.y0); return s <= 0 || s > 1 ? -Infinity : BACK.x0 - BACK.dx * s - BACK.bulge * Math.sin(Math.PI * s); };
 /** 천 위의 한 점이 옮겨 가는 양 (화면 도트) @param {number} ax @param {number} ay @param {number} pt @param {number} g @param {number[]} out */
 function sway(ax, ay, pt, g, out) {
-  const damp = 1 - 0.65 * packAt(ax, ay), w = freeW(ax, ay), u = (ax - P0[0]) * FD[0] + (ay - P0[1]) * FD[1], A = 3.0 * g, hem = sstep(84, 93, ay) * sstep(98, 104, ax);
+  const w = freeW(ax, ay), u = (ax - P0[0]) * FD[0] + (ay - P0[1]) * FD[1], A = 3.0 * g, hem = sstep(84, 93, ay) * sstep(98, 104, ax);
   const p1 = TAU * (K1 * pt - u / 42), p2 = TAU * (K2 * pt - u / 25) + 0.3, p3 = TAU * (K3 * pt - u / 17), w2 = Math.pow(w, 1.35) * (1 - 0.15 * hem);
   out[1] = -(w2 * A * (0.72 * Math.sin(p1) + 0.34 * Math.sin(p2)) + Math.pow(w, 4) * 0.6 * Math.sin(p3));
   const stretch = 4 * clamp((g - 0.95) / 0.4) * Math.pow(w, 3) * sstep(106, 97, ax);
   out[0] = w2 * A * (0.34 * Math.sin(p1 + 1.9) + 0.16 * Math.sin(p2 + 1.2)) - stretch;
-  out[0] *= damp; out[1] *= damp;
   return out;
 }
 /** 마스크의 바깥 테두리를 한 바퀴 (도트 모서리를 따라) → 둥글린 다각형 @param {(x: number, y: number) => boolean} inn */
@@ -185,9 +187,50 @@ function contour(inn, /** @type {number} */ w, /** @type {number} */ h) {
   return best.map((_, i) => { let sx = 0, sy = 0; for (let k = -2; k <= 2; k++) { const p = best[(i + k + n) % n]; const q = k === 0 ? 2 : 1; sx += p[0] * q; sy += p[1] * q; } return [sx / 6, sy / 6]; });
 }
 
+// ---- v1.4 팔: 어깨에서 손으로 내려오는 팔을 판초와 같은 천으로 ----
+// 원본 아트는 팔뚝을 카키·올리브 소매로 칠했다. 그대로 옮기면 판초 안의 팔 띠는 가장 밝은 단계(2)로, 손 쪽 소매는 갈색 쪽으로 떨어지고,
+// 가장자리라 면도 오른쪽(해 반대)을 봐서 청회색·남색 도트가 섞여 판초 몸판과 따로 논다. 그래서 팔 자리에서는
+// 색은 판초 바탕(1) + 어두운 줄(0)만 쓰고, 면은 몸판처럼 거의 정면을 보게 눕힌다. 판초 주름(접힘 면 방향)은 그대로 지나간다
+/** 팔 자리의 무게 0~1 (화면 좌표): 몸통 오른쪽 선(x≈181)부터 손목까지, 헬멧 턱 아래(y≈97)부터 허벅지 위(y≈126)까지 @param {number} x @param {number} y */
+const armW = (x, y) => sstep(178, 184, x) * sstep(94, 100, y) * (1 - sstep(123, 128, y));
+const ARM_FLAT = 0.3;                                                   // 팔 자리에서 남기는 가장자리 부풀림 몫
+
+/**
+ * 손 쪽 소매(팔 부품의 카키 도트와 그 둘레 어두운 선)를 판초 천으로 바꾼다. 장갑(붉은 갈색)·핸들(소매에서 2도트 넘게 떨어진 검정)·청바지는 그대로
+ * @param {ReturnType<typeof dress>} L 팔 부품 @param {Int16Array} idx 그 부품의 아트 색 번호 @param {number[]} CLOTH 판초 세 색
+ */
+function sleeveAsCloth(L, idx, CLOTH) {
+  const n = SW * SH, kh = new Uint8Array(n), m = new Uint8Array(n), t = new Int8Array(n).fill(-1), nx = new Float32Array(n), ny = new Float32Array(n);
+  const inBox = (/** @type {number} */ x, /** @type {number} */ y) => x + OX >= 180 && x + OX < 212 && y + OY >= 104 && y + OY < 127;
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const i = y * SW + x; if (idx[i] < 0 || !inBox(x, y)) continue;
+    const c = RGB[idx[i]]; if (group(c) === 3 && (c >> 16) - (c & 255) <= 50) kh[i] = 1;                  // 카키 소매 (장갑은 r−b가 50 넘음)
+  }
+  {                                                                                                    // 소매 한 덩어리만 (장갑 안에 박힌 카키 도트는 장갑 몫)
+    const id = new Int32Array(n); let best = 0, bn = 0, k = 0;
+    for (let p = 0; p < n; p++) if (kh[p] && !id[p]) { k++; let c = 0; const st = [p]; id[p] = k; while (st.length) { const q = /** @type {number} */ (st.pop()); c++; for (const r of [q - 1, q + 1, q - SW, q + SW]) if (r >= 0 && r < n && kh[r] && !id[r]) { id[r] = k; st.push(r); } } if (c > bn) { bn = c; best = k; } }
+    for (let p = 0; p < n; p++) if (kh[p] && id[p] !== best) kh[p] = 0;
+  }
+  for (let y = 2; y < SH - 2; y++) for (let x = 2; x < SW - 2; x++) {
+    const i = y * SW + x; if (idx[i] < 0 || !inBox(x, y)) continue;
+    if (kh[i]) { m[i] = 1; t[i] = 1; continue; }
+    if (group(RGB[idx[i]]) !== 1) continue;
+    let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (kh[i + dy * SW + dx]) { near = true; break; }
+    if (near) { m[i] = 1; t[i] = 0; }                                                                  // 소매 둘레의 어두운 선
+  }
+  for (let y = 1; y < SH - 1; y++) for (let x = 1; x < SW - 1; x++) {             // 판초처럼: 어두운 줄은 2도트 이상 이어진 것만
+    const i = y * SW + x; if (t[i] !== 0) continue;
+    let same = 0; for (const d of [1, -1, SW, -SW, SW + 1, SW - 1, -SW + 1, -SW - 1]) if (t[i + d] === 0) same++;
+    if (same < 2) t[i] = 1;
+  }
+  inflate((i) => m[i] === 1, SW, SH, nx, ny, 2, 2.6);
+  for (let i = 0; i < n; i++) if (m[i]) { L.col[i] = CLOTH[t[i]]; L.nx[i] = nx[i] * ARM_FLAT; L.ny[i] = ny[i] * ARM_FLAT; L.g[i] = 1; L.em[i] = 0; }
+}
+
 export function createBike() {
   const raw = artParts(), BODY = dress(raw[0], 1), LIMB = dress(raw[1], 2), HEAD = dress(raw[3], 4);
   const play = new PixelBuf(W, H), PR = raw[2];
+  for (let sy = 0; sy < SH; sy++) for (let sx = 0; sx < SW; sx++) if (sx + OX + 0.5 < backX(sy + OY + 0.5)) PR[sy * SW + sx] = -1;   // v1.6 등선 바깥(배낭이 튀어나왔던 곳)을 비운다
   play.needMat();
   const MAT = { glossy: 0 };
   play.brush({ mat: { gloss: 0.5 } }); MAT.glossy = play.matId; play.brush({ mat: null });
@@ -202,21 +245,20 @@ export function createBike() {
     let same = 0; for (const d of [1, -1, PWD, -PWD, PWD + 1, PWD - 1, -PWD + 1, -PWD - 1]) if (tone[i + d] === t) same++;
     if (same < 2) tone[i] = 1;
   }
-  const CLOTH = [0x232326, 0x3a3b3f, 0x4f4f53];
-  // 배낭: 판초 부품에서 배낭 자리만 떼어 따로 그린다. 그 밑의 천은 바탕색으로 남겨 배낭이 들썩여도 구멍이 나지 않는다
-  const PACK = new Uint8Array(PWD * PHT), packTone = new Int8Array(PWD * PHT).fill(-1), pkN = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) };
-  for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (inP(x, y) && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) PACK[y * PWD + x] = 1;
-  {
-    const id = new Int32Array(PWD * PHT); let best = 0, bn = 0, nid = 0;                // 가장 큰 덩어리만 (떨어진 도트 없이)
-    for (let p = 0; p < PWD * PHT; p++) if (PACK[p] && !id[p]) { nid++; let c = 0; const st = [p]; id[p] = nid; while (st.length) { const q = /** @type {number} */ (st.pop()); c++; for (const r of [q - 1, q + 1, q - PWD, q + PWD]) if (PACK[r] && !id[r]) { id[r] = nid; st.push(r); } } if (c > bn) { bn = c; best = nid; } }
-    for (let p = 0; p < PWD * PHT; p++) if (PACK[p] && id[p] !== best) PACK[p] = 0;
-    const m = new Float32Array(PWD * PHT); for (let i = 0; i < m.length; i++) m[i] = PACK[i];
-    packSoft = blur(blur(m, PWD, PHT, 2), PWD, PHT, 2); for (let i = 0; i < m.length; i++) packSoft[i] = Math.min(1, packSoft[i] * 1.6);
+  {                                                                     // v1.4 팔 띠: 밝은 단계 없이. 밝은 띠 사이에 끼어 있던 작은 어두운 덩어리(6도트 미만)도 바탕으로
+    const arm = (/** @type {number} */ i) => armW(i % PWD + PX0 + 0.5, Math.floor(i / PWD) + PY0 + 0.5) > 0.5;
+    for (let i = 0; i < PWD * PHT; i++) if (tone[i] === 2 && arm(i)) tone[i] = 1;
+    const seen = new Uint8Array(PWD * PHT);
+    for (let p = 0; p < PWD * PHT; p++) {
+      if (tone[p] !== 0 || seen[p] || !arm(p)) continue;
+      const all = [p], st = [p]; seen[p] = 1;
+      while (st.length) { const q = /** @type {number} */ (st.pop()), qx = q % PWD; for (const d of [-1, 1, -PWD, PWD, -PWD - 1, -PWD + 1, PWD - 1, PWD + 1]) { const r = q + d, rx = r % PWD; if (r < 0 || r >= PWD * PHT || Math.abs(rx - qx) > 1 || seen[r] || tone[r] !== 0) continue; seen[r] = 1; st.push(r); all.push(r); } }
+      if (all.length < 6) for (const q of all) tone[q] = 1;
+    }
   }
-  for (let i = 0; i < PWD * PHT; i++) if (PACK[i]) { packTone[i] = tone[i] < 0 ? 1 : tone[i]; tone[i] = 1; }
-  inflate((i) => PACK[i] === 1, PWD, PHT, pkN.x, pkN.y, 2, 2.4);                    // 둥근 가방 면: 왼쪽은 해를 보고 오른쪽은 식는다
-  for (let i = 0; i < PWD * PHT; i++) { pkN.x[i] = pkN.x[i] > 0.34 ? 0.5 : pkN.x[i] < -0.34 ? -0.5 : 0; pkN.y[i] = pkN.y[i] > 0.4 ? 0.5 : pkN.y[i] < -0.4 ? -0.5 : 0; }
-  const PACKC = [0x1a1b20, 0x2a2c33, 0x474a53];                          // 나일론: 판초보다 조금 더 검고 푸른 기
+  const CLOTH = [0x232326, 0x3a3b3f, 0x4f4f53];
+  sleeveAsCloth(LIMB, raw[1], CLOTH);
+  for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) if (tone[y * PWD + x] >= 0 && inPack((x + PX0 + 0.5) / SC, (y + PY0 + 0.5) / SC)) tone[y * PWD + x] = 1;   // v1.6 배낭 끈·덮개 무늬 → 판초 바탕
   const mask = new Uint8Array(PWD * PHT), tmp = new Uint8Array(PWD * PHT), pn = { x: new Float32Array(PWD * PHT), y: new Float32Array(PWD * PHT) }, pc = new Int32Array(PWD * PHT), pa = new Uint8Array(PWD * PHT);
   // 판초 밑의 몸통: 천이 들려도 뒤 풍경이 비치지 않게 하는 어두운 속옷 (자유도가 작은 곳 안쪽만)
   const under = new Uint8Array(PWD * PHT);
@@ -226,7 +268,7 @@ export function createBike() {
     under[y * PWD + x] = ok ? 1 : 0;
   }
   const GX0 = 130, GX1 = 212, GY0 = 112, GY1 = 152, GW = GX1 - GX0, seenGap = new Uint8Array(GW * (GY1 - GY0));
-  let poseKey = -1; const stat = { loose: 0, filled: 0, size: 0, pack: [0, 0], body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
+  let poseKey = -1; const stat = { loose: 0, filled: 0, size: 0, body: 0, rider: 0, pose: 0, bump: { f: [0, 0], r: [0, 0] } };
 
   /** 판초 자세 하나: 테두리를 옮겨 안을 채운다 → 언제나 한 덩어리 @param {number} pose */
   function poncho(pose) {
@@ -254,6 +296,7 @@ export function createBike() {
     for (let y = 1; y < PHT - 1; y++) for (let x = 1; x < PWD - 1; x++) { const i = y * PWD + x; if (!mask[i] && mask[i - 1] + mask[i + 1] + mask[i - PWD] + mask[i + PWD] >= 3) { mask[i] = 1; stat.filled++; } }
     // 천의 면: 가장자리 부풀림 + 어깨에서 자락으로 뻗는 주름 골·마루 + 자락 쪽으로 흐르는 큰 물결. 빛이 이걸 읽는다
     pn.x.fill(0); pn.y.fill(0); inflate((i) => mask[i] === 1, PWD, PHT, pn.x, pn.y, 2, 2.6);
+    for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) { const i = y * PWD + x, f = 1 - (1 - ARM_FLAT) * armW(x + PX0 + 0.5, y + PY0 + 0.5); pn.x[i] *= f; pn.y[i] *= f; }   // v1.4 팔 자리: 몸판처럼 정면 쪽으로
     for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) {
       const i = y * PWD + x; if (!mask[i]) continue;
       let ax = (x + PX0 + 0.5) / SC, ay = (y + PY0 + 0.5) / SC;
@@ -335,10 +378,10 @@ export function createBike() {
   // 차체 초록 견본: 차체에서 가장 많이 쓴 초록 (재질 색)
   /** @type {Map<number, number>} */ const gc = new Map();
   for (let i = 0; i < BODY.col.length; i++) if (BODY.g[i] === 2 && BODY.col[i] >= 0) gc.set(BODY.col[i], (gc.get(BODY.col[i]) || 0) + 1);
-  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0x7c9a6a, cloth: CLOTH[1], pack: PACKC[1] };
+  const swatch = { green: [...gc].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0x7c9a6a, cloth: CLOTH[1] };
   const heave = (/** @type {number} */ tau) => { const D = fract(tau) * PTOT; return 0.55 * Math.sin(TAU * KB * tau) * (0.4 + 0.8 * nP(fract(tau) * per4, per4, 62)) + 0.8 * kick(since(D, FW[0] - W / 2)) + 0.8 * kick(since(D, RW[0] - W / 2)); };
 
-  return { play, stat, poncho, swatch, get mask() { return mask; }, ponchoSize: [PWD, PHT], under, pack: PACK,
+  return { play, stat, poncho, swatch, get mask() { return mask; }, ponchoSize: [PWD, PHT], under,
     /** @param {number} tau */
     draw(tau) {
       const b = heave(tau), lag = heave(fract(tau - 0.09 / T) + (tau < 0.09 / T ? 0 : 0)), bodyDy = Math.round(b), riderDy = Math.round(0.9 * lag + 0.35 * Math.sin(TAU * KB * tau - 0.9));
@@ -358,13 +401,6 @@ export function createBike() {
       Z(Z_PONCHO);
       for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) { const i = y * PWD + x; if (mask[i]) put(x + PX0, y + PY0 - riderDy, pc[i], pn.x[i], pn.y[i], 0, pa[i]); }
       // 자락이 들릴 때 시트와 천 사이에 생기는 작은 틈(12도트 이하)은 천 안쪽 그늘로 메운다. 팔 밑의 큰 빈 곳은 그대로 둔다
-      // 배낭: 몸통을 따라가되 반 박자(0.31초) 늦은 움직임이 6할 섞인다 (몸통과 차이 2도트 이하). 센 돌풍에는 뒤로 1도트 밀린다
-      const torso = 0.9 * lag + 0.35 * Math.sin(TAU * KB * tau - 0.9), late = 0.9 * heave(fract(tau - 0.40 / T)) + 0.35 * Math.sin(TAU * KB * tau - 0.9 - Math.PI);
-      const packDy = riderDy + clamp(Math.round(torso + 0.6 * (late - torso)) - riderDy, -2, 2);
-      const packDx = Math.round(-0.75 * clamp((gustAt(fract(tau)) - 0.95) / 0.4));
-      Z(Z_PACK);
-      for (let y = 0; y < PHT; y++) for (let x = 0; x < PWD; x++) { const i = y * PWD + x; if (PACK[i]) put(x + PX0 + packDx, y + PY0 - packDy, PACKC[packTone[i]], pkN.x[i], pkN.y[i]); }
-      stat.pack = [packDx, packDy - riderDy];
       Z(Z_RIDER); seenGap.fill(0);
       for (let y = GY0; y < GY1; y++) for (let x = GX0; x < GX1; x++) {
         if (play.aux[(y * W + x) * 4] || seenGap[(y - GY0) * GW + x - GX0]) continue;
@@ -380,15 +416,19 @@ export function createBike() {
       }
       Z(Z_HEAD); blit(HEAD, headDy);
     },
-    /** 길 위 그림자: 낮은 해(왼쪽 뒤)에서 본 실루엣을 바닥에 눕힌다. 그 도트는 해를 못 받는다(occ = 그늘 깊이) @param {any} back */
-    shadow(back) {
-      const u = play.aux, a = back.albedo, bu = back.aux, zr = Math.round(ZB.road * 255);
+    /**
+     * 길 위 그림자: 낮은 해(왼쪽 뒤)에서 본 실루엣을 바닥에 눕힌다. 그 도트는 해를 못 받는다(occ = 그늘 깊이)
+     * @param {any} back @param {{ w: number, h: number, ux0: number, uy0: number }} [R] v1.3: 뒤 버퍼가 원래 그림 좌표 (ux0, uy0)에서 시작하는 w×h
+     */
+    shadow(back, R = { w: W, h: H, ux0: 0, uy0: 0 }) {
+      const u = play.aux, a = back.albedo, bu = back.aux, zr = Math.round(ZB.road * 255), BW = R.w;
+      const at = (/** @type {number} */ x, /** @type {number} */ y) => ((y - R.uy0) * BW + (x - R.ux0)) * 4;
       for (let y = 66; y < 196; y++) for (let x = 108; x < 276; x++) {
         if (!u[(y * W + x) * 4]) continue;
         const h = 194 - y, gx = Math.round(x + h * 0.62), gy = Math.round(193 + h * 0.125);
-        for (let k = 0; k < 2; k++) { const i = ((gy + k) * W + gx) * 4; if (gx < W && gy + k < H && bu[i] === zr) a[i + 3] = 255; }
+        for (let k = 0; k < 2; k++) { const i = at(gx, gy + k); if (gx < R.ux0 + BW && gy + k < R.uy0 + R.h && bu[i] === zr) a[i + 3] = 255; }
       }
       // 바퀴가 닿는 자리: 짙은 접지 그늘
-      for (const [cx] of [RW, FW]) for (let y = 192; y <= 195; y++) for (let x = -[9, 12, 10, 6][y - 192]; x <= [11, 15, 14, 10][y - 192]; x++) { const i = (y * W + Math.round(cx + x)) * 4; if (bu[i] === zr) { a[i] *= 0.72; a[i + 1] *= 0.72; a[i + 2] *= 0.74; a[i + 3] = 255; } }
+      for (const [cx] of [RW, FW]) for (let y = 192; y <= 195; y++) for (let x = -[9, 12, 10, 6][y - 192]; x <= [11, 15, 14, 10][y - 192]; x++) { const i = at(Math.round(cx + x), y); if (bu[i] === zr) { a[i] *= 0.72; a[i + 1] *= 0.72; a[i + 2] *= 0.74; a[i + 3] = 255; } }
     } };
 }

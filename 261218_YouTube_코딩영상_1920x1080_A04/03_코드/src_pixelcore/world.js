@@ -4,6 +4,19 @@
 import { PixelBuf } from './engine/pixelcore.js';
 import { W, H, PTOT, TAU, PER, fract, clamp, mod, sstep, hash, nP, rng, gustAt, mix } from './period.js';
 
+// v1.3 (꽉 찬 화면): 좌표는 모두 원래 그림(W×H) 기준. 버퍼는 원래 그림과 화면 프레임을 합친 사각형 U(UX0…UX1 × UY0…UY1)이고,
+// createWorld(frame)가 정한다. 원래 그림 밖은 같은 식을 더 넓게 돌린 풍경 + 위 하늘(ZEN) + 아래 길가 풀(drawVerge).
+// U = 원래 그림이면(1920×1080) 모든 식이 v1.2와 같은 도트를 같은 순서로 찍는다
+let UX0 = 0, UX1 = W, UY0 = 0, UY1 = H, UW = W, UH = H;
+/** 원래 그림 좌표 → 버퍼 바이트 자리 @param {number} x @param {number} y */
+const at4 = (x, y) => ((y - UY0) * UW + (x - UX0)) * 4;
+/** 원래 그림 좌표로 찍는 버퍼 (PixelBuf.put의 |0 버림을 먼저 하고 옮긴다) */
+class UBuf extends PixelBuf {
+  constructor() { super(UW, UH); }
+  /** @param {number} x @param {number} y @param {number} c */
+  put(x, y, c) { super.put((x | 0) - UX0, (y | 0) - UY0, c); }
+}
+
 export const ZB = { cloud: 0.955, sun: 0.962, far: 0.92, mid: 0.86, bank: 0.78, water: 0.72, reed: 0.66, road: 0.61 };
 const LP = { cloud: 583, far: 972, mid: 1750, bank: 1750 }, REP = { cloud: 1, far: 1, mid: 1, bank: 2 };
 const CX = W / 2, HORIZON = 97.2, FOOT = 193.75, SHORE = 107;        // 눈높이 줄, 바퀴 닿는 줄, 물가 줄
@@ -14,14 +27,22 @@ export const layerOff = (k, tau) => Math.floor(fract(tau * REP[k]) * LP[k] + 0.5
 
 // ---- 하늘 (한 번) ----
 const SKY = [0xb6b9d0, 0xbcbcd1, 0xc4bfcf, 0xcdc0cd, 0xd7c1ca, 0xe1c3c6, 0xeac5c2, 0xf2c8bf, 0xf7ccbb, 0xfad1b9, 0xfcd7b8, 0xfddcb9];
+// v1.3: 원래 그림 위로 더 그린 하늘 (위로 갈수록 천천히 짙은 청보라, 한 단계 약 16줄)
+const ZEN = [0xb6b9d0, 0xb0b5cf, 0xaab1ce, 0xa3accc, 0x9ca7ca, 0x95a2c7, 0x8e9dc4];
+/** 위 하늘 색(반 단계 포함): 팔레트(palette.js)는 원래 그림에서 뽑아 이 색이 없다 → 하늘을 더 그린 프레임에서만 팔레트에 보탠다 (main.js) */
+export const ZEN_COLORS = ZEN.slice(1).flatMap((c, i) => [mix(ZEN[i], c, 0.5), c]);
 const SUN = { x: 117, y: 78.6, r: 8.6 };
 function bakeSky() {
-  const pb = new PixelBuf(W, H);
+  const pb = new UBuf();
   pb.brush({ z: 1, ztest: false });
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = UY0; y < UY1; y++) for (let x = UX0; x < UX1; x++) {
     // 노을 띠: 위 회보라 → 지평선 살구색. 해 둘레로 갈수록 띠가 타원으로 부푼다. 띠 경계는 물결치는 선 (바둑 무늬 없음)
     const d = Math.hypot((x - SUN.x) / 2.1, y - SUN.y - 6), glow = 34 * Math.exp(-d * d / 1500);
     const v = (y + glow + 2.6 * Math.sin(x * 0.021 + 0.6) + 1.6 * Math.sin(x * 0.047 + 2.0)) / 92 * (SKY.length - 1);
+    if (y < 0 && v < 0) {                                                // v1.3: 원래 그림 위 (같은 물결 띠를 더 느리게)
+      const z = clamp(Math.floor(-v * 0.55 * 2) / 2, 0, ZEN.length - 1), k = Math.floor(z);
+      pb.put(x, y, z > k ? mix(ZEN[k], ZEN[k + 1], 0.5) : ZEN[k]); continue;
+    }
     const q = clamp(Math.floor(v * 2) / 2, 0, SKY.length - 1), i = Math.floor(q);                     // 색과 색 사이에 반 단계 하나
     pb.put(x, y, q > i ? mix(SKY[i], SKY[i + 1], 0.5) : SKY[i]);
   }
@@ -213,20 +234,20 @@ function drawWater(pb, tau) {
   const a = pb.albedo, u = pb.aux, zb = Math.round(ZB.water * 255), zMid = Math.round(ZB.mid * 255), zBank = Math.round(ZB.bank * 255), zFar = Math.round(ZB.far * 255);
   const hold = Math.floor(fract(tau) * 180 * 10 + 1e-6) / 1800;         // 반영의 흔들림은 초당 10장
   pb.brush({ z: ZB.water, occ: 0, emis: 0, ztest: false });
-  for (let y = 98; y < 166; y++) {
+  for (let y = Math.max(98, UY0); y < Math.min(166, UY1); y++) {
     const s = rowSpeed(y), Pr = Math.round(s * PTOT), off = Math.floor(fract(tau) * Pr + 0.5), cell = 13 + 40 * s, d = y - SHORE, yy = s > 0.3 ? 1000 + (y >> 1) : y;   // 가까운 물결은 2줄 두께
     let b = 0; while (b < WROW.length - 1 && y >= WROW[b + 1][0]) b++;
     const near = b < WROW.length - 1 ? (y - WROW[b][0]) / (WROW[b + 1][0] - WROW[b][0]) : 0;
     const jig = d > 0 ? Math.round((0.4 + d * 0.05) * Math.sin(TAU * (PER(0.55) * hold + y * 0.171)) + (0.3 + d * 0.03) * Math.sin(TAU * (PER(0.8) * hold - y * 0.093))) : 0;
     const src = SHORE - 1 - Math.round(d * 0.92), gw = 4 + 0.36 * Math.max(0, d);
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
+    for (let x = UX0; x < UX1; x++) {
+      const i = at4(x, y);
       if (d < 0 && u[i] !== 0 && u[i] <= zBank) continue;                  // 강둑·다리 앞은 비워 둔다
       const w = mod(x - CX + off, Pr), ci = Math.floor(w / cell), fx = w / cell - ci, h1 = hash(ci, yy + 400), h2 = hash(ci, yy + 900);
       const on = fx > h2 * 0.45 && fx < h2 * 0.45 + 0.25 + 0.4 * h1, pick = hash(ci, yy + 2300);        // 물결 하나 (긴 가로 줄)
       let c = WROW[near > 0.55 && on && b < WROW.length - 1 ? b + 1 : near > 0.85 && b < WROW.length - 1 ? b + 1 : b][1], nx = 0, emis = 0;
       if (d >= 0 && src > 58) {                                          // 반영: 같은 열의 위 풍경을 한 줄씩 어긋나게
-        const j = (src * W + clamp(x + jig, 0, W - 1)) * 4, z = u[j];
+        const j = at4(clamp(x + jig, UX0, UX1 - 1), src), z = u[j];
         const k = z <= zBank ? 0.86 - d * 0.012 : z <= zMid ? 0.62 - d * 0.006 : z <= zFar ? 0.3 : 0;
         if (k > 0 && !(on && pick > 0.7)) c = mix(c, mix((a[j] << 16) | (a[j + 1] << 8) | a[j + 2], 0x7583a0, 0.4), Math.round(clamp(k) * 6) / 6);
       }
@@ -272,12 +293,12 @@ const GRASS = [0x7a5f4c, 0x94745a, 0xa98563, 0xbf9c74], PLUME = [0xd2b48e, 0xb99
 /** @param {any} pb @param {number} tau */
 function drawBackReeds(pb, tau) {
   const off = Math.floor(fract(tau * GN) * GT + 0.5) % GT, w = windAt(tau);
-  const at = (/** @type {number} */ x) => mod(x - off + CX + 60, GT) - 60;                  // 화면 x (왼쪽 60도트 여유)
+  const at = (/** @type {number} */ x) => mod(x - off + CX + 60 - UX0, GT) - 60 + UX0;      // 화면 x (왼쪽 60도트 여유)
   const sway = (/** @type {number} */ x, /** @type {number} */ ph) => -w.g * (0.5 + 0.5 * Math.sin(TAU * (6 * GK * x / GT + w.wave))) * 2.2 + 0.7 * Math.sin(TAU * (w.f1 + ph));
   pb.brush({ z: ZB.reed, occ: 0, emis: 0, ztest: false });
-  for (const s of STALKS) { const x = at(s.x); if (s.on && s.id % 2 && x < W + 12) reed(pb, { x, base: GBASE - 8, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
+  for (const s of STALKS) { const x = at(s.x); if (s.on && s.id % 2 && x < UX1 + 12) reed(pb, { x, base: GBASE - 8, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
   // 덤불 바탕: 왼쪽으로 기운 잎결이 빽빽하게 (키는 덤불마다 다르다)
-  for (let x = 0; x < W; x++) {
+  for (let x = UX0; x < UX1; x++) {
     const gx = mod(x - CX + off, GT), d = gDens(gx), jag = hash(Math.floor(gx / 2), 46), top = Math.round(6 + 11 * d + 5 * jag);
     for (let k = 0; k < top; k++) {
       const li = mod(Math.floor(gx + k * 0.45 + 1.2 * w.g * Math.sin(TAU * (6 * GK * gx / GT + w.wave)) * k / 14), GT), tn = hash(Math.floor(li / 2), 47), c = k < 3 ? GRASS[0] : tn < 0.3 ? GRASS[0] : tn < 0.66 ? GRASS[1] : GRASS[2];
@@ -285,7 +306,7 @@ function drawBackReeds(pb, tau) {
     }
   }
   for (const b of BLADES) {
-    const x = at(b.x); if (x > W + 12) continue;
+    const x = at(b.x); if (x > UX1 + 12) continue;
     const n = Math.round(b.h), lean = b.lean + sway(b.x, b.ph) * 0.9, c = GRASS[b.tone];
     for (let k = 0; k <= n; k++) {
       const t = k / n, xx = Math.round(x + lean * t * t), y = GBASE - 1 - k;
@@ -293,26 +314,29 @@ function drawBackReeds(pb, tau) {
       const nx2 = Math.round(x + lean * Math.min(1, t + 1 / n) ** 2), tc = t > 0.82 && b.tone > 0 ? GRASS[Math.min(3, b.tone + 1)] : c; pb.put(xx, y, tc); if (nx2 !== xx) pb.put(nx2, y, tc); if (t < 0.6) pb.put(xx + 1, y, t < 0.22 ? GRASS[0] : c);
     }
   }
-  for (const s of STALKS) { const x = at(s.x); if (s.on && !(s.id % 2) && x < W + 12) reed(pb, { x, base: GBASE - 4, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
+  for (const s of STALKS) { const x = at(s.x); if (s.on && !(s.id % 2) && x < UX1 + 12) reed(pb, { x, base: GBASE - 4, h: s.h, lean: (sway(s.x, s.ph) - 1.4) * s.h / 26, pw: s.pw, ps: 0.58, id: s.id, stem: 0x8a6c52, plume: PLUME }); }
   // 밑동: 길가 흙 그늘
-  for (let x = 0; x < W; x++) { const h = 1 + Math.round(1.6 * nP(mod(x - CX + off, GT) / GT * 160 * GK, 160 * GK, 45)); pb.brush({ nx: 0.2, ny: 0.2 }); for (let k = 0; k < h; k++) pb.put(x, GBASE - 1 - k, 0x66523f + (k ? 0x0a0806 : 0)); }
+  for (let x = UX0; x < UX1; x++) { const h = 1 + Math.round(1.6 * nP(mod(x - CX + off, GT) / GT * 160 * GK, 160 * GK, 45)); pb.brush({ nx: 0.2, ny: 0.2 }); for (let k = 0; k < h; k++) pb.put(x, GBASE - 1 - k, 0x66523f + (k ? 0x0a0806 : 0)); }
 }
 
 // ---- 도로: 줄마다 원근 빠르기. 이음매 36개, 땜질, 흰 선 두 줄 ----
+// v1.3: 원래 그림 아래로 더 그릴 때 아스팔트는 ROAD_EXT줄 더 잇고 그 아래는 길가 풀(drawVerge). SEAM_E: 이음매를 그릴 거리 (화면 너비에 맞춤)
+const ROAD_EXT = 4;
+let SEAM_E = 420;
 export const SEAMS = Array.from({ length: 36 }, (_, k) => Math.floor((k + 0.15 + 0.7 * hash(k, 77)) * PTOT / 36));
 const PATCH = Array.from({ length: 26 }, (_, k) => ({ x: Math.floor((k + 0.1 + 0.6 * hash(k, 52)) * PTOT / 26), w: 60 + 190 * hash(k, 53), y0: 170 + Math.floor(24 * hash(k, 54)), h: 5 + Math.floor(13 * hash(k, 55)) }));
 /** @param {any} pb @param {number} tau */
 function drawRoad(pb, tau) {
   const a = pb.albedo, u = pb.aux, zb = Math.round(ZB.road * 255), D = fract(tau) * PTOT, gOff = Math.floor(fract(tau * GN) * GT + 0.5) % GT;
-  for (let y = GBASE; y < H; y++) {
+  for (let y = Math.max(GBASE, UY0); y < Math.min(H + ROAD_EXT, UY1); y++) {
     const s = rowSpeed(y), Pr = Math.round(s * PTOT), off = Math.floor(fract(tau) * Pr + 0.5), cell = 9 * s;
     const body = y < 166 ? 0x47505f : y < 176 ? 0x626f82 : y < 196 ? 0x5c697c : 0x566376, line = y === 167 || y === 168 || y === 207 || y === 208;
-    for (let x = 0; x < W; x++) {
+    for (let x = UX0; x < UX1; x++) {
       const w = mod(x - CX + off, Pr), ci = Math.floor(w / cell), fx = w / cell - ci, h1 = hash(ci, y + 3000);
       let c = body;
       if (line) c = h1 < 0.07 ? 0x9a9ea8 : (y & 1) === (y < 190 ? 1 : 1) ? 0xc9c9cf : 0xbcbcc4;
       else if (y > 165) { if (h1 < 0.10 && fx < 0.75) c = mix(body, 0x3c434e, 0.2); else if (h1 > 0.92 && fx < 0.6) c = mix(body, 0x9aa4b0, 0.18); }
-      const i = (y * W + x) * 4;
+      const i = at4(x, y);
       a[i] = c >> 16; a[i + 1] = (c >> 8) & 255; a[i + 2] = c & 255; a[i + 3] = 0;
       // 낮은 해가 아스팔트에 스치는 빛: 해 아래쪽이 조금 더 따뜻하다 (물결처럼 줄로 끊긴다)
       const sh = 1 - Math.abs(x - SUN.x - (y - GBASE) * 0.5) / (92 + (y - GBASE) * 1.6), lv = sh + 0.5 * (h1 - 0.5), st = lv > 0.6 ? 2 : lv > 0.02 ? 1 : lv > -0.85 ? 0 : -1;
@@ -323,14 +347,49 @@ function drawRoad(pb, tau) {
     const run = (/** @type {number} */ X, /** @type {number} */ wid, /** @type {number} */ c, /** @type {number} */ k) => {
       let e = mod(X - D + PTOT / 2, PTOT) - PTOT / 2;
       const x0 = Math.round(e * s + CX), x1 = Math.round((e + wid) * s + CX);
-      for (let x = Math.max(0, x0); x < Math.min(W, Math.max(x1, x0 + 1)); x++) { const i = (y * W + x) * 4, o = mix((a[i] << 16) | (a[i + 1] << 8) | a[i + 2], c, k); a[i] = o >> 16; a[i + 1] = (o >> 8) & 255; a[i + 2] = o & 255; }
+      for (let x = Math.max(UX0, x0); x < Math.min(UX1, Math.max(x1, x0 + 1)); x++) { const i = at4(x, y), o = mix((a[i] << 16) | (a[i + 1] << 8) | a[i + 2], c, k); a[i] = o >> 16; a[i + 1] = (o >> 8) & 255; a[i + 2] = o & 255; }
     };
     if (y > 168 && !line) for (const p of PATCH) if (y >= p.y0 && y < p.y0 + p.h) run(p.x + 3 * Math.sin(y * 1.7), p.w, 0x434b57, 0.3);
     // 이음매: 이 줄의 자리에서 다음 줄의 자리까지 잇는다 → 화면 가장자리에서 눕더라도 점선이 되지 않는다
     if (y > 165) for (const X of SEAMS) {
-      const e = mod(X - D + PTOT / 2, PTOT) - PTOT / 2; if (Math.abs(e) > 420) continue;
+      const e = mod(X - D + PTOT / 2, PTOT) - PTOT / 2; if (Math.abs(e) > SEAM_E) continue;
       const p = Math.round(e * s + CX), q = Math.round(e * rowSpeed(y + 1) + CX), x0 = Math.min(p, q > p ? q - 1 : p, q < p ? q + 1 : p), x1 = Math.max(p, q > p ? q - 1 : p);
-      for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) { const i = (y * W + x) * 4, o = mix((a[i] << 16) | (a[i + 1] << 8) | a[i + 2], 0x3e4550, line ? 0.35 : 0.75); a[i] = o >> 16; a[i + 1] = (o >> 8) & 255; a[i + 2] = o & 255; }
+      for (let x = Math.max(UX0, x0); x <= Math.min(UX1 - 1, x1); x++) { const i = at4(x, y), o = mix((a[i] << 16) | (a[i + 1] << 8) | a[i + 2], 0x3e4550, line ? 0.35 : 0.75); a[i] = o >> 16; a[i + 1] = (o >> 8) & 255; a[i + 2] = o & 255; }
+    }
+  }
+}
+
+// ---- v1.3 길가 풀: 원래 그림 아래(H + ROAD_EXT 줄부터)로 더 그릴 때만 (세로로 긴 화면).
+// 첫 두세 줄은 부서진 아스팔트 가장자리(줄마다 도로와 같은 원근 빠르기), 그 아래는 마른 풀 둔덕: 앞 억새와 같은 빠르기(FT)로
+// 통째로 지나가는 빽빽한 잎결. 길 뒤 억새 덤불 바탕과 같은 그리기(왼쪽으로 기운 잎, 바람 물결)를 키만 크게 ----
+/** @param {any} pb @param {number} tau */
+function drawVerge(pb, tau) {
+  const a = pb.albedo, u = pb.aux, zb = Math.round(0.55 * 255), Y = H + ROAD_EXT, w = windAt(tau);
+  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ c, /** @type {number} */ nx, /** @type {number} */ ny) => {
+    const i = at4(x, y); a[i] = c >> 16; a[i + 1] = (c >> 8) & 255; a[i + 2] = c & 255; a[i + 3] = 0;
+    u[i] = zb; u[i + 1] = 0; u[i + 2] = 128 + Math.round(nx * 127); u[i + 3] = 128 + Math.round(ny * 127);
+  };
+  // 가장자리: 아스팔트 → 흙 (열마다 들쭉날쭉)
+  for (let y = Math.max(Y, UY0); y < Math.min(Y + 3, UY1); y++) {
+    const s = rowSpeed(y), Pr = Math.round(s * PTOT), off = Math.floor(fract(tau) * Pr + 0.5), k = y - Y;
+    for (let x = UX0; x < UX1; x++) {
+      const v = mod(x - CX + off, Pr), e = hash(Math.floor(v / 3), 5200);
+      put(x, y, k === 0 ? (e < 0.5 ? 0x4c5462 : 0x5d4a3a) : k === 1 ? (e < 0.2 ? 0x4c5462 : 0x5d4a3a) : 0x66523f, 0.2, -0.3);
+    }
+  }
+  // 풀 둔덕
+  const off = Math.floor(fract(tau * FN) * FT + 0.5) % FT, T0 = Y + 2;
+  for (let x = UX0; x < UX1; x++) {
+    const gx = mod(x - CX + off, FT), d = nP(gx / FT * 2400, 2400, 83), jag = hash(Math.floor(gx / 2), 84), top = T0 + Math.round(3 - 2 * d + 2 * jag);
+    const sway = 1.3 * w.g * Math.sin(TAU * (168 * gx / FT + w.wave));
+    for (let y = Math.max(top, UY0); y < UY1; y++) {
+      // 잎결: 아래로 갈수록 왼쪽으로 기운 대각선 줄 (줄마다 0.5도트씩 밀림). 잎 하나는 2도트 폭, 가끔 밝은 이삭 끝
+      const k = y - top, lean = sway * Math.min(1, 6 / (k + 3)), li = mod(Math.floor(gx + k * 0.5 + lean), FT), lb = Math.floor(li / 2);
+      const seg = Math.floor((k + 9 * hash(lb, 87)) / 9), tn = hash(lb, 85 + 13 * seg);   // 잎 길이 약 9줄, 잎마다 시작 줄이 엇갈림
+      const tip = hash(lb, 86 + 13 * seg) > 0.86 && (k + 9 * hash(lb, 87)) % 9 < 2.5;
+      let c = k < 2 || tip ? (tn < 0.5 ? GRASS[3] : GRASS[2]) : tn < 0.3 ? GRASS[0] : tn < 0.66 ? GRASS[1] : GRASS[2];
+      if (k > 10 && tn < 0.55) c = mix(c, 0x4a3a30, Math.min(0.4, (k - 10) / 70));          // 아래로 갈수록 잎 사이 그늘
+      put(x, y, c, tn > 0.66 ? -0.6 : tn < 0.3 ? 0.5 : -0.1, k < 2 ? -0.4 : 0);
     }
   }
 }
@@ -351,7 +410,7 @@ const FPL = [0xd9bc92, 0xb8966e, 0x8c7258], LEAF = [0x765c44, 0x8c6e50, 0xb08e66
 /** 밑동 잎 하나: 휘어 오르는 칼 모양 @param {any} pb @param {number} x @param {number} sg 휘는 쪽 @param {number} L 길이 @param {number} r 휘는 폭 @param {number} lean */
 function blade(pb, x, sg, L, r, lean) {
   for (let k = 0; k <= L; k++) {
-    const t = k / L, xx = Math.round(x + sg * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = H + 2 - k;
+    const t = k / L, xx = Math.round(x + sg * r * Math.pow(t, 1.6) + 0.45 * lean * t), y = UY1 + 2 - k;
     pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: -0.2 }); pb.put(xx, y, t > 0.6 ? LEAF[2] : LEAF[1]);
     if (t < 0.55) pb.put(xx + 1, y, LEAF[0]);
     else { const t2 = Math.min(1, t + 1 / L), nx2 = Math.round(x + sg * r * Math.pow(t2, 1.6) + 0.45 * lean * t2); if (nx2 !== xx) pb.put(nx2, y, LEAF[2]); }
@@ -364,13 +423,13 @@ function drawForeReeds(pb, tau) {
   pb.brush({ z: 0.24, occ: 0, emis: 0, ztest: false });
   // 아래 가장자리 풀 무더기: 잎 3~6장, 키 9~22도트. 왼쪽 면이 해를 본다
   for (const s of TUFT) {
-    const x = mod(s.x - off + 40, FT) - 40; if (x > W + 40) continue;
+    const x = mod(s.x - off + 40 - UX0, FT) - 40 + UX0; if (x > UX1 + 40) continue;
     const g = gAt(s.x), lean = (-1.6 - 2.6 * g + 0.9 * Math.sin(TAU * (w.f2 + s.ph))) * s.h / 22;
     for (let q = 0; q < s.n; q++) {
       const u = hash(s.id * 8 + q, 71), sg = q % 2 ? 1 : -1, L = Math.min(23, Math.round(s.h * (0.55 + 0.45 * u))), r = 2 + 6 * hash(s.id * 8 + q, 72);
       const bx = x + (q - (s.n - 1) / 2) * 2.2;
       for (let k = 0; k <= L; k++) {
-        const t = k / L, xx = Math.round(bx + sg * r * Math.pow(t, 1.7) + lean * t * t), y = H + 1 - k;
+        const t = k / L, xx = Math.round(bx + sg * r * Math.pow(t, 1.7) + lean * t * t), y = UY1 + 1 - k;
         pb.brush({ nx: sg < 0 ? -0.6 : 0.3, ny: t > 0.8 ? -0.4 : 0 });
         pb.put(xx, y, t > 0.72 ? LEAF[3 - (q % 2)] : t > 0.3 ? LEAF[1] : LEAF[0]);
         if (t < 0.7) pb.put(xx + 1, y, t < 0.35 ? LEAF[0] : LEAF[1]);
@@ -379,18 +438,27 @@ function drawForeReeds(pb, tau) {
   }
   // 키 큰 억새 덤불: 대 하나에 밑동 잎 3~5장 + 줄기와 깃털 이삭
   for (const s of FORE) {
-    const x = mod(s.x - off + 60, FT) - 60;
-    if (x > W + 60) continue;
+    const x = mod(s.x - off + 60 - UX0, FT) - 60 + UX0;
+    if (x > UX1 + 60) continue;
     const g = gAt(s.x), lean = (-2.5 - 4.2 * g + 1.3 * Math.sin(TAU * (w.f2 + s.ph))) * s.h / 44;
     for (let q = 0; q < s.lv; q++) blade(pb, x + (q > 2 ? (q - 3.5) * 5 : 0), q % 2 ? 1 : -1, (15 + 16 * s.k) * (q === 2 ? 0.6 : q > 2 ? 0.8 : 1), 6 + 8 * s.ph + (q > 2 ? 3 : 0), lean);
-    reed(pb, { x, base: H + 3, h: s.h, lean, pw: s.pw, ps: 0.52, id: s.id, stem: 0x866a4e, plume: FPL });
+    reed(pb, { x, base: UY1 + 3, h: s.h, lean, pw: s.pw, ps: 0.52, id: s.id, stem: 0x866a4e, plume: FPL });
   }
 }
 
 // ---- 한 프레임 ----
-export function createWorld() {
+/**
+ * v1.3: frame = period.js fitFrame()의 { w, h, ox, oy } (없으면 원래 그림 그대로). 버퍼는 원래 그림 ∪ 화면 프레임.
+ * 돌려주는 rect = 버퍼 (0, 0)이 놓이는 화면 도트 자리와 크기 (main.js가 층을 놓을 때 쓴다)
+ * @param {{ w: number, h: number, ox: number, oy: number }} [frame]
+ */
+export function createWorld(frame = { w: W, h: H, ox: 0, oy: 0 }) {
+  UX0 = Math.min(0, -frame.ox); UX1 = Math.max(W, frame.w - frame.ox); UY0 = Math.min(0, -frame.oy); UY1 = Math.max(H, frame.h - frame.oy);
+  UW = UX1 - UX0; UH = UY1 - UY0;
+  SEAM_E = Math.max(420, Math.ceil((Math.max(CX - UX0, UX1 - CX) + 2) / 0.7));
+  const rect = { x: UX0 + frame.ox, y: UY0 + frame.oy, w: UW, h: UH, ux0: UX0, uy0: UY0 };
   const sky = bakeSky(), S = { cloud: bakeClouds(), far: bakeFar(), mid: bakeMid(), bank: bakeBank() };
-  const back = new PixelBuf(W, H), fore = new PixelBuf(W, H), cache = new PixelBuf(W, SHORE + 1);
+  const back = new UBuf(), fore = new UBuf(), cache = new PixelBuf(UW, SHORE + 1 - UY0);
   const ORDER = /** @type {(keyof typeof S)[]} */ (['cloud', 'far', 'mid', 'bank']);
   let key = '';
   /** 띠 하나를 창에 맞춰 얹는다 @param {keyof typeof S} k @param {number} off */
@@ -398,14 +466,15 @@ export function createWorld() {
     const s = S[k], a = s.pb.albedo, u = s.pb.aux, A = cache.albedo, U = cache.aux;
     for (let r = 0; r < s.h; r++) {
       const y = r + s.y0; if (y > SHORE) break;
-      for (let x = 0, p = mod(off - CX, s.w); x < W; x++, p = p + 1 === s.w ? 0 : p + 1) {
+      if (y < UY0) continue;
+      for (let x = UX0, p = mod(off - CX + UX0, s.w); x < UX1; x++, p = p + 1 === s.w ? 0 : p + 1) {
         const i = (r * s.w + p) * 4; if (u[i] === 0) continue;
-        const o = (y * W + x) * 4;
+        const o = at4(x, y);
         A[o] = a[i]; A[o + 1] = a[i + 1]; A[o + 2] = a[i + 2]; A[o + 3] = 0; U[o] = u[i]; U[o + 1] = u[i + 1]; U[o + 2] = u[i + 2]; U[o + 3] = u[i + 3];
       }
     }
   };
-  return { back, fore, strips: S, /** @param {number} tau */ draw(tau) {
+  return { back, fore, strips: S, rect, /** @param {number} tau */ draw(tau) {
     const off = ORDER.map((k) => layerOff(k, tau)), nk = off.join();
     if (nk !== key) {                                                      // 느린 층은 한 도트 넘어갈 때만 다시 얹는다
       key = nk;
@@ -414,6 +483,7 @@ export function createWorld() {
     }
     back.albedo.set(cache.albedo); back.aux.set(cache.aux);
     drawWater(back, tau); drawBackReeds(back, tau); drawRoad(back, tau);
+    if (UY1 > H + ROAD_EXT) drawVerge(back, tau);
     fore.aux.fill(0); fore.albedo.fill(0);
     drawForeReeds(fore, tau);
   } };

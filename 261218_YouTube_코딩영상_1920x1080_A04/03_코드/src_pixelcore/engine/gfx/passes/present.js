@@ -144,7 +144,9 @@ export function createPresentPass(gl, view, buf) {
      */
     render(finalTex, uiTex, cls, canvasW, canvasH, forcedScale, letterbox, subpixel, shake) {
       let scale = forcedScale > 0 ? forcedScale : Math.floor(Math.min(canvasW / view.width, canvasH / view.height));
-      if (scale < 1) scale = Math.min(canvasW / view.width, canvasH / view.height);   // tiny window: fractional
+      // tiny window: fractional. A04 v1.3 / A05 patch: a forced scale is kept even under 1 (main.js covers the canvas;
+      // the original replaced it by the contain scale and left a black edge)
+      if (scale < 1 && !(forcedScale > 0)) scale = Math.min(canvasW / view.width, canvasH / view.height);
       const integer = Number.isInteger(scale);
       const w = Math.round(view.width * scale), h = Math.round(view.height * scale);
       const x = Math.floor((canvasW - w) / 2), y = Math.floor((canvasH - h) / 2);
