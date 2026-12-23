@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>라이딩 (pixelcore판) v1.4</title>
+<title>라이딩 (pixelcore판) v1.5</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.3). 칸 높이 = 화면 너비 × 9/16이 기본이고(A05 크리스마스 트리 v1.1과 같은 배치),
@@ -24,6 +24,9 @@
   #bar button.on { color: #f3c39a; }
   #bar button:focus-visible { outline: 2px solid #f3c39a; }
   #clock { min-width: 40px; text-align: center; color: #f3c39a; }
+  #snd:disabled { opacity: .4; cursor: default; }
+  #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
+  @keyframes sndwait { 50% { opacity: .35; } }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #f3c39a; }
   .speeds { display: flex; gap: 1px; }
   #con { flex: 1 1 0; min-height: 132px; overflow: auto; margin: 0;
@@ -42,7 +45,7 @@
     body { font-size: 22px; } #con { line-height: 28px; min-height: 200px; } #bar button { padding: 8px 6px; }
   }
   @media (max-height: 500px) and (orientation: landscape) { #con { display: none; } }   /* 가로 휴대폰: 콘솔은 접고 그림 칸을 먼저 (세로로 돌리면 보임) */
-  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } #snd.wait { animation: none; text-decoration: underline; } }
   #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
   /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */
   #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
@@ -60,8 +63,10 @@
   <div class="speeds" aria-label="재생 속도">
     <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
   </div>
+  <button id="snd" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true">♪켬</button>
 </div>
 <div id="con" aria-live="off"></div>
+<audio id="bgm" src="../../06_사운드/라이딩_BGM_강변믹스_Tall_Grass_Morning.m4a" loop preload="auto"></audio>
 <pre id="err"></pre>
 <script>
   // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다

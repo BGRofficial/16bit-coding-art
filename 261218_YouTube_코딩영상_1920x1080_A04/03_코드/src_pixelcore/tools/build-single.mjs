@@ -68,6 +68,11 @@ const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`
 let page = html.replace(TAG, `<script type="module">import '${key(entry)}';</script>`);
 if (page.indexOf('<meta charset="utf-8">\n') < 0) throw new Error('<meta charset> 자리를 찾지 못함');
 page = page.replace('<meta charset="utf-8">\n', '<meta charset="utf-8">\n' + map);   // importmap은 모듈보다 먼저
+// v1.5: <audio src="../../06_사운드/…"> 같은 상대 길을 출력 파일 자리에서 다시 잡는다 (dist/는 한 단계 깊어 ../../../06_사운드/)
+page = page.replace(/(<audio\b[^>]*\bsrc=")(\.\.?\/[^"]+)"/g, (_, head, p) => {
+  const abs = resolve(dirname(src), p), rel = relative(dirname(out), abs).split(sep).join('/');
+  return head + (rel.startsWith('.') ? rel : './' + rel) + '"';
+});
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, page);
 console.log(`${relative(root, out)}: 모듈 ${mods.size}개, ${(Buffer.byteLength(page) / 1e6).toFixed(2)}MB`);

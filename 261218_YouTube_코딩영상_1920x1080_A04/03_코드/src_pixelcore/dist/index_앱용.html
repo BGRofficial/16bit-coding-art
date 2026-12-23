@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-라이딩 (pixelcore판) v1.4 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+라이딩 (pixelcore판) v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>라이딩 (pixelcore판) v1.4</title>
-<meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 화면 모양에 맞춰 하늘·강·풀 둑을 더 그려 검은 여백 없이 꽉 채우고, 도트는 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되고, 재생·배속·시간 막대로 조작하는 레트로 게임 화면 같은 코딩 아트입니다.">
+<title>라이딩 (pixelcore판) v1.5</title>
+<meta name="claude:search" content="노을 진 강변 길을 초록 오토바이가 달리고 라이더의 검은 판초가 바람에 펄럭이는 16비트 도트 애니메이션입니다. 화면 모양에 맞춰 하늘·강·풀 둑을 더 그려 검은 여백 없이 꽉 채우고, 도트는 정수 배로 키워 보여 주며 3분마다 이음매 없이 처음으로 돌아갑니다. 어쿠스틱 포크 곡과 달리는 바람·노면·작은 엔진 소리가 함께 흐르고 바퀴가 도로 이음매를 넘을 때마다 덜컹 소리가 납니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시되고, 재생·배속·시간 막대로 조작하는 레트로 게임 화면 같은 코딩 아트입니다.">
+<link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.3). 칸 높이 = 화면 너비 × 9/16이 기본이고(A05 크리스마스 트리 v1.1과 같은 배치),
@@ -51,6 +52,9 @@ SOFTWARE.
   #bar button.on { color: #f3c39a; }
   #bar button:focus-visible { outline: 2px solid #f3c39a; }
   #clock { min-width: 40px; text-align: center; color: #f3c39a; }
+  #snd:disabled { opacity: .4; cursor: default; }
+  #snd.wait { animation: sndwait 1.6s ease-in-out infinite; }   /* 자동재생이 막혀 첫 입력을 기다릴 때 깜빡임 */
+  @keyframes sndwait { 50% { opacity: .35; } }
   #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #f3c39a; }
   .speeds { display: flex; gap: 1px; }
   #con { flex: 1 1 0; min-height: 132px; overflow: auto; margin: 0;
@@ -69,7 +73,7 @@ SOFTWARE.
     body { font-size: 22px; } #con { line-height: 28px; min-height: 200px; } #bar button { padding: 8px 6px; }
   }
   @media (max-height: 500px) and (orientation: landscape) { #con { display: none; } }   /* 가로 휴대폰: 콘솔은 접고 그림 칸을 먼저 (세로로 돌리면 보임) */
-  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } #snd.wait { animation: none; text-decoration: underline; } }
   #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
   /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */
   #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
@@ -87,8 +91,10 @@ SOFTWARE.
   <div class="speeds" aria-label="재생 속도">
     <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
   </div>
+  <button id="snd" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true">♪켬</button>
 </div>
 <div id="con" aria-live="off"></div>
+<audio id="bgm" src="bgm_v1.5_261223.mp3" loop preload="auto"></audio>
 <pre id="err"></pre>
 <script>
   // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다
@@ -21205,6 +21211,8 @@ var H = 216;
 var T = 180;
 var TICKS = T * 60;
 var TAU26 = Math.PI * 2;
+var BGM_SAMPLES = 7938e3;
+var BGM_LOOPS = 1;
 var SAFE = { x0: 110, x1: 272, y0: 70, y1: 200 };
 function fitFrame(cw, ch) {
   cw = Math.max(1, Math.round(cw));
@@ -23094,6 +23102,9 @@ var linHex = (lin) => "#" + lin.map((v) => {
   return Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0");
 }).join("").toUpperCase();
 var frameText = (f4) => !f4 ? "\u2013" : `${f4.w}\xD7${f4.h} \xD7${Number.isInteger(f4.s) ? f4.s : f4.s.toFixed(2)} (${sg(f4.w - 384)}\xB7${sg(f4.h - 216)})`;
+var mmssS = (s) => pad2(Math.floor(s / 60)) + ":" + pad2(Math.floor(s) % 60) + "." + Math.floor(s * 10 % 10);
+var wrapHalf = (x) => x - Math.round(x);
+var BGM_SECONDS = BGM_SAMPLES / 44100;
 var esc = (x) => String(x).replace(/[&<>"']/g, (ch) => (
   /** @type {Record<string, string>} */
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
@@ -23107,6 +23118,14 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     /** @type {HTMLInputElement} */
     $("scrub")
   ), con = $("con");
+  const bgm = (
+    /** @type {HTMLAudioElement} */
+    $("bgm")
+  ), sndBtn = (
+    /** @type {HTMLButtonElement} */
+    $("snd")
+  );
+  const qs = new URLSearchParams(location.search);
   const TOTAL = mmss(TICKS);
   const SUN2 = linHex(ENV.sun.color);
   const paused = () => !!app.loop.paused;
@@ -23116,20 +23135,24 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
       app.loop.pause(false);
     } else if (!play && !paused()) app.loop.pause(true);
     playBtn.textContent = play ? "\u275A\u275A" : "\u25B6";
+    syncBgm();
   }
   playBtn.onclick = () => setPlaying(paused());
   document.querySelectorAll("[data-s]").forEach((b) => {
     b.onclick = () => {
+      const was = ctl2.speed;
       ctl2.speed = parseFloat(
         /** @type {HTMLElement} */
         b.dataset.s || "1"
       );
       document.querySelectorAll("[data-s]").forEach((x) => x.classList.toggle("on", x === b));
+      if (ctl2.speed === 1 && was !== 1) bgmSeek();
     };
   });
   const seekTick = (t) => {
     ctl2.tick = (Math.round(t) % TICKS + TICKS) % TICKS;
     app.loop.step(0);
+    bgmSeek();
   };
   scrub.addEventListener("input", () => {
     ctl2.hold = true;
@@ -23137,6 +23160,7 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
   });
   scrub.addEventListener("change", () => {
     ctl2.hold = false;
+    bgmSeek();
   });
   addEventListener("keydown", (ev) => {
     if (ev.target === scrub && ev.code.startsWith("Arrow")) return;
@@ -23145,12 +23169,82 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
       setPlaying(paused());
     } else if (ev.code === "ArrowRight") seekTick(ctl2.tick + 60);
     else if (ev.code === "ArrowLeft") seekTick(ctl2.tick - 60);
+    else if (ev.code === "KeyM") toggleBgm();
     else if (ev.key === "f" || ev.key === "F") {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {
       });
       else document.exitFullscreen?.();
     }
   });
+  let bgmOn = qs.get("bgm") !== "0";
+  let bgmBlocked = false;
+  let bgmMissing = false;
+  function showBgm() {
+    sndBtn.textContent = bgmMissing ? "\u266A\uC5C6\uC74C" : !bgmOn ? "\u266A\uB054" : bgmBlocked ? "\u266A\uB300\uAE30" : "\u266A\uCF2C";
+    sndBtn.classList.toggle("on", bgmOn && !bgm.paused);
+    sndBtn.classList.toggle("wait", bgmOn && bgmBlocked && !bgmMissing);
+    sndBtn.setAttribute("aria-pressed", String(bgmOn));
+    sndBtn.title = bgmBlocked ? "\uD654\uBA74\uC744 \uD55C \uBC88 \uB204\uB974\uAC70\uB098 \uC544\uBB34 \uD0A4\uB098 \uB204\uB974\uBA74 \uC18C\uB9AC\uAC00 \uC2DC\uC791\uB429\uB2C8\uB2E4" : "\uBC30\uACBD\uC74C \uCF1C\uAE30/\uB044\uAE30 (M)";
+  }
+  function bgmSeek() {
+    if (bgmMissing) return;
+    const cur2 = bgm.currentTime || 0, now = cur2 / T;
+    const want = (now + wrapHalf(ctl2.tick / TICKS - now)) * T;
+    const p = (want % BGM_SECONDS + BGM_SECONDS) % BGM_SECONDS;
+    if (Math.abs(p - cur2) > 0.05) {
+      try {
+        bgm.currentTime = p;
+      } catch (e) {
+      }
+    }
+  }
+  function syncBgm() {
+    if (bgmMissing) return;
+    if (bgmOn && !paused()) {
+      if (bgm.paused) {
+        bgmSeek();
+        bgm.play().then(() => {
+          bgmBlocked = false;
+          showBgm();
+        }, (err) => {
+          if (err && err.name === "NotAllowedError") {
+            bgmBlocked = true;
+            showBgm();
+          }
+        });
+      }
+    } else if (!bgm.paused) bgm.pause();
+    showBgm();
+  }
+  function toggleBgm() {
+    if (bgmOn && bgmBlocked) bgmBlocked = false;
+    else bgmOn = !bgmOn;
+    syncBgm();
+  }
+  bgm.addEventListener("play", showBgm);
+  bgm.addEventListener("pause", showBgm);
+  const bgmFail = () => {
+    bgmMissing = true;
+    sndBtn.disabled = true;
+    showBgm();
+  };
+  bgm.addEventListener("error", bgmFail);
+  if (bgm.error) bgmFail();
+  sndBtn.onclick = toggleBgm;
+  const unlockBgm = (ev) => {
+    if (bgmBlocked && !sndBtn.contains(
+      /** @type {Node} */
+      ev.target
+    )) syncBgm();
+  };
+  for (const type of ["pointerdown", "touchend", "click", "keydown"]) addEventListener(type, unlockBgm);
+  function follow() {
+    if (!(bgmOn && !paused() && ctl2.speed === 1 && !ctl2.hold && !bgm.paused && !bgm.seeking && bgm.readyState >= 3)) return;
+    const target = Math.round(fract(bgm.currentTime / T) * TICKS) % TICKS;
+    const d = Math.round(wrapHalf((target - ctl2.tick) / TICKS) * TICKS);
+    if (Math.abs(d) > 15) ctl2.tick = target;
+    else if (Math.abs(d) >= 2) ctl2.tick = (ctl2.tick + Math.sign(d) + TICKS) % TICKS;
+  }
   const ROWS = [
     ["\u03C4", "tick / 10800", (s) => f3(s.tau), "\uB8E8\uD504 \uC704\uC0C1 (0 \u2192 1, \uC774\uC74C\uB9E4 \uC5C6\uC74C)"],
     ["tick", "round(t\xB760) mod 10800", (s) => String(s.tick).padStart(5, " "), "\uBAA8\uB4E0 \uC6C0\uC9C1\uC784\uC740 tick \uD558\uB098\uC758 \uD568\uC218"],
@@ -23169,9 +23263,10 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     ["sun", `key (${ENV.sun.dir.join(", ")})\xB7${ENV.sun.intensity}`, () => "SW" + SUN2, "\uB178\uC744 \uD574 \uD558\uB098 + \uD558\uB298 \uCC44\uC6C0\uBE5B (\uADF8\uB298\uC740 \uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
     ["green", "body.albedo (\uAC00\uC7A5 \uB9CE\uC740 \uCD08\uB85D)", () => "SW" + hex(bike2.swatch.green), "\uCD08\uB85D \uCEE4\uBE0C\uD615 \uCC28\uCCB4 (\uD53D\uC140 \uC544\uD2B8, \uBE5B \uBC1B\uAE30 \uC804)"],
     ["poncho", "cloth.albedo", () => "SW" + hex(bike2.swatch.cloth), "\uAC80\uC740 \uD310\uCD08\uC6B0\uC758 (\uBE5B \uBC1B\uAE30 \uC804)"],
-    ["sky", "SKY[7] (\uC9C0\uD3C9\uC120 \uC704)", () => "SW" + hex(SWATCH.sky), "\uB178\uC744"]
+    ["sky", "SKY[7] (\uC9C0\uD3C9\uC120 \uC704)", () => "SW" + hex(SWATCH.sky), "\uB178\uC744"],
+    ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmssS(bgm.currentTime || 0)} / ${mmss(TICKS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "tick", "road", "wheel", "body", "rider", "pack", "bump", "flap", "gust", "sway", "layer", "near"]);
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "tick", "road", "wheel", "body", "rider", "pack", "bump", "flap", "gust", "sway", "layer", "near", "sound"]);
   con.innerHTML = `<span class="c">// riding.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 3 (\uB4A4 \uD48D\uACBD\xB7\uC624\uD1A0\uBC14\uC774\xB7\uC55E \uC5B5\uC0C8) \xB7 \uBC14\uD034 ${REV}\uBC14\uD034/\uB8E8\uD504 \xB7 \uC774\uC74C\uB9E4 ${SEAMS.length} \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: 1920\xD71080 \uD654\uBA74 = 384\xD7216 \uB3C4\uD2B8 \xD75 (\uB2E4\uB978 \uD654\uBA74\uC740 \uCE78\uC5D0 \uB9DE\uCD98 \uD504\uB808\uC784, \uC704 frame \uC904) \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>
 <span class="c">// \uAE38 \uAE30\uB85D</span>
@@ -23190,6 +23285,7 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     dirty = true;
   }
   function frame(now) {
+    follow();
     const tick = ctl2.tick, tau = tick / TICKS, st = bike2.stat;
     if (tick !== lastTick) {
       lastTick = tick;
@@ -23239,7 +23335,8 @@ function createUI({ app, ctl: ctl2, bike: bike2, colors, fit = () => null }) {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
-  return { painted };
+  syncBgm();
+  return { painted, setPlaying };
 }
 
 // main.js

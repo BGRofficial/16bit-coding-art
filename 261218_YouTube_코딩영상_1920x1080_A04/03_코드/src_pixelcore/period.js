@@ -1,6 +1,9 @@
 // @ts-check
 // 공통: 루프 시계와 항상 같은 값이 나오는 난수. 모든 움직임은 tick(0 … 10799, 초당 60)의 함수이고 한 바퀴에 정수 번 돈다.
 export const W = 384, H = 216, T = 180, TICKS = T * 60, TAU = Math.PI * 2;
+// v1.5 배경음: 소리 한 바퀴 샘플 수(44.1kHz)와 그 안의 그림 바퀴 수. 곡 'Tall Grass Morning'을 늘이지 않고 그대로 180초로 썼다
+// (tools/bgm/scenes/riding.py fit_music). 1배속 재생 중에는 그림 시계가 소리 시각을 따라간다(ui.js follow)
+export const BGM_SAMPLES = 7938000, BGM_LOOPS = 1;
 // v1.3: W×H는 "원래 그림"(1920×1080에서 5배)이다. 화면에 보이는 프레임은 그림 칸에 맞춰 fitFrame이 정한다:
 // 칸이 더 넓거나 높으면 바깥 풍경을 더 그리고(world.js), 더 좁으면 잘라 내되 SAFE(오토바이·라이더·그림자)는 늘 보인다.
 export const SAFE = { x0: 110, x1: 272, y0: 70, y1: 200 };

@@ -63,4 +63,8 @@
   -> 1) and keeps 0.3 of its edge inflate, so the band faces front like the body instead of turning blue-grey; the limb
   part's khaki sleeve (largest component + dark dots within 2 px) becomes the same cloth (`sleeveAsCloth`). Glove, bar,
   jeans unchanged. Only x 179–201 × y 98–126 differs from v1.3 (~280 px a frame).
-- **Out of scope:** sound and the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).
+- **v1.5 (2026-12-23, "lay this BGM under the riding"):** the user's song 'Tall Grass Morning' is used as it is for 0–180 s
+  (its own fade-out ends at 179.5 s, so one song = one picture loop with no stretch; it ends and restarts every 3 min), plus
+  a synthesized ride bed (tools/bgm/scenes/riding.py): wind on gustAt, road rumble, a small engine, and a thud at every
+  seam crossing at the bike.js kick times. BGM_SAMPLES 7,938,000, BGM_LOOPS 1. At 1× the integer tick follows the audio.
+- **Out of scope:** the 8-bit mode (a 236-colour palette has no honest 16/8-bit switch).
