@@ -32,8 +32,6 @@ let KEEP = null;
 let OY = 0;
 /** 아래 장면에서 경계 가지를 몇 줄까지 그릴지 (그 위 SEAM.fade줄은 점점 성기게). 기본 화면은 끝 없음 */
 const SEAM = { clip: Infinity, fade: 1 };
-/** 깊이 덧셈 (v-1.17: 아래 장면에 이어 그리는 볼을 맨 위 솔잎 층 뒤로). 기본 화면은 늘 0 */
-let ZSH = 0;
 export const PAD = { top: 64, bottom: 48 };
 /** 도트 하나 (면 방향·깊이 함께). x·y는 화면 도트, 버퍼에는 y + OY 줄에 쓴다 @param {PixelBuf} pb */
 function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (undefined)) {
@@ -42,7 +40,7 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (u
   if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
   if (by >= SEAM.clip - SEAM.fade && (by >= SEAM.clip || hash(x, by) < (by - SEAM.clip + SEAM.fade) / SEAM.fade)) return;
   const b = /** @type {any} */ ({ nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) });
-  if (z !== undefined) b.z = (z === ZB.needleFront && KEEP && y >= 0 && y < H && KEEP[y * W + x] ? ZB.needle : z) + ZSH;
+  if (z !== undefined) b.z = z === ZB.needleFront && KEEP && y >= 0 && y < H && KEEP[y * W + x] ? ZB.needle : z;
   pb.brush(b); pb.put(x, by, c);
 }
 
@@ -871,9 +869,8 @@ export function bakeTree() {
 // 카드판 v-1.14: 그림 아래로 이어지는 곳. 가운데 볼을 튕기면 화면이 아래로 내려가는데(card_below.js), 기본 화면 아래 끝에서 잘려 있던
 // 가지·볼·뒤 바탕을 같은 씨앗·같은 셈으로 다시 그려 경계에서 그대로 이어지게 한다. 버퍼 0줄 = 화면 H줄. 볼·걸린 가지는 제자리(D 0) 모습
 /** @param {PixelBuf} back @param {PixelBuf} mid @param {PixelBuf} play (모두 너비 W)
- * @param {number} [clip] 가지를 이 줄까지만 (v-1.16: 그 아래는 card_below.js의 위에서 본 가지 층) @param {number} [fade] 끝 몇 줄을 성기게
- * @param {boolean | number} [balls] 경계에 걸친 볼(아랫부분)·볼 그늘도 이어 그릴지. 수를 주면 그만큼 깊이를 더해 뒤로 (v-1.17: 아래 장면 맨 위 솔잎 층 뒤에 숨김) */
-export function paintTreeBelow(back, mid, play, clip = Infinity, fade = 1, balls = true) {
+ * @param {number} [clip] 가지를 이 줄까지만 (v-1.16: 그 아래는 card_below.js의 위에서 본 가지 층) @param {number} [fade] 끝 몇 줄을 성기게 */
+export function paintTreeBelow(back, mid, play, clip = Infinity, fade = 1) {
   paintBack(back, H);
   SEAM.clip = clip; SEAM.fade = fade;
   // 아래 끝 가까이 오는 가지만 (솔잎·끝 다발이 줄기에서 70도트 안쪽까지 뻗는다)
@@ -882,11 +879,8 @@ export function paintTreeBelow(back, mid, play, clip = Infinity, fade = 1, balls
   mid.brush({ z: ZB.mid, occ: 0 }); play.brush({ z: ZB.needle, occ: 0 });
   for (const br of [...BRANCHES, ...FILLED]) if (near(br)) paintBranch(br.layer === 'mid' ? mid : play, br);
   SEAM.clip = Infinity;
-  OY = 0;
-  if (balls === false) return;
-  OY = -H; ZSH = typeof balls === 'number' ? balls : 0;
   BALLS.forEach((b) => { if (b.y + b.r >= H) paintBall(play, b); });
-  OY = 0; ZSH = 0;
+  OY = 0;
   // 볼 그늘 (applyShade와 같은 셈, 볼은 제자리)
   const D0 = new Array(BALLS.length).fill(0);
   for (const pb of [mid, play]) {

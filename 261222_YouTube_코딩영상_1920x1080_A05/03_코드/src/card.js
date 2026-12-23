@@ -27,6 +27,8 @@
 //         눈송이, 전구 줄). 엔진 그림자 지도가 아래 장면에서 위 화면 맨 아래 줄을 늘여 읽던 것(세로 줄무늬)을 고침(engine/gfx/passes/sun.js belowMap)
 // v-1.17: 아래 장면 맨 위 옆으로 누운 솔잎을 걷어 내고 솔잎 층 5개를 위부터 90°(곧장 드리움)·70°·40°·20°·0°(옆으로 펼침)로 쌓음, 층마다 명도 번갈아.
 //         장식·전구 줄·트리 받침 천은 모두 뺌(솔잎·마루·선물 상자만), 상자 리본(띠 광택·네모 매듭·꼬인 꼬리·리본 그늘)을 다듬음
+// v-1.18: 층 5개를 걷어 냄. 맨 위 = 기본 화면 솔잎(가지·주황 볼)을 자르지 않고 그대로 이어 그림(내려가는 동안 경계 안 보임),
+//         그 아래 = 기본 화면처럼 가장 빈 곳에 가지를 하나씩 불규칙하게(아래로 갈수록 바깥으로 펼침). 선물 상자를 32비트풍으로 세밀하게(card_below.js)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';

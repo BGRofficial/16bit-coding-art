@@ -234,3 +234,28 @@
   creases and a small hole, a rounded-square knot, band edges with a dark satin side, a rim fold where a band turns
   over a box edge, a thickness shadow beside each band and an AO drop shadow of the bow on the paper.
   Bake ≈ 0.45–0.6 s in node (≈ 0.9 M dots), up from 0.4–0.5 s.
+- **Card v-1.18 (needles continue the base screen, then grow irregularly; detailed gift box):** the user asked that the
+  very top of the below scene continue the base screen's needles naturally, that the needles below be placed
+  irregularly ("most important is naturalness"), and that the gift box look more realistic and detailed "in 32-bit".
+  Interpretation (mine, doubt medium): the five tier bands are dissolved rather than kept-but-jittered, because any
+  band reads as a stripe. (1) Top: `paintTreeBelow(back, mid, play)` again draws the base branches and balls that
+  cross the seam to their ends with the same seeds, unclipped (the v-1.17 `balls`/`ZSH` depth push was reverted,
+  `tree.js` is back at 46eaa8c), so during the camera pan the seam is not visible; the landscape orange ball's lower
+  half now shows at the top right as a natural continuation. (2) Below: `paintNeedles()` fills the dome the way the
+  base `fillBranches` does — 16 px cells, repeatedly add one branch at the emptiest cell until 90 % cover or 420
+  branches (`FILLB`), each drawn with the base `paintBranch` via `paintBranchesBelow` (back = MIDN on `mid`, about
+  one in five on `play`). Direction mixes base-like random diagonals with radial (from just above the trunk outward)
+  by a per-branch coin whose odds rise with depth (`sstep(.08,.7,f)·.85`), so branches gradually splay outward
+  toward the hem with no visible band. Length shrinks 22 % toward the hem. (3) `castShade()` adds AO under `play`
+  branches toward the lower right (the below scene has no sun shadow map), and `paintCarpet()` fills only the
+  remaining gaps in the lower dome with a dark MIDN carpet dithered in by depth. Bake ≈ 0.3–0.4 s in node (59
+  branches landscape, 83 portrait). Gift box: more tone steps mixed with a 4×4 Bayer matrix (`tone()`): paper 9
+  steps, gold 6, satin 11 (all snapped to the scene palette). Per-face gradients from the upper-left light, paper
+  grain that also perturbs normals, bright rims where the paper folds over the top edges, a light line on the left
+  face / dark line on the right face of the front vertical edge, an overlap seam on the right face, darker contact
+  line at the floor. Gold snowflakes: six arms with side ticks, rotated per flake, brighter upper arms, glossy
+  material (.5) and scattered gold specks. Satin: a rolled profile across the band with a sheen stripe on the light
+  side, folded dark edges with a thin bright line inside, small wrinkles along the band, a bright fold where the
+  band turns over an edge, a thickness shadow on the paper. Bow loops shaded as tubes (light side, sheen along the
+  loop, dark hole with gloss 0, creases from the knot); satin gloss lowered to .1 because higher gloss smeared a grey
+  reflection over the round loops.
