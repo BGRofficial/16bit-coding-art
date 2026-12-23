@@ -12,18 +12,23 @@
 //         메시지는 사용자가 준 200개(card_msgs.js) 중 무작위 (다 나올 때까지 겹치지 않게 섞은 주머니에서 하나씩)
 //  11.55  10초 뒤 카드가 다시 작아지며 상자 속으로 → 조각들이 깜빡이며 사라지고 → 12.25 뚜껑이 닫힌 그림으로 돌아오며 반짝 → 12.85 끝
 //   그동안 누름·키는 막음(강제 10초). 끝나면 다시 누를 수 있음. 움직임 줄이기면 터짐·날기 없이 바로 열린 상자 + 둘레 장식 + 앞의 카드, 10초 뒤 닫힘.
+// v-1.24 (사용자: "카드에 위아래로 여백을 좀더 주고 응원글 아래엔 From. 벌그래한 산타로부터 라는 문구를 적어줘"):
+//   카드 위 여백 26 → 40도트(홀리와 글 사이), 아래 12 → 26도트. 응원글 다음 줄에 서명(card_msgs.js SIGN, 쓴 그대로)을 오른쪽 맞춤으로,
+//   응원글을 다 쓴 뒤 이어서 한 글자씩 씀.
 // 움직임은 누른 뒤 시간의 식이라 화면 빠르기와 상관없고, 캡처 때 아무 순간이나 바로 그릴 수 있다(?box=<초>&msg=<번호>).
 import { makeStyle, hexToLinear } from './engine/pixelcore.js';
 import { W, H, PORT, rng, hash } from './period.js';
 import { CANE_C } from './tree.js';
 import { hollySprite, HOLLY_S } from './card_below.js';
 import { PEN, penGlyph, penWrap, penWidth } from './card_pen.js';
-import { MSGS } from './card_msgs.js';
+import { MSGS, SIGN } from './card_msgs.js';
 import { LAMP_COLOR } from './light.js';
 
 const K = (PORT ? W : H) / 512;
 /** 시각(초) · 카드 크기(도트) · 쓰는 빠르기(글자/초) */
 export const GIFT = { pre: 0.14, rise: 0.25, zoom: 0.95, front: 1.55, hold: 10, back: 0.7, restore: 0.6, shake: 0.23, write: 22, cardW: 330, margin: 14 };
+/** 카드 안 여백(도트, v-1.24): 위(홀리 포함) · 응원글과 서명 사이 · 아래 · 글 양옆 */
+export const CARD_PAD = { top: 40, sign: 12, bottom: 26, side: 22 };
 const T_POP = GIFT.pre, T_BACK = GIFT.front + GIFT.hold, T_IN = T_BACK + GIFT.back, T_END = T_IN + GIFT.restore;
 export const GIFT_T = { pop: T_POP, front: GIFT.front, back: T_BACK, in: T_IN, end: T_END };
 
@@ -58,6 +63,7 @@ export function createGift({ app, view, reduce, hi }) {
   let t0 = -1, fixed = -1, seed = 11, lidOpen = false;
   /** @type {Piece[]} */ let P = [];
   /** @type {string[]} */ let lines = [];
+  /** @type {string[]} */ let sign = [];
   let msgI = -1, want = -1;
   /** @type {number[]} */ let bag = [];
   /** @type {number[][] | null} */ let holly = null;
@@ -118,8 +124,9 @@ export function createGift({ app, view, reduce, hi }) {
   /** 카드 크기·줄 (보이는 너비에 맞춤) */
   function cardBox() {
     const v = visible(), cw = Math.min(GIFT.cardW, v.x1 - v.x0 - 2 * GIFT.margin);
-    lines = penWrap(MSGS[msgI] || '', cw - 44);
-    const ch = 26 + lines.length * PEN.line + 12;
+    lines = penWrap(MSGS[msgI] || '', cw - 2 * CARD_PAD.side);
+    sign = penWrap(SIGN, cw - 2 * CARD_PAD.side);
+    const ch = CARD_PAD.top + (lines.length + sign.length) * PEN.line + CARD_PAD.sign + CARD_PAD.bottom;
     return { cw, ch, cx: (v.x0 + v.x1) / 2, cy: (v.y0 + v.y1) / 2 + (PORT ? -10 : 0) };
   }
 
@@ -254,9 +261,11 @@ export function createGift({ app, view, reduce, hi }) {
     if (k < 0.98) {                                                                   // 작을 때: 테·글씨 줄만 흉내
       const ins = Math.max(1, Math.round(5 * k));
       if (w > 10) { ui.rect(x + ins, y + ins, w - 2 * ins, 1, CARD.border); ui.rect(x + ins, y + h - ins - 1, w - 2 * ins, 1, CARD.border); ui.rect(x + ins, y + ins, 1, h - 2 * ins, CARD.border); ui.rect(x + w - ins - 1, y + ins, 1, h - 2 * ins, CARD.border); }
-      for (let i = 0; i < lines.length && k > 0.18; i++) {
-        const lw = Math.round(penWidth(lines[i]) * k), ly = y + Math.round((26 + PEN.asc - 6 + i * PEN.line) * k);
-        if (ly < y + h - 2) ui.rect(Math.round(cx - lw / 2), ly, lw, Math.max(1, Math.round(2 * k)), 0x6a6258);
+      for (let i = 0; i < lines.length + sign.length && k > 0.18; i++) {                // 응원글은 가운데, 서명은 오른쪽
+        const isSign = i >= lines.length, lw = Math.round(penWidth(isSign ? sign[i - lines.length] : lines[i]) * k);
+        const ly = y + Math.round((CARD_PAD.top + PEN.asc - 6 + i * PEN.line + (isSign ? CARD_PAD.sign : 0)) * k);
+        const lx = isSign ? x + w - Math.round(CARD_PAD.side * k) - lw : Math.round(cx - lw / 2);
+        if (ly < y + h - 2) ui.rect(lx, ly, lw, Math.max(1, Math.round(2 * k)), 0x6a6258);
       }
       ui.rect(Math.round(cx) - 2, y + Math.max(1, Math.round(4 * k)), 4, Math.max(1, Math.round(3 * k)), 0x2a6431);   // 홀리 흉내
       ui.rect(Math.round(cx), y + Math.max(1, Math.round(5 * k)), 2, Math.max(1, Math.round(2 * k)), 0xc0242b);
@@ -277,12 +286,13 @@ export function createGift({ app, view, reduce, hi }) {
     // 홀리 가지 (위 가운데, 테 위에 걸침)
     if (!cardHolly) cardHolly = hollySprite(6);
     for (const [rx, ry, n, c] of cardHolly) ui.rect(Math.round(cx) + rx, y + 9 + ry, n, 1, c);
-    // 펜글씨: 줄마다 가운데 맞춤, 한 글자씩 (쓰는 중인 글자는 왼쪽부터 드러남)
+    // 펜글씨: 응원글은 줄마다 가운데 맞춤, 그 아래 서명은 오른쪽 맞춤. 한 글자씩 (쓰는 중인 글자는 왼쪽부터 드러남, 서명은 응원글 다음)
     let shown = 0;
-    for (let i = 0; i < lines.length; i++) {
-      const lw = penWidth(lines[i]), base = y + 26 + PEN.asc + i * PEN.line;
-      let gx = Math.round(cx - lw / 2);
-      for (const c of lines[i]) {
+    const all = lines.concat(sign);
+    for (let i = 0; i < all.length; i++) {
+      const isSign = i >= lines.length, lw = penWidth(all[i]), base = y + CARD_PAD.top + PEN.asc + i * PEN.line + (isSign ? CARD_PAD.sign : 0);
+      let gx = isSign ? x + w - CARD_PAD.side - lw : Math.round(cx - lw / 2);
+      for (const c of all[i]) {
         const g = penGlyph(c);
         if (!g) { gx += Math.round(PEN.size * 0.5); continue; }
         if (c !== ' ') {
@@ -432,6 +442,6 @@ export function createGift({ app, view, reduce, hi }) {
       const u = ease((tau - T_BACK) / GIFT.back);                                       // 다시 작아지며 상자 속으로
       drawCard(ui, lerp(bx.cx + dx, ox, u), lerp(bx.cy + dy, oy, u), lerp(1, k0, Math.sqrt(u)), tau, -1);
     },
-    state: () => ({ open: t0 >= 0, tau: t0 >= 0 ? +tauAt(performance.now()).toFixed(2) : -1, busy: busy(), lid: lidOpen, msg: msgI, lines: lines.slice(), pieces: P.length }),
+    state: () => ({ open: t0 >= 0, tau: t0 >= 0 ? +tauAt(performance.now()).toFixed(2) : -1, busy: busy(), lid: lidOpen, msg: msgI, lines: lines.slice(), sign: sign.slice(), pieces: P.length }),
   };
 }

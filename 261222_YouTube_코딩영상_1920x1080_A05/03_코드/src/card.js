@@ -60,6 +60,7 @@ X.swing.onFlick(burst.onFlick);
 const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing, baked: X.baked });
 X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i === 2 && f.D >= BURST.pull && hi.trigger(performance.now())) santa.stop(); });
 // v-1.23: 아래 장면 선물 상자를 누르면 위가 터지며 장식·종이 카드(무작위 응원 메시지)가 나옴. 카드가 앞에 떠 있는 10초 동안 누름·키는 막음
+// v-1.24: 응원 카드 위아래 여백을 늘리고 응원글 아래에 서명 "From. 벌그래한 산타로부터"(card_gift.js CARD_PAD, card_msgs.js SIGN)
 const gift = createGift({ app: X.app, view, reduce, hi });
 hi.setGift(gift);
 X.extras.push(santa, burst, hi, gift);

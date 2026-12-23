@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""카드판(v-1.23) 응원 카드의 검은 펜글씨 도트 글자와 메시지 200개를 만든다.
+"""카드판(v-1.23, 서명 v-1.24) 응원 카드의 검은 펜글씨 도트 글자와 메시지 200개·서명 한 줄을 만든다.
 
 글씨체: 나눔손글씨 펜(Nanum Pen Script, 산돌·NAVER, SIL Open Font License 1.1).
 글꼴 파일은 저장소에 넣지 않는다(글자 도트만 코드로). 받아서 경로를 준다:
@@ -8,6 +8,7 @@
   python3 tools/card_pen_text.py NanumPenScript-Regular.ttf 메시지.md --png a.png   # 미리보기도
 
 메시지 파일 = 사용자가 준 '크리스마스 랜덤 응원 카드 200' md: ```json 블록의 문자열 200개를 그대로 씀.
+서명 = SIGN (v-1.24 사용자: "응원글 아래엔 From. 벌그래한 산타로부터 라는 문구를 적어줘", 쓴 그대로). 카드에서 응원글 아래 오른쪽.
 방법: 메시지에 나오는 글자만 SIZE 픽셀로 하나씩 그려(기준선 맞춤) 칸마다 밝기가 INK보다 크면 잉크, MID보다 크면
 번진 테(중간 색), 아니면 종이. 글자마다 [나아가기×10, 왼쪽, 기준선 위 줄, 너비, 높이] + 2비트 칸(0 종이 · 1 테 · 2 잉크)을
 바이트로 묶어 base64 하나로. Pillow 필요.
@@ -24,6 +25,7 @@ SIZE = 24          # 글자 크기(도트): 22면 받침 많은 글자가 뭉개
 INK = 140          # 이보다 진하면 잉크
 MID = 55           # 이보다 진하면 번진 테
 LINE = 26          # 줄 간격(도트)
+SIGN = 'From. 벌그래한 산타로부터'   # 응원글 아래 서명 (v-1.24)
 
 
 def glyphs(fp, chars):
@@ -65,15 +67,15 @@ def main():
     text = Path(md).read_text(encoding='utf-8')
     msgs = json.loads(re.search(r'```\s*json\s*(\[.*?\])\s*```', text, re.S).group(1))
     assert len(msgs) == 200 and len(set(msgs)) == 200, len(msgs)
-    chars = sorted(set(''.join(msgs)) | {' '})
+    chars = sorted(set(''.join(msgs)) | set(SIGN) | {' '})
     gl, asc = glyphs(fp, chars)
     data = b''.join(g[6] for g in gl)
     met = [v for g in gl for v in g[1:6]]
     src = Path(__file__).resolve().parent.parent
     js = (
         '// @ts-check\n'
-        '// 카드판 v-1.23 응원 카드 펜글씨: 나눔손글씨 펜(Nanum Pen Script, 산돌·NAVER, SIL OFL 1.1)의 글자 도트.\n'
-        '// tools/card_pen_text.py가 만든 파일(손으로 고치지 않음). 글꼴 파일은 넣지 않고 메시지 200개에 나오는 글자만 SIZE 도트로 그려 둠.\n'
+        '// 카드판 v-1.23 응원 카드 펜글씨(v-1.24 서명 글자 더함): 나눔손글씨 펜(Nanum Pen Script, 산돌·NAVER, SIL OFL 1.1)의 글자 도트.\n'
+        '// tools/card_pen_text.py가 만든 파일(손으로 고치지 않음). 글꼴 파일은 넣지 않고 메시지 200개·서명에 나오는 글자만 SIZE 도트로 그려 둠.\n'
         '// 칸 = 0 종이 · 1 번진 테(중간 색) · 2 잉크. 글자마다 [나아가기×10, 왼쪽, 기준선 위 줄(음수), 너비, 높이]\n'
         f'export const PEN = {{ size: {SIZE}, asc: {asc}, line: {LINE} }};\n'
         f'const CHARS = {json.dumps("".join(chars), ensure_ascii=False)};\n'
@@ -115,13 +117,15 @@ def main():
     mj = (
         '// @ts-check\n'
         '// 카드판 v-1.23 응원 카드 메시지 200개: 사용자가 준 md "크리스마스 랜덤 응원 카드 200"의 json 블록 그대로(순서 같음).\n'
-        '// tools/card_pen_text.py가 씀. 고칠 땐 md를 고치고 다시 돌림(펜글씨 글자도 같이 바뀜)\n'
+        '// tools/card_pen_text.py가 씀. 고칠 땐 md(서명은 SIGN)를 고치고 다시 돌림(펜글씨 글자도 같이 바뀜)\n'
         'export const MSGS = [\n' + ''.join(f'  {json.dumps(m, ensure_ascii=False)},\n' for m in msgs) + '];\n'
+        '/** v-1.24 응원글 아래 서명 (사용자가 쓴 그대로) */\n'
+        f'export const SIGN = {json.dumps(SIGN, ensure_ascii=False)};\n'
     )
     (src / 'card_msgs.js').write_text(mj, encoding='utf-8')
-    print(f'글자 {len(chars)}개, 데이터 {len(data)} 바이트(base64 {len(base64.b64encode(data))}), 메시지 {len(msgs)}개')
+    print(f'글자 {len(chars)}개, 데이터 {len(data)} 바이트(base64 {len(base64.b64encode(data))}), 메시지 {len(msgs)}개 + 서명')
     if '--png' in sys.argv:
-        prev(gl, asc, msgs[:12], sys.argv[sys.argv.index('--png') + 1])
+        prev(gl, asc, msgs[:12] + [SIGN], sys.argv[sys.argv.index('--png') + 1])
 
 
 def prev(gl, asc, msgs, path):

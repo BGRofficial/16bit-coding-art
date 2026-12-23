@@ -350,3 +350,10 @@
     raw). The font file is not committed (OFL allows embedding derived bitmaps; the licence notice is kept in the generated
     header and here). `tools/card_pen_text.py <ttf> <md>` regenerates `card_pen.js` and `card_msgs.js` (the md's json block
     verbatim, same order). Random pick = a shuffled bag of the 200 (no repeats until all are shown).
+- **Card v-1.24 (card padding + signature):** the user asked for more top/bottom room on the card and the line
+  "From. 벌그래한 산타로부터" under the message. `CARD_PAD` in `card_gift.js`: top 26 → 40 (gap under the holly), bottom
+  12 → 26, 12 extra rows between message and signature, 22 each side. The signature (`SIGN` in `card_msgs.js`, written by
+  `tools/card_pen_text.py`, kept exactly as typed — standard spelling would be 벌그레한, left as the user wrote it) is
+  right-aligned on its own line and written after the message in the same reveal count; the five glyphs the messages
+  lacked (F, r, o, m, 벌) were added to `card_pen.js` (374 → 379 chars). Card height for a two-line message 90 → 156 dots, still
+  well inside 360; in landscape the card now covers the landed Santa for the 10 s.
