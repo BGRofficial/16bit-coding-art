@@ -1,5 +1,5 @@
 // @ts-check
-// 카드판 '아래 장면' (v-1.14 처음, v-1.15 사용자가 준 사진 구도로 다시 그림, v-1.16 솔잎 입체·기본 화면 장식만, v-1.17 솔잎 5층 각도·장식 없음·리본, v-1.18 기본 화면 솔잎을 끊김 없이 이어 불규칙하게·선물 상자 세밀하게): 가운데 볼(샴페인)을 튕기면 산타가 바닥으로 뛰어내리고
+// 카드판 '아래 장면' (v-1.14 처음, v-1.15 사용자가 준 사진 구도로 다시 그림, v-1.16 솔잎 입체·기본 화면 장식만, v-1.17 솔잎 5층 각도·장식 없음·리본, v-1.18 기본 화면 솔잎을 끊김 없이 이어 불규칙하게·선물 상자 세밀하게, v-1.19 밝은 솔잎 30 %·어두운 솔잎 40 %까지만): 가운데 볼(샴페인)을 튕기면 산타가 바닥으로 뛰어내리고
 // 화면도 따라 내려가 닿는 곳. 기본 화면 바로 아래(세계 y H … 2H)에 층 3개(뒤 bback · 뒤 가지 bmid · 앞 bplay)를 붙여 엔진이 같은 빛·팔레트로
 // 그린다(card_hi.js가 카메라 y를 0 → H로). 위쪽 몇십 줄 = 기본 화면 아래 끝에서 잘려 있던 가지·볼·뒤 바탕을 같은 씨앗으로 이어 그린 것
 // (tree.js paintTreeBelow) → 경계가 그대로 이어진다.
@@ -20,6 +20,8 @@
 //   맨 위 = 기본 화면 아래 끝에서 잘려 있던 가지·볼을 자르지 않고 끝까지 이어 그림(tree.js paintTreeBelow, 같은 씨앗) → 내려가는 동안 경계가 안 보임.
 //   그 아래 = 기본 화면 fillBranches와 같은 방식(가장 빈 칸에 가지를 하나씩, 덮인 비율 0.9까지)으로 불규칙하게. 아래로 갈수록 몸통에서 바깥으로 퍼지는 가지가 많아짐.
 //   선물 상자 = 색 단계를 늘려 바이어로 섞음(면 안 그러데이션·종이 결·모서리 테·포장지 이음·금박 눈송이 곁가지·새틴 리본 말림과 광택)
+// v-1.19 (사용자 "핸드폰에서 보이는 솔잎 중에 밝은 솔잎은 모양은 그대로 전체 화면 비율에서 30%까지만 채우고 어두운 솔잎은 40%까지만 채워줘"):
+//   + "핸드폰 화면뿐만 아니라 데스크탑에도 같이 적용해줘": 세로·가로 모두. 솔잎 끝이 내려오는 높이를 막음 — 밝은 솔잎(앞 가지) 화면 높이 30 %, 어두운 솔잎(뒤 가지·트리 속) 40 % (FILLP·capAt). 아랫단·상자도 그만큼 올라감
 // 빛·그늘은 칠하지 않고(면 방향 + 가림 ao만) 엔진이 계산한다(마루에 번진 따뜻한 빛 점 조명은 card_hi.js가 넣음)
 import { PixelBuf } from './engine/pixelcore.js';
 import { W, H, PORT, clamp, hash, rng, mix, sstep } from './period.js';
@@ -31,7 +33,8 @@ const K = (PORT ? W : H) / 512;
 /** 자리 (아래 장면 좌표, 0줄 = 화면 H줄): 몸통 · 가지 끝이 가장 내려온 줄 · 퍼진 너비 · 상자(마름모 윗면 B 뒤 · L 왼 · R 오 · F 앞, 옆면 높이) · 산타 내려설 곳 */
 export const SPOT = (() => {
   const cx = Math.round(W / 2), trunkY = Math.round(H * (PORT ? 0.04 : 0.05));
-  const hemY = Math.round(H * (PORT ? 0.48 : 0.47)), BK = PORT ? 1.2 : 1;           // 세로 화면은 아래가 길어 상자를 조금 크게
+  // v-1.19: 아랫단(어두운 솔잎 끝)을 화면 높이 FILLP.dark 바로 위로 올림(v-1.18 세로 .48·가로 .47) → 상자·산타 자리·마루 빛도 같이 올라감
+  const hemY = Math.round(H * 0.39), BK = PORT ? 1.2 : 1;                         // 세로 화면은 아래가 길어 상자를 조금 크게
   const bw = Math.round(219 * K * BK), dh = Math.round(136 * K * BK), side = Math.round(74 * K * BK), top = hemY + Math.round(18 * K);
   const box = { B: [cx + 4, top], L: [cx - bw / 2, top + dh / 2], R: [cx + bw / 2, top + dh / 2], F: [cx - 4, top + dh], side };
   // 산타 내려설 곳: 가로 = 상자 왼쪽 마루, 세로(옆이 좁음) = 상자 왼 옆면 바로 앞
@@ -63,6 +66,17 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (un
 //      띠나 줄이 보이지 않고 위에서 아래로 차츰 펼쳐짐. 길이·굵기(len)·휨·방향이 가지마다 다름
 //   3) 앞 가지가 빛 쪽(왼쪽 위)에 있으면 그 아래 뒤 가지·바탕에 그늘(ao): 기본 화면은 엔진 해 그림자가 하는 일(아래 장면엔 해 그림자 지도가 없음)
 export const FILLB = { target: 0.9, cell: 16, max: 420 };
+/** v-1.19 (사용자 "핸드폰에서 보이는 솔잎 중에 밝은 솔잎은 모양은 그대로 전체 화면 비율에서 30%까지만 채우고 어두운 솔잎은 40%까지만"):
+ * (이어서 "데스크탑에도 같이") 세로·가로 모두 솔잎이 내려오는 끝을 화면 높이 비율로 막음 — 밝은 솔잎(앞 가지) 30 %, 어두운 솔잎(뒤 가지) 40 %. 가지 모양·길이 셈은 그대로:
+ * 끝이 밝은 선을 조금 넘을 앞 가지는 모양 그대로 넘는 만큼 위로 옮기고 많이 넘으면 뒤 가지(어두움)로, 어두운 선을 넘을 가지는 넘는 만큼 위로 옮김.
+ * → 밝은 층이 먼저 끝나고 그 아래로 어두운 층이 조금 더 내려옴. 선이 곧은 가로줄로 보이지 않게, 비율은 가장 내려온 곳(가운데)의 값이고
+ * 옆으로 갈수록 조금 올라가며(둥근 아랫단) 물결처럼 들쭉날쭉(capAt). 앞 가지 몫 front는 밝은 층이 성기지 않게 올림(v-1.18은 .18 + .12 × 깊이) */
+export const FILLP = { bright: 0.3, dark: 0.4, reach: 25, front: 0.4 };
+/** x 자리에서 솔잎 끝이 내려와도 되는 줄 (cap = 화면 높이 비율). 가운데 가장 낮고(= cap) 옆으로 세로 3.5 %·가로 11 %까지, 물결 0 … 3 % 올라감 @param {number} cap @param {number} x */
+const capAt = (cap, x) => {
+  const s = (x - W / 2) / (W / 2), w = 0.5 + 0.3 * Math.sin(x * 0.037 + cap * 31) + 0.2 * Math.sin(x * 0.091 + cap * 17);
+  return H * (cap - (PORT ? 0.035 : 0.11) * s * s - 0.03 * clamp(w));          // 가로는 넓어 옆을 더 올려 둥근 아랫단
+};
 /** 트리 둥근 지붕 안인지 (아래 장면 좌표) @param {number} x @param {number} y */
 const inDome = (x, y) => {
   const S = SPOT, dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / (S.hemY - S.trunkY);
@@ -101,7 +115,14 @@ function paintNeedles(mid, play) {
     else a = (R() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R()) + (R() < 0.5 ? 0 : Math.PI);            // 기본 화면 FILL과 같은 비스듬한 가지
     const L = (80 + 70 * R()) * (1 - 0.22 * f), bend = (R() - 0.5) * 24, dx = Math.cos(a), dy = Math.sin(a), pts = [];
     for (let k = 0; k < 4; k++) { const g = k / 3 - 0.5, b = bend * (1 - 4 * g * g); pts.push([mx + dx * L * g - dy * b, my + dy * L * g + dx * b]); }
-    const front = R() < 0.18 + 0.12 * f;
+    let front = R() < FILLP.front;
+    {                                                                               // 솔잎 끝(줄기 끝 + 끝 다발 reach)이 선을 넘지 않게
+      const lo = pts.reduce((a, p) => (p[1] > a[1] ? p : a)), tip = lo[1] + FILLP.reach * K;
+      const ob = tip - capAt(FILLP.bright, lo[0]);                                  // 밝은 선을 조금(40K 안) 넘는 앞 가지는 모양 그대로 위로, 많이 넘으면 뒤 가지로
+      if (front && ob > 0) { if (ob < 40 * K) for (const p of pts) p[1] -= ob; else front = false; }
+      const over = (front ? tip - Math.max(0, ob) : tip) - capAt(FILLP.dark, lo[0]);
+      if (over > 0) for (const p of pts) p[1] -= over;
+    }
     paintBranchesBelow(front ? play : mid, [{ pts, seed: 5000 + added, len: (0.8 + 0.35 * R()) * (1 - 0.15 * f), layer: front ? 'play' : 'mid' }]);
     added++;
     // 이 가지가 닿은 칸만 다시 셈

@@ -259,3 +259,15 @@
   band turns over an edge, a thickness shadow on the paper. Bow loops shaded as tubes (light side, sheen along the
   loop, dark hole with gloss 0, creases from the knot); satin gloss lowered to .1 because higher gloss smeared a grey
   reflection over the round loops.
+- **Card v-1.19 (bright needles to 30 %, dark needles to 40 % of the screen height):** the user asked that
+  on the phone the bright needles "keep their shape" and fill only up to 30 % "of the full screen", the dark ones up to
+  40 %. Interpretation (mine, doubt medium): the percentages are how far down the screen the needle tips reach, not
+  area — by area v-1.18 portrait was already below both (bright 15 %, dark 22 %), so a cap there would change nothing,
+  while the tips reached ~48 % for both. A follow-up asked for the desktop too, so `FILLP` applies to both layouts. The dome
+  hem moves up to 0.39 H (box, landing spot and floor lights follow `SPOT.hemY`). In `paintNeedles` each new branch's
+  lowest point plus a needle reach (25 K) is tested against `capAt(cap, x)`: the cap at the centre, rising 3.5 % toward
+  the sides (3.5 % portrait; 11 % landscape so the wide hem stays a rounded skirt) and up to 3 % with a two-sine wave so the hem is not a ruled line. A front (bright) branch slightly over
+  the bright line (< 40 K) is moved up unchanged; further over, it becomes a back (dark) branch; any branch over the
+  dark line is moved up by the excess. Front odds are a flat 0.4 (was .18 + .12 × depth) so the bright layer stays about as full as
+  before (area ≈ 11–16 %). Measured in node: landscape lowest bright tip 28.1 %, dark 38.3 %; portrait H 600–820
+  bright 25.7–29.8 %, dark 37.9–38.6 %.

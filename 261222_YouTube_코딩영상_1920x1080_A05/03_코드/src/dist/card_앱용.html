@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.18 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.19 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.18</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.19</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다(밝은 솔잎은 화면 위 30 %, 어두운 솔잎은 40 %까지만 내려옴). 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
@@ -14991,7 +14991,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.18";
+var CARD_VERSION = "v-1.19";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -23734,7 +23734,7 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
 var K = (PORT ? W : H) / 512;
 var SPOT = (() => {
   const cx = Math.round(W / 2), trunkY = Math.round(H * (PORT ? 0.04 : 0.05));
-  const hemY = Math.round(H * (PORT ? 0.48 : 0.47)), BK = PORT ? 1.2 : 1;
+  const hemY = Math.round(H * 0.39), BK = PORT ? 1.2 : 1;
   const bw = Math.round(219 * K * BK), dh = Math.round(136 * K * BK), side2 = Math.round(74 * K * BK), top = hemY + Math.round(18 * K);
   const box = { B: [cx + 4, top], L: [cx - bw / 2, top + dh / 2], R: [cx + bw / 2, top + dh / 2], F: [cx - 4, top + dh], side: side2 };
   const landX = PORT ? Math.round(cx - bw * 0.3) : Math.round(cx - bw / 2 - 22);
@@ -23758,6 +23758,11 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = (
   pb.put(x, y, c);
 }
 var FILLB = { target: 0.9, cell: 16, max: 420 };
+var FILLP = { bright: 0.3, dark: 0.4, reach: 25, front: 0.4 };
+var capAt = (cap, x) => {
+  const s = (x - W / 2) / (W / 2), w = 0.5 + 0.3 * Math.sin(x * 0.037 + cap * 31) + 0.2 * Math.sin(x * 0.091 + cap * 17);
+  return H * (cap - (PORT ? 0.035 : 0.11) * s * s - 0.03 * clamp(w));
+};
 var inDome = (x, y) => {
   const S = SPOT, dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / (S.hemY - S.trunkY);
   return dx * dx + dy * dy < edgeAt(Math.atan2(dy, dx));
@@ -23804,7 +23809,17 @@ function paintNeedles(mid, play) {
       const g = k2 / 3 - 0.5, b = bend2 * (1 - 4 * g * g);
       pts.push([mx + dx * L * g - dy * b, my + dy * L * g + dx * b]);
     }
-    const front2 = R2() < 0.18 + 0.12 * f4;
+    let front2 = R2() < FILLP.front;
+    {
+      const lo = pts.reduce((a2, p) => p[1] > a2[1] ? p : a2), tip = lo[1] + FILLP.reach * K;
+      const ob = tip - capAt(FILLP.bright, lo[0]);
+      if (front2 && ob > 0) {
+        if (ob < 40 * K) for (const p of pts) p[1] -= ob;
+        else front2 = false;
+      }
+      const over = (front2 ? tip - Math.max(0, ob) : tip) - capAt(FILLP.dark, lo[0]);
+      if (over > 0) for (const p of pts) p[1] -= over;
+    }
     paintBranchesBelow(front2 ? play : mid, [{ pts, seed: 5e3 + added, len: (0.8 + 0.35 * R2()) * (1 - 0.15 * f4), layer: front2 ? "play" : "mid" }]);
     added++;
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), pad = 45;
