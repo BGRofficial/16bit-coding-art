@@ -61,6 +61,7 @@ const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLaye
 X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i === 2 && f.D >= BURST.pull && hi.trigger(performance.now())) santa.stop(); });
 // v-1.23: 아래 장면 선물 상자를 누르면 위가 터지며 장식·종이 카드(무작위 응원 메시지)가 나옴. 카드가 앞에 떠 있는 10초 동안 누름·키는 막음
 // v-1.24: 응원 카드 위아래 여백을 늘리고 응원글 아래에 서명 "From. 벌그래한 산타로부터"(card_gift.js CARD_PAD, card_msgs.js SIGN)
+// v-1.25(최종안): 기본 화면이 열리고 1분 뒤 사용자가 준 사진이 1초 나온 뒤 인트로(첫 화면)로 돌아감(아래 "마지막 사진"). 제목 "크리스마스 카드"
 const gift = createGift({ app: X.app, view, reduce, hi });
 hi.setGift(gift);
 X.extras.push(santa, burst, hi, gift);
@@ -235,13 +236,16 @@ function finish() {
   document.body.classList.add('opened');
   view.focus({ preventScroll: true });
   santa.start(performance.now() + 300);                  // 기본 화면이 되고 0.3초 뒤 산타가 걸어 나옴
+  armEnd();                                              // v-1.25: 1분 뒤 마지막 사진 → 인트로
 }
-/** 화살표(또는 Esc): 인트로로 돌아가기. 그림·배경음을 멈추고, 다 밝은 밤하늘이 FADE초에 걸쳐 덮은 뒤 글씨부터 다시 */
-function back() {
+/** 화살표(또는 Esc): 인트로로 돌아가기. 그림·배경음을 멈추고, 다 밝은 밤하늘이 FADE초에 걸쳐 덮은 뒤 글씨부터 다시
+ * @param {boolean} [instant] true = 덮는 페이드 없이 바로 덮음 (마지막 사진 뒤에서 돌아갈 때, v-1.25) */
+function back(instant = false) {
   if (!done) return;
+  clearTimeout(endTimer); endTimer = 0;
   done = false; enter = -1; ff = false; full = true; covered = false; last = -1;
   t = reduce ? T0 : TL.text - FADE;
-  backT0 = t;
+  backT0 = instant ? t - FADE : t;
   document.body.classList.remove('opened');               // 화살표·음표 숨김
   santa.stop(); burst.clear(); gift.reset(); hi.reset(); view.style.cursor = '';
   X.ui.setPlaying(false);                                 // 그림 시계·배경음 멈춤 (트리를 다시 누르면 그 자리에서 이어서)
@@ -249,6 +253,33 @@ function back() {
   layout(); paint();
   cv.focus({ preventScroll: true });
   if (!raf) raf = requestAnimationFrame(frame);
+}
+
+// ---- 마지막 사진 (v-1.25, 사용자: "카드로 1분이 지나면 첨부된 사진이 1초 나오고 첫화면으로 전환 시켜줘") ----
+// 기본 화면이 열린 뒤(finish) END.after초가 지나면 사진이 END.fadeIn초에 걸쳐 그림 칸을 덮고 END.hold초 보인 뒤, 그 뒤에서 인트로가
+// 글씨부터 다시 시작되고(덮는 페이드 없이) 사진이 END.fadeOut초에 걸쳐 걷힘. 그때 상자 카드가 떠 있으면(강제 10초) 그게 끝난 뒤.
+// 사진 파일을 못 읽으면 사진 없이 바로 인트로로. 화살표·Esc로 먼저 돌아가면 취소, 다시 열면 처음부터 1분.
+// ?endt=<초> = 기다리는 시간 바꾸기(시험·캡처). 움직임 줄이기면 페이드 없이
+const END = { after: 60, fadeIn: 0.25, hold: 1, fadeOut: 0.45 };
+const endEl = /** @type {HTMLElement} */ (document.getElementById('endPhoto'));
+const endImg = /** @type {HTMLImageElement} */ (document.getElementById('endImg'));
+const endAfter = q.has('endt') ? Math.max(0.5, Number(q.get('endt')) || END.after) : END.after;
+let endTimer = 0, endDue = 0, ending = false;
+function armEnd() { clearTimeout(endTimer); endDue = performance.now() + endAfter * 1000; endTimer = setTimeout(tryEnd, endAfter * 1000); }
+function tryEnd() {
+  endTimer = 0;
+  if (!done || ending) return;
+  if (gift.busy(performance.now())) { endTimer = setTimeout(tryEnd, 250); return; }   // 응원 카드 10초는 끝까지
+  if (!(endImg.complete && endImg.naturalWidth > 0)) { back(true); return; }        // 사진을 못 읽음: 바로 인트로
+  ending = true;
+  endEl.classList.remove('out'); endEl.style.display = 'block';
+  void endEl.offsetWidth;                                // 다음 줄의 투명도 바뀜이 페이드로 보이게
+  endEl.classList.add('on');
+  setTimeout(() => {
+    back(true);                                          // 사진 뒤에서 인트로가 다 덮은 채로 다시 시작
+    endEl.classList.remove('on'); endEl.classList.add('out');
+    setTimeout(() => { endEl.style.display = 'none'; endEl.classList.remove('out'); ending = false; }, reduce ? 0 : END.fadeOut * 1000 + 60);
+  }, ((reduce ? 0 : END.fadeIn) + END.hold) * 1000);
 }
 
 // ---- 입력: 트리 위를 누르면 열림 (다 드러나기 전엔 어디를 눌러도 빨리 감기) ----
@@ -262,6 +293,7 @@ cv.addEventListener('click', (ev) => { if (t < TL.ready || onTree(ev)) open(); }
 cv.addEventListener('pointermove', (ev) => { if (enter < 0) cv.style.cursor = t >= TL.ready && onTree(ev) ? 'pointer' : ''; });
 /** Enter·Space = 트리 누르기 (인트로 동안은 기본 화면의 Space 정지·화살표 이동을 막음, M·F는 그대로). 기본 화면에선 Esc = 인트로로 @param {KeyboardEvent} ev */
 function onKey(ev) {
+  if (ending) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }   // v-1.25: 마지막 사진 동안은 키를 막음
   if (done) {
     if (ev.code === 'Escape') back();
     else if (hi.down() && (ev.code === 'ArrowUp' || ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'NumpadEnter')) {
@@ -278,7 +310,7 @@ function onKey(ev) {
   else if (ev.code.startsWith('Arrow')) ev.stopImmediatePropagation();
 }
 addEventListener('keydown', onKey, true);
-/** @type {HTMLElement} */ (document.getElementById('back')).addEventListener('click', back);
+/** @type {HTMLElement} */ (document.getElementById('back')).addEventListener('click', () => back());
 // 화면을 돌려 그림 칸 방향(가로·세로)이 바뀌면 그 방향 그림으로 다시 연다(그림은 열 때 한 번 굽기 때문). 기본 화면이었으면 인트로 없이 바로
 // (배경음은 한 번 눌러야 다시 나옴), 인트로 중이었으면 인트로부터. 사파리 주소창처럼 조금 바뀌는 것은 방향이 그대로라 다시 열지 않음
 const SKIP = 'xmas-card-skip-intro';
@@ -310,4 +342,4 @@ else {
   else { const wait = () => { if (grabBase()) paint(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }   // 멈춘 장면(?introt)도 기본 화면을 읽으면 다시 그림
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state(), hi: hi.state() });   // 시험용
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state(), hi: hi.state(), end: { after: endAfter, armed: !!endTimer, left: endTimer ? +((endDue - performance.now()) / 1000).toFixed(2) : -1, ending, photo: endImg.naturalWidth > 0 } });   // 시험용

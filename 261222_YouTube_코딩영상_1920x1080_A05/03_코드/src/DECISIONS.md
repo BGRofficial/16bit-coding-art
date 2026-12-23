@@ -357,3 +357,18 @@
   right-aligned on its own line and written after the message in the same reveal count; the five glyphs the messages
   lacked (F, r, o, m, 벌) were added to `card_pen.js` (374 → 379 chars). Card height for a two-line message 90 → 156 dots, still
   well inside 360; in landscape the card now covers the landed Santa for the 10 s.
+- **Card v-1.25 — final ("크리스마스 카드"):** the user asked that after one minute "on the card" a photo they attached
+  shows for 1 s and the page returns to the first screen, that this edit be the final version titled 크리스마스 카드, and
+  that it go to GitHub; then that the signature use the standard spelling and a dash: "- 벌그레한 산타로부터".
+  - Read "1 minute" as 60 s after the base screen opens (`finish()`), because the intro waits for a tap and a photo popping
+    up over the intro and returning to the intro would make no sense. If the gift card is up (forced 10 s), the timer
+    re-checks every 250 ms and fires right after it closes. The arrow/Esc cancels it; re-entering starts a fresh 60 s.
+  - The photo is a DOM `<img>` over the stage (`#endPhoto`, z 4, above the dock; the credit band stays visible below),
+    `object-fit: cover` at 70 % / 35 % so the Santa stays in frame in portrait. Fade in 0.25 s, hold 1 s, then
+    `back(true)` restarts the intro already fully covering the base (no 0.5 s cover fade) and the photo fades out 0.45 s.
+    Keys are swallowed while it shows; the overlay takes taps. Reduced motion: no fades. If the image did not load the
+    page goes straight to the intro. `?endt=<s>` overrides the 60 s for tests.
+  - The photo is a real person's face. I asked before putting it in the public repo; the user chose to publish the
+    original (`05_에셋/카드_마지막사진_산타.jpg`, JPEG q86 of the 2496×1664 PNG). `tools/make-app.mjs` points the app
+    page at `end_photo_v1.jpg` (uploaded next to it) and `dist/card.html` at `../../../05_에셋/`.
+  - Signature glyphs regenerated (`-`, 레 added; F r o m dropped): 377 characters.

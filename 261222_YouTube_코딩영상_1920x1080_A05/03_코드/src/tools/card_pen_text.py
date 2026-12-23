@@ -8,7 +8,8 @@
   python3 tools/card_pen_text.py NanumPenScript-Regular.ttf 메시지.md --png a.png   # 미리보기도
 
 메시지 파일 = 사용자가 준 '크리스마스 랜덤 응원 카드 200' md: ```json 블록의 문자열 200개를 그대로 씀.
-서명 = SIGN (v-1.24 사용자: "응원글 아래엔 From. 벌그래한 산타로부터 라는 문구를 적어줘", 쓴 그대로). 카드에서 응원글 아래 오른쪽.
+서명 = SIGN (v-1.24 사용자: "응원글 아래엔 From. 벌그래한 산타로부터 라는 문구를 적어줘" → v-1.25 "표준 맞춤법 '벌그레한'으로 바꾸고
+  from으로 하지말고 언더바 (-)로 바꿔줘"). 카드에서 응원글 아래 오른쪽.
 방법: 메시지에 나오는 글자만 SIZE 픽셀로 하나씩 그려(기준선 맞춤) 칸마다 밝기가 INK보다 크면 잉크, MID보다 크면
 번진 테(중간 색), 아니면 종이. 글자마다 [나아가기×10, 왼쪽, 기준선 위 줄, 너비, 높이] + 2비트 칸(0 종이 · 1 테 · 2 잉크)을
 바이트로 묶어 base64 하나로. Pillow 필요.
@@ -25,7 +26,7 @@ SIZE = 24          # 글자 크기(도트): 22면 받침 많은 글자가 뭉개
 INK = 140          # 이보다 진하면 잉크
 MID = 55           # 이보다 진하면 번진 테
 LINE = 26          # 줄 간격(도트)
-SIGN = 'From. 벌그래한 산타로부터'   # 응원글 아래 서명 (v-1.24)
+SIGN = '- 벌그레한 산타로부터'   # 응원글 아래 서명 (v-1.24, v-1.25에 맞춤법·줄표)
 
 
 def glyphs(fp, chars):
@@ -119,7 +120,7 @@ def main():
         '// 카드판 v-1.23 응원 카드 메시지 200개: 사용자가 준 md "크리스마스 랜덤 응원 카드 200"의 json 블록 그대로(순서 같음).\n'
         '// tools/card_pen_text.py가 씀. 고칠 땐 md(서명은 SIGN)를 고치고 다시 돌림(펜글씨 글자도 같이 바뀜)\n'
         'export const MSGS = [\n' + ''.join(f'  {json.dumps(m, ensure_ascii=False)},\n' for m in msgs) + '];\n'
-        '/** v-1.24 응원글 아래 서명 (사용자가 쓴 그대로) */\n'
+        '/** 응원글 아래 서명 (v-1.24, v-1.25 사용자: 표준 맞춤법 "벌그레한", From 대신 줄표) */\n'
         f'export const SIGN = {json.dumps(SIGN, ensure_ascii=False)};\n'
     )
     (src / 'card_msgs.js').write_text(mj, encoding='utf-8')

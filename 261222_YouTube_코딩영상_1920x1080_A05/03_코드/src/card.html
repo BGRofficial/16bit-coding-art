@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.24</title>
+<title>크리스마스 카드</title>
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
      트리를 누르면 트리 몸통으로 들어가 솔잎 칸이 기본 화면 그림으로 갈라진 뒤 투명해지며 사라진다(card.js, v-1.11). 왼쪽 아래 반투명 아이콘: 화살표(#back, 인트로로) · 음표(#snd, 배경음) — 인트로가 끝난 뒤 나타남 */
@@ -40,6 +40,12 @@
   #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
             background: #000; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: auto; }
   body.bare #credit { display: none; }
+  /* 마지막 사진(v-1.25): 기본 화면이 열리고 1분 뒤 사진이 그림 칸을 덮고 1초 보인 뒤 인트로로 (card.js endPhoto). 화면을 꽉 채우되 산타 얼굴 쪽에 맞춤 */
+  #endPhoto { position: absolute; inset: 0; z-index: 4; display: none; opacity: 0; background: #000; transition: opacity .25s ease-out; }
+  #endPhoto.on { opacity: 1; }
+  #endPhoto.out { opacity: 0; transition-duration: .45s; }
+  #endPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 70% 35%; }
+  @media (prefers-reduced-motion: reduce) { #endPhoto, #endPhoto.out { transition: none; } }
 </style>
 </head>
 <body class="card intro">
@@ -47,6 +53,8 @@
   <canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas>
   <canvas id="intro" role="button" tabindex="0" aria-label="크리스마스 카드: 트리를 누르면 열립니다 (Enter)"></canvas>
   <canvas id="guide" aria-hidden="true"></canvas>
+  <!-- 마지막 사진(v-1.25): 사용자가 준 사진(사용자가 공개 저장소에 올리기로 고름). 파일을 못 읽으면 사진 없이 바로 인트로로 -->
+  <div id="endPhoto" aria-hidden="true"><img id="endImg" src="../../05_에셋/카드_마지막사진_산타.jpg" alt="" decoding="async"></div>
   <div id="dock">
     <button id="back" class="ic" type="button" aria-label="인트로로 돌아가기 (Esc)" title="인트로로 돌아가기 (Esc)"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 2h1v1h-1zM4 3h2v1h-2zM3 4h3v1h-3zM2 5h10v1h-10zM1 6h11v1h-11zM2 7h10v1h-10zM3 8h3v1h-3zM4 9h2v1h-2zM5 10h1v1h-1z"/><path fill="#fff" d="M4 1h1v1h-1zM3 2h2v1h-2zM2 3h3v1h-3zM1 4h10v1h-10zM0 5h11v1h-11zM1 6h10v1h-10zM2 7h3v1h-3zM3 8h2v1h-2zM4 9h1v1h-1z"/></svg></button>
   <button id="snd" class="ic" type="button" aria-label="배경음 켜기/끄기 (M)" aria-pressed="true"><svg viewBox="-1 -1 14 14" aria-hidden="true"><path fill="#000" fill-opacity=".55" d="M5 1h8v1h-8zM5 2h8v1h-8zM5 3h1v1h-1zM12 3h1v1h-1zM5 4h1v1h-1zM12 4h1v1h-1zM5 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM12 6h1v1h-1zM5 7h1v1h-1zM12 7h1v1h-1zM2 8h4v1h-4zM9 8h4v1h-4zM1 9h5v1h-5zM8 9h5v1h-5zM1 10h5v1h-5zM8 10h5v1h-5zM2 11h3v1h-3zM9 11h3v1h-3z"/><path class="slash" fill="#000" fill-opacity=".55" d="M0 -1h1v1h-1zM1 0h1v1h-1zM2 1h1v1h-1zM3 2h1v1h-1zM4 3h1v1h-1zM5 4h1v1h-1zM6 5h1v1h-1zM7 6h1v1h-1zM8 7h1v1h-1zM9 8h1v1h-1zM10 9h1v1h-1zM11 10h1v1h-1zM12 11h1v1h-1zM13 12h1v1h-1z"/><path fill="#fff" d="M4 0h8v1h-8zM4 1h8v1h-8zM4 2h1v1h-1zM11 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM1 7h4v1h-4zM8 7h4v1h-4zM0 8h5v1h-5zM7 8h5v1h-5zM0 9h5v1h-5zM7 9h5v1h-5zM1 10h3v1h-3zM8 10h3v1h-3z"/><path class="slash" fill="#fff" d="M-1 -1h1v1h-1zM0 0h1v1h-1zM1 1h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1zM4 4h1v1h-1zM5 5h1v1h-1zM6 6h1v1h-1zM7 7h1v1h-1zM8 8h1v1h-1zM9 9h1v1h-1zM10 10h1v1h-1zM11 11h1v1h-1zM12 12h1v1h-1z"/></svg></button>
