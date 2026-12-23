@@ -18,10 +18,14 @@
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
 // (인트로 산타는 ?introt=<초>로: 트리가 다 나온 뒤 TL.guide = 5.7초에 걸어 나오기 시작, 말풍선 약 7.8~10.8초 = 점프 1초 + 2초)
 // ?santat=<초> 산타를 나온 뒤 그 시각에 멈춤 · ?burstt=<초>&ball=<0~3> 그 볼을 터뜨리고 터진 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이)
+// v-1.14: 가운데 볼(샴페인)을 튕기면 그 볼 왼쪽 아래 솔잎 사이에서 산타가 올라와 "hi" → 가운데 아래로 뛰어내리고 화면이 따라 내려가 '아래 장면'
+//         (위에서 내려다본 트리 아랫단·스커트·마루·선물 상자 하나, card_hi.js·card_below.js). 아래 장면을 누르면(↑·Enter) 다시 트리로 올라감.
+//         ?hit=<초> 가운데 볼을 튕긴 뒤 그 시각에 멈춤 (캡처용, intro=0과 같이: 1.0 올라옴 · 2.3 "hi" · 5.0 뛰어내리는 중 · 7 아래 장면)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort, W, H } from './period.js';
 import { createSanta, SAY_TREE } from './card_santa.js';
-import { createBurst } from './card_burst.js';
+import { createBurst, BURST } from './card_burst.js';
+import { createHi } from './card_hi.js';
 import './main.js';
 
 const q = new URLSearchParams(location.search);
@@ -36,8 +40,18 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const santa = createSanta({ app: X.app, view, reduce });
 const burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
-X.extras.push(santa, burst);
-X.card.santa = santa; X.card.burst = burst;
+// v-1.14: 가운데 볼을 (폭죽이 터질 만큼) 튕기면 산타 "hi" → 아래 장면으로. 기본 화면 안내 산타가 걷고 있으면 들여보냄
+const hi = createHi({ app: X.app, view, reduce, ctl: X.ctl, addLayers: X.addLayers });
+X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i === 2 && f.D >= BURST.pull && hi.trigger(performance.now())) santa.stop(); });
+X.extras.push(santa, burst, hi);
+X.card.santa = santa; X.card.burst = burst; X.card.hi = hi;
+// 아래 장면에 있는 동안: 그림을 누르면 위로 (볼 끌기는 막음, 아래 왼쪽 아이콘은 그대로)
+for (const type of ['pointerdown', 'pointermove']) stage.addEventListener(type, (ev) => {
+  if (!hi.down() || /** @type {HTMLElement} */ (ev.target).closest?.('#dock')) return;
+  ev.stopPropagation();
+  if (type === 'pointerdown') { ev.preventDefault(); hi.up(performance.now()); view.style.cursor = ''; }   // 다음 움직임부터는 orn.js가 볼 위 손 모양을 다시 정함
+  else view.style.cursor = hi.state().phase === 'below' ? 'pointer' : '';   // 누르면 올라가는 때만 손 모양
+}, true);
 
 // ---- 인트로 산타 (v-1.13): 기본 화면 그림 칸과 같은 자리·크기의 2D 캔버스. 몸은 칸 색 그대로(빛 계산 없음), 발밑에 옅은 그림자 ----
 const gcv = /** @type {HTMLCanvasElement} */ (document.getElementById('guide'));
@@ -123,6 +137,7 @@ function grabBase() {
   for (let i = 0; i < c.data.length; i += 4 * 61) lit |= c.data[i] | c.data[i + 1] | c.data[i + 2];
   if (!lit) return false;
   snap = c; giveBase();
+  setTimeout(() => hi.prepare(), 80);                    // 아래 장면(v-1.14)은 첫 장을 읽은 뒤 굽고 붙임 (약 0.3초, 인트로 밤하늘이 밝아지는 동안)
   return true;
 }
 /** 인트로 그림에 기본 화면과 그 자리를 줌: 기본 화면은 엔진이 캔버스(= stage)를 덮게 sb배(main.js fitCover와 같은 셈)로 키워 가운데에 놓음(engine present.js) */
@@ -202,7 +217,7 @@ function back() {
   t = reduce ? T0 : TL.text - FADE;
   backT0 = t;
   document.body.classList.remove('opened');               // 화살표·음표 숨김
-  santa.stop(); burst.clear();
+  santa.stop(); burst.clear(); hi.reset(); view.style.cursor = '';
   X.ui.setPlaying(false);                                 // 그림 시계·배경음 멈춤 (트리를 다시 누르면 그 자리에서 이어서)
   cv.style.display = ''; cv.style.cursor = '';
   layout(); paint();
@@ -221,7 +236,11 @@ cv.addEventListener('click', (ev) => { if (t < TL.ready || onTree(ev)) open(); }
 cv.addEventListener('pointermove', (ev) => { if (enter < 0) cv.style.cursor = t >= TL.ready && onTree(ev) ? 'pointer' : ''; });
 /** Enter·Space = 트리 누르기 (인트로 동안은 기본 화면의 Space 정지·화살표 이동을 막음, M·F는 그대로). 기본 화면에선 Esc = 인트로로 @param {KeyboardEvent} ev */
 function onKey(ev) {
-  if (done) { if (ev.code === 'Escape') back(); return; }
+  if (done) {
+    if (ev.code === 'Escape') back();
+    else if (hi.down() && (ev.code === 'ArrowUp' || ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'NumpadEnter')) { ev.preventDefault(); ev.stopImmediatePropagation(); hi.up(performance.now()); }
+    return;
+  }
   if (enter >= 0) return;
   if (ev.code === 'Enter' || ev.code === 'Space' || ev.code === 'NumpadEnter') { ev.preventDefault(); ev.stopImmediatePropagation(); if (t < TL.ready) ff = true; else open(); }
   else if (ev.code.startsWith('Arrow')) ev.stopImmediatePropagation();
@@ -248,6 +267,8 @@ if (skip) {
   t = TL.ready; open(); enter = TL.enter; finish();
   if (q.has('santat')) santa.fix(Number(q.get('santat')) || 0);
   if (q.has('burstt')) { burst.pop(Math.max(0, Math.min(3, Number(q.get('ball')) || 0))); burst.fix(Number(q.get('burstt')) || 0); }
+  if (!q.has('hit')) setTimeout(() => hi.prepare(), 600);   // 인트로 없이 열었을 때 아래 장면은 산타가 걸어 나오는 동안 굽기
+  if (q.has('hit')) { const s = Number(q.get('hit')) || 0; santa.stop(); hi.fix(s); if (s < 3) { burst.pop(2); burst.fix(s); } }
 }
 else {
   if (fixT !== null) t = fixT;
@@ -256,4 +277,4 @@ else {
   else { const wait = () => { if (grabBase()) paint(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }   // 멈춘 장면(?introt)도 기본 화면을 읽으면 다시 그림
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state() });   // 시험용
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state(), hi: hi.state() });   // 시험용

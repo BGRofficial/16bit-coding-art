@@ -6,6 +6,7 @@
 // v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
 // 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
 // 카드판 v-1.12: 카드만 더 그리는 것(산타·말풍선, 볼을 튕기면 장식 폭죽)은 card.js가 extras에 넣는다. 기본 판(index.html)은 비어 있어 그림이 그대로.
+// 카드판 v-1.14: 그림 아래에 붙는 층(addLayers)과 화면을 아래로 옮기는 카메라(extras의 camY)도 카드만 쓴다. 기본 판은 카메라 늘 0, 층 4개 그대로.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, PORT, T, fract, tierLevel } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
@@ -54,9 +55,14 @@ for (let i = 0; i < TIERS; i++) {
 
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다. 배경음이 1배속으로 재생 중이면 소리 시각을 따라간다(ui.js)
 export const ctl = { sec: 0, speed: 1, hold: false };
-/** 카드판만 더 그리는 것 (v-1.12, card.js가 넣음): render(r, now) · drawUi(ui)
- * @type {{ render?: (r: any, now: number) => void, drawUi?: (ui: any) => void }[]} */
+/** 카드판만 더 그리는 것 (v-1.12, card.js가 넣음): render(r, now) · drawUi(ui) · camY() = 카메라 y (v-1.14, 세계 도트)
+ * @type {{ render?: (r: any, now: number) => void, drawUi?: (ui: any) => void, camY?: () => number }[]} */
 export const extras = [];
+/** 지금 카메라 y: extras 중 가장 큰 값 (기본 판 0) */
+function camY() { let y = 0; for (const e of extras) if (e.camY) y = Math.max(y, e.camY()); return y; }
+/** @type {any[]} */ let ownLayers = [];
+/** 트리 층 4개 뒤에 층을 더 붙임 (카드판 v-1.14 아래 장면: 세계 좌표 y H에 놓인 층들) @param {any[]} more */
+function addLayers(more) { app.setLayers([...ownLayers, ...more]); }
 /** @type {{ painted: () => void, setPlaying: (play: boolean) => void } | null} */ let ui = null;
 
 /** @param {any} app */
@@ -65,14 +71,15 @@ const scene = (app) => {
   let drawn = -1;
   const lv = new Float32Array(TIERS);
   return {
-    camera: { x: 0, y: 0 },
+    // 카메라(그림 왼쪽 위, 세계 도트): 기본은 0. 카드판이 아래 장면으로 내려갈 때 extras의 camY()가 y를 준다(v-1.14)
+    camera: { x: 0, get y() { return camY(); } },
     enter() {
       app.renderer.setEnvironment(ENV);
       app.renderer.setPassEnabled('gi', false);   // 간접광(GI) 끔: 닫힌 방의 빛은 전구 점 조명 15개와 번짐(bloom)이 맡는다. 휴대폰에서도 가볍게
       if (ENV.palette) app.renderer.preloadPalette('xmas');
       // orn = 움직이는 장식(볼 4개·걸린 가지 3개·눈송이 1개). play와 같은 깊이 무리라 도트마다 가까운 것이 앞에 온다
       const layers = [baked.back.toLayer('back', 0.93, [1, 1]), baked.mid.toLayer('mid', 0.565, [1, 1]), baked.play.toLayer('play', 0.45, [1, 1]), baked.orn.toLayer('orn', 0.45, [1, 1])];
-      app.setLayers(layers);
+      app.setLayers(layers); ownLayers = layers;
       bulbSw = createEmitterSwitch(app.renderer, layers[2], baked.bulbs, { steps: 6, off: 0x6a5a2c, start: 1 });
       glintSw = createEmitterSwitch(app.renderer, layers[2], baked.glintsStill, { steps: 6, start: 1 });   // 제자리 눈송이 2개의 반짝임 (볼 반사는 orn.js가 같이 찍음)
     },
@@ -93,7 +100,9 @@ const scene = (app) => {
         drawn = frame; if (ui) ui.painted();
       }
       if (swing) { swing.levels(lv); swing.tick(performance.now()); }   // 첫 그림은 swing이 생기기 전에 그려진다(제자리 그림이라 같음)
+      const cy = camY();
       for (const l of LIGHTS) {
+        if (cy > 0 && (l.y < cy - 40 || l.y > cy + H + 40)) continue;   // 화면이 아래로 내려가면(카드판) 보이는 곳 둘레의 조명만
         const k = lv[l.tier] * (swing ? swing.lit(l.x, l.y) : 1);   // 움직이는 볼이 조명을 덮으면 그 조명은 잠깐 꺼진다
         if (k > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k, radius: 64, kind: 'point', gi: 0.3, name: l.name });
       }
@@ -115,5 +124,5 @@ swing = createSwing({ app, baked, view, layer: 'orn' });
 if (CARD) app.loop.pause(true);   // 카드판: 인트로 동안 멈춤 (createUI가 배경음을 바로 틀지 않게 그 전에). 트리를 누르면 card.js가 ui.setPlaying(true) + app.start()
 ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, mode: CARD ? 'card' : 'full' });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui, extras };
+/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui, extras, addLayers };
 if (!CARD) app.start();

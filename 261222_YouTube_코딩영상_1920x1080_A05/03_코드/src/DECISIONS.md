@@ -166,3 +166,16 @@
   (`painter.ground(x)`), with a 2-row 30 % navy shadow that stays down when he hops. Tapping fades #guide over 0.3 s;
   pointer-events none so taps reach the intro canvas. Both Santas now hop twice in 1 s (8 px parabola, raised hand in the
   air) with the bubble riding along, then wave for 2 s; reduce-motion shows the bubble 3 s with no walk or hop.
+- **Card v-1.14 (centre ball → Santa "hi" → camera follows him down to a below scene):** flicking the champagne ball
+  (same 6-dot pull as the fireworks) starts `card_hi.js`. The below scene is a second H-tall strip glued under the base
+  frame in world space (`card_below.js` → three PixelBuf layers at (0, H) with the same z bands as the tree, so the
+  engine lights and palettes it like the rest); the scene `camera.y` is now a getter over `extras[].camY()` and eases
+  0 → H while he jumps, H → 0 over 1 s when the viewer taps (or ↑/Enter/Space). To make the seam continuous, tree.js
+  records the fill branches it adds (`FILLED`) and `paintTreeBelow` repaints every branch/ball whose shape reaches past
+  row H with OY = −H, plus `paintBack(pb, H)` for the backdrop; top-frame pixels with/without the new layers differ by 0.
+  "Looking down" is drawn, not a camera tilt: radial hem branches spreading towards the viewer, a skirt ellipse and
+  floor planks converging to a vanishing point above the frame. Rising "between the needles" first used depth (z .49 /
+  .468) and front needles hid half the sprite, so he is now an ACTOR-depth sprite clipped at a jagged line with a hand
+  drawn needle fringe over it. Bottom-scene bulb lights are added only while that band is on screen and the base
+  LIGHTS are culled by camera y, keeping the pan under the 16-light budget (max 15 measured). The base bake hash is
+  unchanged, and `dist/index.html` is not rebuilt again (a rebuild renders within run-to-run variance of the v1.5 file).

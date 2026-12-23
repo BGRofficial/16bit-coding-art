@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.13 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.14 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.13</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.14</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 위에서 내려다본 트리 아랫단과 빨간 트리 스커트, 나무 마루 위의 선물 상자 하나가 보입니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
@@ -703,9 +703,9 @@ var init_material = __esm({
     IDS = /* @__PURE__ */ new Map([[Q, 0]]);
     count = 1;
     version = 1;
-    q01 = (v, d, hi) => {
+    q01 = (v, d, hi2) => {
       const n = v === void 0 || v === null ? d : +v;
-      return Math.max(0, Math.min(hi * Q, Math.round((n === n ? n : d) * Q)));
+      return Math.max(0, Math.min(hi2 * Q, Math.round((n === n ? n : d) * Q)));
     };
     materialCount = () => count;
     materialVersion = () => version;
@@ -2222,11 +2222,11 @@ function createPaletteLUTBuilder(colors, opts = {}) {
         const L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
         const A = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
         const B = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
-        let lo = 0, hi = P3;
-        while (lo < hi) {
-          const mid = lo + hi >> 1;
+        let lo = 0, hi2 = P3;
+        while (lo < hi2) {
+          const mid = lo + hi2 >> 1;
           if (sL[mid] < L) lo = mid + 1;
-          else hi = mid;
+          else hi2 = mid;
         }
         let up = lo, dn = lo - 1, i1 = 0, d1 = Infinity;
         if (prev >= 0) {
@@ -2815,11 +2815,11 @@ function createGBufferPass(gl, caps, size) {
     const cs = [{ kind: 0, z: D.Z.SURFACE, px: 1, py: 1, lx: 0, ly: 0 }];
     let skyLayer = false, farLayer = null;
     for (const l of list) {
-      const px = l.parallax ? l.parallax[0] : 1, py = l.parallax ? l.parallax[1] : 1;
-      if (px === 1 && py === 1) continue;
+      const px2 = l.parallax ? l.parallax[0] : 1, py = l.parallax ? l.parallax[1] : 1;
+      if (px2 === 1 && py === 1) continue;
       if (l.z >= D.skyZ) skyLayer = true;
       if (l.z > FAR_Z && (!farLayer || l.z > farLayer.z)) farLayer = l;
-      cs.push({ kind: 1, z: l.z, px, py, lx: l.x || 0, ly: l.y || 0 });
+      cs.push({ kind: 1, z: l.z, px: px2, py, lx: l.x || 0, ly: l.y || 0 });
     }
     if (!skyLayer && !farLayer) cs.push({ kind: 2, z: 1, px: 0, py: 0, lx: 0, ly: 0 });
     cs.sort((a, b) => a.z - b.z);
@@ -3144,7 +3144,7 @@ function createGBufferPass(gl, caps, size) {
     return h & 1073741823;
   }
   function updateClasses(camF) {
-    const camX = camF[0], camY = camF[1];
+    const camX = camF[0], camY2 = camF[1];
     for (let i = 0; i < cls.count; i++) {
       const k2 = cls.kind[i];
       if (k2 === 2) {
@@ -3156,7 +3156,7 @@ function createGBufferPass(gl, caps, size) {
         cls.scroll[i * 2 + 1] = -PAD;
         continue;
       }
-      const fx = camX * cls.px[i], fy = camY * cls.py[i];
+      const fx = camX * cls.px[i], fy = camY2 * cls.py[i];
       const ix = Math.floor(fx), iy = Math.floor(fy);
       cls.frac[i * 2] = Math.round((fx - ix) * 4096) / 4096;
       cls.frac[i * 2 + 1] = Math.round((fy - iy) * 4096) / 4096;
@@ -3166,14 +3166,14 @@ function createGBufferPass(gl, caps, size) {
       cls.anchor[i * 2 + 1] = mod4(cls.scroll[i * 2 + 1]);
     }
   }
-  function drawLayers(camX, camY, bw, bh, g) {
+  function drawLayers(camX, camY2, bw, bh, g) {
     if (!layers.length) return 0;
     let draws = 0;
     gl.useProgram(layerProg.program);
     gl.uniform2f(layerProg.loc.u_bufSize, bw, bh);
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i];
-      const ox = l.x - Math.floor(camX * l.px) + PAD + g, oy = l.y - Math.floor(camY * l.py) + PAD + g;
+      const ox = l.x - Math.floor(camX * l.px) + PAD + g, oy = l.y - Math.floor(camY2 * l.py) + PAD + g;
       for (let j = 0; j < l.chunks.length; j++) {
         const c = l.chunks[j];
         if (!c.tex) continue;
@@ -3195,7 +3195,7 @@ function createGBufferPass(gl, caps, size) {
     return draws;
   }
   function render(E2, batch) {
-    const camX = E2.camF[0], camY = E2.camF[1];
+    const camX = E2.camF[0], camY2 = E2.camF[1];
     let draws = 0;
     updateClasses(E2.camF);
     target.bind();
@@ -3231,8 +3231,8 @@ function createGBufferPass(gl, caps, size) {
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
-    draws += drawLayers(camX, camY, W2, H2, 0);
-    if (batch && batch.flush(Math.floor(camX) - PAD, Math.floor(camY) - PAD, W2, H2) > 0) draws++;
+    draws += drawLayers(camX, camY2, W2, H2, 0);
+    if (batch && batch.flush(Math.floor(camX) - PAD, Math.floor(camY2) - PAD, W2, H2) > 0) draws++;
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     return draws;
@@ -3243,7 +3243,7 @@ function createGBufferPass(gl, caps, size) {
       wide = createTarget(gl, { width: W2 + 2 * g, height: H2 + 2 * g, depth: true, attachments: [{}, {}] });
       wideGuard = g;
     }
-    const camX = E2.camF[0], camY = E2.camF[1], bw = W2 + 2 * g, bh = H2 + 2 * g;
+    const camX = E2.camF[0], camY2 = E2.camF[1], bw = W2 + 2 * g, bh = H2 + 2 * g;
     wide.bind();
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -3253,8 +3253,8 @@ function createGBufferPass(gl, caps, size) {
     gl.clearBufferfv(gl.COLOR, 1, CLEAR_AUX);
     gl.clearBufferfv(gl.DEPTH, 0, CLEAR_DEPTH);
     gl.bindVertexArray(null);
-    let draws = drawLayers(camX, camY, bw, bh, g);
-    if (batch && batch.redraw(Math.floor(camX) - PAD - g, Math.floor(camY) - PAD - g, bw, bh) > 0) draws++;
+    let draws = drawLayers(camX, camY2, bw, bh, g);
+    if (batch && batch.redraw(Math.floor(camX) - PAD - g, Math.floor(camY2) - PAD - g, bw, bh) > 0) draws++;
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     return draws;
@@ -4359,7 +4359,7 @@ function createCompositePass(gl, caps, size) {
     if (!lights || !ctx2.scene || pt[0] <= 0) return 0;
     const fall = pt[1], cut = pt[2];
     const bAmp = E2.ptBreath[0], bT = E2.ptBreath[1];
-    const camX = E2.camI[0], camY = E2.camI[1];
+    const camX = E2.camI[0], camY2 = E2.camI[1];
     const pool = E2.pool, tint = E2.ptTint;
     const budget = pt[3] >= 1 ? Math.min(MAX_POINTS, pt[3]) : POINT_BUDGET;
     const tNow = E2.time[0], dtk = tNow > trTime ? (tNow - trTime) * 60 : tNow === trTime ? 0 : 1e6;
@@ -4373,7 +4373,7 @@ function createCompositePass(gl, caps, size) {
     trTime = tNow;
     for (let i = 0; i < lights.length; i++) {
       const l = lights[i];
-      if (l.kind === 1 && l.intensity > 0 && l.radius > 0) arrive(l.x + camX, l.y + camY, aStep, true);
+      if (l.kind === 1 && l.intensity > 0 && l.radius > 0) arrive(l.x + camX, l.y + camY2, aStep, true);
     }
     ctx2.pointRampFrame = ctx2.frame;
     let nc = 0, over = 0;
@@ -4383,10 +4383,10 @@ function createCompositePass(gl, caps, size) {
       if (l.kind !== 1 && l.kind !== 2 && l.kind !== 3 && !(pool[0] > 0 && l.intensity >= pool[2] && l.radius >= 24)) continue;
       let gain = l.intensity, rad = l.radius, mark = 1;
       if (l.kind === 1) {
-        const a = arrive(l.x + camX, l.y + camY, aStep, false), ar = a * a * (3 - 2 * a);
+        const a = arrive(l.x + camX, l.y + camY2, aStep, false), ar = a * a * (3 - 2 * a);
         l.ramp = ar;
         gain *= ar;
-        if (bAmp > 0) gain *= 1 + bAmp * Math.sin(bT + (l.x + camX) * 0.731 + (l.y + camY) * 0.377);
+        if (bAmp > 0) gain *= 1 + bAmp * Math.sin(bT + (l.x + camX) * 0.731 + (l.y + camY2) * 0.377);
       }
       if (l.kind === 2) {
         const sp = E2.spark;
@@ -7270,10 +7270,10 @@ var init_pixelbuf = __esm({
         const vx = x1 - x0, vy = y1 - y0, len2 = vx * vx + vy * vy || 1e-6;
         for (let y = by0; y <= by1; y++) {
           for (let x = bx0; x <= bx1; x++) {
-            const px = x + 0.5 - x0, py = y + 0.5 - y0;
-            let t2 = (px * vx + py * vy) / len2;
+            const px2 = x + 0.5 - x0, py = y + 0.5 - y0;
+            let t2 = (px2 * vx + py * vy) / len2;
             t2 = t2 < 0 ? 0 : t2 > 1 ? 1 : t2;
-            const dx = px - vx * t2, dy = py - vy * t2, r = r0 + (r1 - r0) * t2;
+            const dx = px2 - vx * t2, dy = py - vy * t2, r = r0 + (r1 - r0) * t2;
             if (dx * dx + dy * dy <= r * r) this.put(x, y, color);
           }
         }
@@ -7671,13 +7671,13 @@ function createSunPass(gl, caps, size) {
       const cloud = ck.kind === "cloud";
       U.u_cloud[0] = cloud ? 1 : 0;
       if (cloud) {
-        const px = envDrift(env, num(ck.speed, 0)) * time;
+        const px2 = envDrift(env, num(ck.speed, 0)) * time;
         U.u_cookie[2] = cloudThreshold(coverage);
         U.u_cloud[1] = Math.min(8, Math.max(0.25, num(ck.aspect, 1.5)));
         U.u_cloud[2] = Math.min(8, Math.max(0.25, num(ck.farAspect, 3)));
         U.u_cloud[3] = 0.03 * Math.max(0, num(ck.softness, 0.5));
-        U.u_drift[0] = wind[0] / wl * px;
-        U.u_drift[1] = wind[1] / wl * px;
+        U.u_drift[0] = wind[0] / wl * px2;
+        U.u_drift[1] = wind[1] / wl * px2;
         const cls = ctx2.cls;
         if (cls) {
           U.u_clsScroll = cls.scroll;
@@ -9436,13 +9436,13 @@ function createGIPass(gl, caps, size, opts = {}) {
   function renderHalf(ctx2, scene2, env, ox, oy, bake) {
     const h = ensureHalf();
     halfUsed = callNo;
-    const px = mod(ox, 2), py = mod(oy, 2);
+    const px2 = mod(ox, 2), py = mod(oy, 2);
     const pd = programs.halfDown;
     h.down.bind();
     use(pd);
     bind(UNITS.u_scene, scene2);
     bind(UNITS.u_albedo, ctx2.gAlbedo || grey);
-    gl.uniform2i(pd.loc.u_par, px, py);
+    gl.uniform2i(pd.loc.u_par, px2, py);
     gl.uniform1f(pd.loc.u_sceneScale, env.sceneScale != null ? +env.sceneScale : 1);
     gl.uniform1f(pd.loc.u_emitMin, env.emitMin != null ? +env.emitMin : 0.02);
     gl.uniform1f(pd.loc.u_opq, 1 / Math.max(1e-3, env.opaqueAt != null ? +env.opaqueAt : 0.5));
@@ -9481,7 +9481,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     use(pu);
     bind(UNITS.u_c0, tex);
     if (isFloat) bind(UNITS.u_c0dir, dir);
-    gl.uniform2f(pu.loc.u_par, px, py);
+    gl.uniform2f(pu.loc.u_par, px2, py);
     gl.uniform2f(pu.loc.u_c0Inv, 1 / LW, 1 / LH);
     setSky(pu, map, ctx2, env, ox, oy);
     drawFullscreen(gl);
@@ -9853,13 +9853,13 @@ function createGIPass(gl, caps, size, opts = {}) {
   function renderLow(ctx2, scene2, env, tm, ox, oy) {
     const L = ensureLow();
     lowUsed = callNo;
-    const px = mod(ox, 2), py = mod(oy, 2);
+    const px2 = mod(ox, 2), py = mod(oy, 2);
     if (tm) tm.begin("gi.field");
     const ps = programs.lowSeed;
     L.jfa[0].bind();
     use(ps);
     bind(UNITS.u_scene, scene2);
-    gl.uniform2i(ps.loc.u_par, px, py);
+    gl.uniform2i(ps.loc.u_par, px2, py);
     gl.uniform2i(ps.loc.u_guard, GB, GB);
     drawFullscreen(gl);
     const seeds = flood(L.jfa, LW, LH, JFA_STEPS_LOW);
@@ -9903,7 +9903,7 @@ function createGIPass(gl, caps, size, opts = {}) {
       gl.viewport(fx, fy, LW, LH);
       use(pe);
       bind(UNITS.u_scene, scene2);
-      gl.uniform2i(pe.loc.u_par, px, py);
+      gl.uniform2i(pe.loc.u_par, px2, py);
       gl.uniform2i(pe.loc.u_guard, GB, GB);
       gl.uniform2f(pe.loc.u_fcOff, fx, fy);
       gl.uniform1f(pe.loc.u_sceneScale, env.sceneScale != null ? +env.sceneScale : 1);
@@ -9919,7 +9919,7 @@ function createGIPass(gl, caps, size, opts = {}) {
     use(p);
     gl.uniform2f(p.loc.u_fcOff, fx, fy);
     bind(UNITS.u_fieldL, L.field.tex[0]);
-    gl.uniform2f(p.loc.u_par, px, py);
+    gl.uniform2f(p.loc.u_par, px2, py);
     gl.uniform2f(p.loc.u_invLow, 1 / LW, 1 / LH);
     gl.uniform1i(p.loc.u_n, m);
     gl.uniform4fv(p.loc.u_lpos, lpos);
@@ -9944,7 +9944,7 @@ function createGIPass(gl, caps, size, opts = {}) {
       bind(UNITS.u_c0dir, L.light.tex[1]);
       gl.generateMipmap(gl.TEXTURE_2D);
     }
-    gl.uniform2f(pf.loc.u_par, px, py);
+    gl.uniform2f(pf.loc.u_par, px2, py);
     gl.uniform2f(pf.loc.u_c0Off, fx, fy);
     gl.uniform2f(pf.loc.u_c0Inv, 1 / (LW + PAD2 / 2), 1 / (LH + PAD2 / 2));
     gl.uniform2i(pf.loc.u_guard, GB, GB);
@@ -10398,9 +10398,9 @@ function createSkyMap(gl, caps, size, opts = {}) {
      * @param {number} camX @param {number} camY  integer camera of that view (world px of view px 0, 0)
      * @param {number} rx @param {number} ry  ramp width per axis in px (the stretch shared with the next view)
      */
-    add(tex, dir, camX, camY, rx, ry) {
+    add(tex, dir, camX, camY2, rx, ry) {
       if (!building2 || !acc || !pAdd) return;
-      const ox = camX - info.x, oy = camY - info.y;
+      const ox = camX - info.x, oy = camY2 - info.y;
       const x0 = Math.max(rect[0], ox), y0 = Math.max(rect[1], oy);
       const x1 = Math.min(rect[0] + rect[2], ox + VW), y1 = Math.min(rect[1] + rect[3], oy + VH);
       if (x1 <= x0 || y1 <= y0) return;
@@ -10866,7 +10866,7 @@ function createShaftsPass(gl, caps, size) {
      * @param {ArrayLike<number>} [peaks] per band, 0..1 (default 0 = the mean)
      * @param {number} [lo] @param {number} [hi] steadiness ramp (mean / max), default 0.15 … 0.6
      */
-    freezeEnd(peaks, lo = 0.15, hi = 0.6) {
+    freezeEnd(peaks, lo = 0.15, hi2 = 0.6) {
       if (!frzAcc || !frozen || !frzEnd || !frzMaxT) return;
       frozen.bind();
       gl.disable(gl.BLEND);
@@ -10883,7 +10883,7 @@ function createShaftsPass(gl, caps, size) {
       gl.uniform1i(frzEnd.loc.u_sum, 0);
       gl.uniform1i(frzEnd.loc.u_cnt, 1);
       gl.uniform1i(frzEnd.loc.u_max, 2);
-      gl.uniform2f(frzEnd.loc.u_range, lo, Math.max(hi, lo + 1e-3));
+      gl.uniform2f(frzEnd.loc.u_range, lo, Math.max(hi2, lo + 1e-3));
       gl.enable(gl.SCISSOR_TEST);
       for (let k2 = 0; k2 < frzBands.length; k2++) {
         const b = frzBands[k2];
@@ -14449,8 +14449,8 @@ function createRenderer(canvas, opts = {}) {
      * buffer on every side, so lights and walls just outside the view light and shadow it.
      * @param {number} px 0..128
      */
-    setGuardBand(px) {
-      guard = Math.max(0, Math.min(128, px | 0));
+    setGuardBand(px2) {
+      guard = Math.max(0, Math.min(128, px2 | 0));
       if (guard === 0 && !lost) {
         gbuffer.freeWide();
         if (extractWide) {
@@ -14980,7 +14980,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.13";
+var CARD_VERSION = "v-1.14";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -15249,7 +15249,7 @@ function createPainter(lw, lh) {
   let leafG = [];
   let leafC = new Int32Array(GW * GH2);
   let last2 = null;
-  function px(bx, by) {
+  function px2(bx, by) {
     const B = (
       /** @type {NonNullable<typeof base>} */
       base
@@ -15289,7 +15289,7 @@ function createPainter(lw, lh) {
     for (let y = 0; y < gh2; y++) for (let x = 0; x < gw; x++) {
       const bx0 = A * (x / n) + base.Bx, by0 = A * (y / n - PAD5) + base.By, o = (y * gw + x) * 7, q3 = sN * sN;
       for (let sy = 0; sy < sN; sy++) for (let sx = 0; sx < sN; sx++) {
-        const c = px(Math.floor(bx0 + (sx + 0.5) / sN * step), Math.floor(by0 + (sy + 0.5) / sN * step));
+        const c = px2(Math.floor(bx0 + (sx + 0.5) / sN * step), Math.floor(by0 + (sy + 0.5) / sN * step));
         const r = c >> 16, g = c >> 8 & 255, b = c & 255, k2 = isLeaf(r, g, b) ? 1 : 0.06;
         S2[o] += r / q3;
         S2[o + 1] += g / q3;
@@ -15733,9 +15733,9 @@ function makeRng(seed) {
   };
   return Object.assign(next, {
     /** float in [lo,hi) */
-    range: (lo, hi) => lo + (hi - lo) * next(),
+    range: (lo, hi2) => lo + (hi2 - lo) * next(),
     /** int in [lo,hi] inclusive */
-    int: (lo, hi) => lo + Math.floor(next() * (hi - lo + 1)),
+    int: (lo, hi2) => lo + Math.floor(next() * (hi2 - lo + 1)),
     /** true with probability p */
     chance: (p) => next() < p,
     /** random element */
@@ -17318,12 +17318,12 @@ function figureViews(fig, o = {}) {
   const notes = [];
   if (bb[2] < bb[0]) return { problems, notes };
   const names = Object.keys(fig.part), h = bb[3] - bb[1] + 1;
-  const px = new Uint32Array(33);
-  for (let y = bb[1]; y <= bb[3]; y++) for (let x = bb[0]; x <= bb[2]; x++) px[G.part[y * W2 + x]]++;
-  for (const n of names) if (fig.squeezed[fig.part[n]] && px[fig.part[n]]) notes.push(`part '${n}' is placed with fig.z() and drawn without fig.solid(k): in this view it is 0\u20131 px wide (wrap its shapes in fig.solid(k), k = its width across / its depth along u)`);
+  const px2 = new Uint32Array(33);
+  for (let y = bb[1]; y <= bb[3]; y++) for (let x = bb[0]; x <= bb[2]; x++) px2[G.part[y * W2 + x]]++;
+  for (const n of names) if (fig.squeezed[fig.part[n]] && px2[fig.part[n]]) notes.push(`part '${n}' is placed with fig.z() and drawn without fig.solid(k): in this view it is 0\u20131 px wide (wrap its shapes in fig.solid(k), k = its width across / its depth along u)`);
   for (const [a, b] of o.pairs ?? (rig ? rig.pairs : [])) {
     const ia = fig.part[a], ib = fig.part[b];
-    if (ia === void 0 || ib === void 0 || !px[ia] || !px[ib]) continue;
+    if (ia === void 0 || ib === void 0 || !px2[ia] || !px2[ib]) continue;
     const na = info.steps[ia], ma = info.base[ia] - info.dim[ia], mb = info.base[ib] - info.dim[ib];
     let same = na === info.steps[ib];
     for (let k2 = 0; same && k2 < na; k2++) same = fig.colors[info.key0[ia] + k2] === fig.colors[info.key0[ib] + k2];
@@ -17373,7 +17373,7 @@ function figureViews(fig, o = {}) {
     const fids = ids(faceNames);
     for (const n of faceNames) {
       const id = fig.part[n];
-      if (id === void 0 || !px[id]) continue;
+      if (id === void 0 || !px2[id]) continue;
       let ringed = 0;
       for (let y = bb[1]; y <= bb[3]; y++) {
         let first = -1, last2 = -1;
@@ -21315,7 +21315,7 @@ function installPageContract(app2, o = {}) {
     return null;
   };
   const info = () => ({ frame: app2.loop.frame, tick: app2.tick, sceneTick: app2.sceneTick, scene: app2.sceneName, fps: Math.round(app2.fps * 10) / 10, paused: app2.loop.paused });
-  const px = {
+  const px2 = {
     get ready() {
       return !!app2.ready;
     },
@@ -21487,10 +21487,10 @@ function installPageContract(app2, o = {}) {
     }
   };
   try {
-    target[name] = px;
+    target[name] = px2;
   } catch {
   }
-  return px;
+  return px2;
 }
 var DBG = new Float32Array(2);
 
@@ -22394,14 +22394,17 @@ var GLYPH = {
   \uB4E4: "7fc4007fc000ffe0007fc0047fc4007fc",
   \uC5B4: "38444482482483c824824824444384004",
   \uAC00: "fc4044044044044086084104204c04004",
-  ".": "000000000000000000000000000000400"
+  ".": "000000000000000000000000000000400",
+  // v-1.14 가운데 볼 산타 "hi"
+  h: "800800800b80c40840840840840840840",
+  i: "000400000400400400400400400400400"
 };
 var GH = 11;
 var ADV = 12;
 var SPACE = 5;
 var ADVS = (
   /** @type {Record<string, number>} */
-  { ".": 4 }
+  { ".": 4, h: 7, i: 4 }
 );
 var adv = (c) => c === " " ? SPACE : ADVS[c] || ADV;
 function textBits(s) {
@@ -22430,6 +22433,31 @@ function textBits(s) {
 var SAY_BALL = { one: "\uBCFC \uC624\uB108\uBA3C\uD2B8\uB97C \uD295\uACA8\uBCF4\uC138\uC694", two: ["\uBCFC \uC624\uB108\uBA3C\uD2B8\uB97C", "\uD295\uACA8\uBCF4\uC138\uC694"] };
 var SAY_TREE = { one: "\uD2B8\uB9AC\uB97C \uB20C\uB7EC \uB4E4\uC5B4\uAC00\uC138\uC694.", two: ["\uD2B8\uB9AC\uB97C \uB20C\uB7EC", "\uB4E4\uC5B4\uAC00\uC138\uC694."] };
 var BUB = { padX: 5, padY: 4, gap: 3, fill: 16248796, ink: 2758151, edge: 1772035, shade: 13219990, tail: 4 };
+function drawBubble(ui2, lines, ax, headTop, v, pop) {
+  let tw = 0;
+  for (const l of lines) tw = Math.max(tw, l.w);
+  const bw = tw + BUB.padX * 2, bh = lines.length * GH + (lines.length - 1) * BUB.gap + BUB.padY * 2;
+  const x = Math.max(v.x0 + 3, Math.min(v.x1 - 3 - bw, Math.round(ax) + 12 - bw));
+  const y = Math.max(v.y0 + 3, headTop - BUB.tail - bh) + pop;
+  const E2 = BUB.edge, F = BUB.fill;
+  ui2.rect(x + 1, y, bw - 2, 1, E2);
+  ui2.rect(x + 1, y + bh - 1, bw - 2, 1, E2);
+  ui2.rect(x, y + 1, 1, bh - 2, E2);
+  ui2.rect(x + bw - 1, y + 1, 1, bh - 2, E2);
+  ui2.rect(x + 1, y + 1, bw - 2, bh - 2, F);
+  ui2.rect(x + 2, y + bh - 2, bw - 4, 1, BUB.shade);
+  const tx = Math.max(x + 4, Math.min(x + bw - 8, Math.round(ax) - 2));
+  for (let i = 0; i < BUB.tail; i++) {
+    const w = BUB.tail - i, ty = y + bh - 1 + i;
+    ui2.rect(tx + i, ty, w + 1, 1, E2);
+    if (w > 1) ui2.rect(tx + i + 1, ty, w - 1, 1, i === 0 ? BUB.shade : F);
+  }
+  let ly = y + BUB.padY;
+  for (const l of lines) {
+    ui2.bitmap(l.bits, l.w, GH, x + Math.round((bw - l.w) / 2), ly, BUB.ink);
+    ly += GH + BUB.gap;
+  }
+}
 function createSanta({ app: app2, view: view3, reduce: reduce2, say = SAY_BALL, ground, shadow, frame: frame2 }) {
   const LINE1 = [textBits(say.one)], LINE2 = say.two.map(textBits);
   let t0 = -1, fixed = -1;
@@ -22505,32 +22533,8 @@ function createSanta({ app: app2, view: view3, reduce: reduce2, say = SAY_BALL, 
     for (const [x, y, n, c] of spr.runs) B.rect(x0 + x, y0 + y, n, 1, c);
   }
   function bubble(ui2) {
-    const v = st.vis, lines = v.x1 - v.x0 >= 400 ? LINE1 : LINE2;
-    let tw = 0;
-    for (const l of lines) tw = Math.max(tw, l.w);
-    const bw = tw + BUB.padX * 2, bh = lines.length * GH + (lines.length - 1) * BUB.gap + BUB.padY * 2;
-    const headTop = st.y - st.lift - SANTA.H - 1;
-    const pop = st.sayT < 0.06 ? 2 : 0;
-    const x = Math.max(v.x0 + 3, Math.min(v.x1 - 3 - bw, Math.round(st.x) + 12 - bw));
-    const y = Math.max(v.y0 + 3, headTop - BUB.tail - bh) + pop;
-    const E2 = BUB.edge, F = BUB.fill;
-    ui2.rect(x + 1, y, bw - 2, 1, E2);
-    ui2.rect(x + 1, y + bh - 1, bw - 2, 1, E2);
-    ui2.rect(x, y + 1, 1, bh - 2, E2);
-    ui2.rect(x + bw - 1, y + 1, 1, bh - 2, E2);
-    ui2.rect(x + 1, y + 1, bw - 2, bh - 2, F);
-    ui2.rect(x + 2, y + bh - 2, bw - 4, 1, BUB.shade);
-    const tx = Math.max(x + 4, Math.min(x + bw - 8, Math.round(st.x) - 2));
-    for (let i = 0; i < BUB.tail; i++) {
-      const w = BUB.tail - i, ty = y + bh - 1 + i;
-      ui2.rect(tx + i, ty, w + 1, 1, E2);
-      if (w > 1) ui2.rect(tx + i + 1, ty, w - 1, 1, i === 0 ? BUB.shade : F);
-    }
-    let ly = y + BUB.padY;
-    for (const l of lines) {
-      ui2.bitmap(l.bits, l.w, GH, x + Math.round((bw - l.w) / 2), ly, BUB.ink);
-      ly += GH + BUB.gap;
-    }
+    const v = st.vis;
+    drawBubble(ui2, v.x1 - v.x0 >= 400 ? LINE1 : LINE2, st.x, st.y - st.lift - SANTA.H - 1, v, st.sayT < 0.06 ? 2 : 0);
   }
   return {
     /** 시작 (기본 화면이 된 때, card.js) @param {number} now */
@@ -22809,13 +22813,13 @@ function paintBranch(pb, br) {
   const G = mid ? MIDN : NEEDLE, RB = 24 * k2;
   const pts = walk(br.pts, mid ? 1.6 : 1.2), front2 = br.front ?? 0.15;
   const nd = (x0, y0, ax, ay, dx, dy, len, bend2, ramp, tip, z, ao) => {
-    const px = -ay, py = ax;
+    const px2 = -ay, py = ax;
     for (let s = 0; s < len; s++) {
-      const f4 = s / len, x = x0 + dx * s + px * bend2 * f4 * f4 * 3, y = y0 + dy * s + py * bend2 * f4 * f4 * 3;
-      const a = clamp(((x - x0) * px + (y - y0) * py) / RB, -1, 1);
+      const f4 = s / len, x = x0 + dx * s + px2 * bend2 * f4 * f4 * 3, y = y0 + dy * s + py * bend2 * f4 * f4 * 3;
+      const a = clamp(((x - x0) * px2 + (y - y0) * py) / RB, -1, 1);
       const c = f4 < 0.18 ? ramp[0] : f4 < 0.8 || !tip ? ramp[1] : tip;
       pb.brush({ ao: Math.round(ao * (1 - 0.6 * Math.abs(a))) });
-      dot(pb, x, y, c, px * a * 0.8 + ax * 0.15 * f4, py * a * 0.8 + ay * 0.15 * f4 - 0.1, z);
+      dot(pb, x, y, c, px2 * a * 0.8 + ax * 0.15 * f4, py * a * 0.8 + ay * 0.15 * f4 - 0.1, z);
     }
   };
   const ramps = mid ? [[G[0], G[1]], [G[1], G[2]], [G[1], G[3]], [G[0], G[2]], [G[2], G[4]]] : [[G[1], G[3]], [G[2], G[4]], [G[3], G[5]], [G[2], G[5]], [G[3], G[6]], [G[1], G[4]]];
@@ -22836,10 +22840,10 @@ function paintBranch(pb, br) {
   pb.brush({ ao: 0 });
   for (const p of walk(br.pts, 1)) {
     if (p.s > 0.94) continue;
-    const px = -p.ty, py = p.tx;
+    const px2 = -p.ty, py = p.tx;
     for (const w of [0, 1]) {
       const c = mid ? G[0] : hash(Math.round(p.s * 400), br.seed) > 0.7 ? TWIG[2] : w ? TWIG[0] : TWIG[1];
-      dot(pb, p.x + px * w, p.y + py * w, c, px * (w ? 0.5 : -0.5), py * (w ? 0.5 : -0.5), mid ? ZB.mid : ZB.twig);
+      dot(pb, p.x + px2 * w, p.y + py * w, c, px2 * (w ? 0.5 : -0.5), py * (w ? 0.5 : -0.5), mid ? ZB.mid : ZB.twig);
     }
   }
   const e = br.pts[br.pts.length - 1], q3 = br.pts[br.pts.length - 2], L = Math.hypot(e[0] - q3[0], e[1] - q3[1]), tx = (e[0] - q3[0]) / L, ty = (e[1] - q3[1]) / L;
@@ -22952,8 +22956,10 @@ function paintWires(pb) {
   return bulbs;
 }
 var FILL = { target: 0.87, cell: 20 };
+var FILLED = [];
 function fillBranches(mid, play, more) {
   const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R2 = rng(8700);
+  FILLED.length = 0;
   const empty = (i) => !mid.aux[i * 4] && !play.aux[i * 4] && !more[i];
   const cover = () => {
     let n = 0;
@@ -22978,8 +22984,12 @@ function fillBranches(mid, play, more) {
       const f4 = k2 / 3 - 0.5, b = bend2 * (1 - 4 * f4 * f4);
       pts.push([mx + dx * L * f4 - dy * b, my + dy * L * f4 + dx * b]);
     }
-    const front2 = added % 5 === 4;
-    paintBranch(front2 ? play : mid, { pts, seed: 100 + added, len: 0.8 + 0.35 * R2(), layer: front2 ? "play" : "mid" });
+    const front2 = added % 5 === 4, br = (
+      /** @type {Branch} */
+      { pts, seed: 100 + added, len: 0.8 + 0.35 * R2(), layer: front2 ? "play" : "mid" }
+    );
+    paintBranch(front2 ? play : mid, br);
+    FILLED.push(br);
     added++;
     cov = cover();
   }
@@ -23008,13 +23018,13 @@ function paintFlake(pb, f4, bulbs, out) {
     dot(pb, x, y, c, nx, ny, ZB.flake);
   };
   const line = (x0, y0, x1, y1, wide2) => {
-    const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, px = -uy, py = ux;
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, px2 = -uy, py = ux;
     for (let s = 0; s <= L; s += 0.5) {
       const x = x0 + ux * s, y = y0 + uy * s;
       put(x, y, FLAKE_C.body, ux * 0.15, uy * 0.15);
       if (wide2) {
-        put(x + px * 0.9, y + py * 0.9, FLAKE_C.body, px * 0.55, py * 0.55);
-        put(x - px * 0.9, y - py * 0.9, FLAKE_C.edge, -px * 0.55, -py * 0.55);
+        put(x + px2 * 0.9, y + py * 0.9, FLAKE_C.body, px2 * 0.55, py * 0.55);
+        put(x - px2 * 0.9, y - py * 0.9, FLAKE_C.edge, -px2 * 0.55, -py * 0.55);
       }
     }
   };
@@ -23073,16 +23083,16 @@ function backField(x, y) {
   const c = 0.35 * Math.exp(-(((x - cx) / 140) ** 2 + ((y - cy) / 90) ** 2));
   return clamp(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
 }
-function paintBack() {
-  const pb = new PixelBuf(W, H);
+function paintBack(pb = new PixelBuf(W, H), oy = 0) {
   pb.brush({ z: ZB.back, occ: 0, ztest: false, emis: 0 });
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let by = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+    const y = by + oy;
     const v = backField(x, y) * (BACK.length - 1) + 0.18 * Math.sin(x * 0.035 + y * 0.025) + 0.12 * Math.sin(y * 0.05 - x * 0.02);
     const q3 = clamp(Math.floor(v * 2) / 2, 0, BACK.length - 1), i = Math.floor(q3);
     let c = q3 > i ? mix(BACK[i], BACK[i + 1], 0.5) : BACK[i];
     const g = Math.sin(x * 0.031 + 1.3 * Math.sin(y * 0.02)) + Math.sin(y * 0.027 + 0.9 * Math.sin(x * 0.017));
     if (g > 1.1) c = mix(c, 1450266, 0.5);
-    pb.put(x, y, c);
+    pb.put(x, by, c);
   }
   {
     const R2 = rng(777);
@@ -23092,8 +23102,8 @@ function paintBack() {
       for (let j = 0; j < m; j++) {
         const a = j / m * TAU + (R2() - 0.5) * 0.3, dx = Math.cos(a), dy = Math.sin(a), len = rr * (0.6 + 0.4 * R2());
         for (let s = 2; s < len; s++) {
-          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s);
-          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s) - oy;
+          if (x < 0 || y < 0 || x >= W || y >= pb.h) continue;
           pb.put(x, y, mix(pb.colorAt(x, y), 2044448, s / len < 0.7 ? 0.5 : 0.25));
         }
       }
@@ -23114,10 +23124,10 @@ function paintGlints(pb, bulbs, balls = BALLS) {
       const ux = (u.cx - ball.x) / d, uy = (u.cy - ball.y) / d, k2 = 0.62 - 0.12 * clamp((d - 60) / 90);
       const x = Math.round(ball.x + ux * ball.r * k2), y = Math.round(ball.y + uy * ball.r * k2);
       if (taken.has(y * W + x)) continue;
-      const big = d < 95, px = big ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
-      if (px.some(([a, c]) => taken.has((y + c) * W + x + a))) continue;
+      const big = d < 95, px2 = big ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
+      if (px2.some(([a, c]) => taken.has((y + c) * W + x + a))) continue;
       pb.brush({ emis: big ? GLINT.emisNear : GLINT.emisFar, occ: OCC_CAST, mat: MAT_GLOSSY });
-      for (const [a, c] of px) {
+      for (const [a, c] of px2) {
         dot(pb, x + a, y + c, mix(ball.hi, 16774352, 0.7), ux * 0.9, uy * 0.9, ZB.ball - 0.03);
         taken.add((y + c) * W + x + a);
       }
@@ -23194,10 +23204,10 @@ function paintCane(pb, c) {
   }
   pb.brush({ occ: OCC_CAST, mat: MAT_CANE, emis: 0, ao: 0 });
   for (let y = Math.floor(y0 - c.hw - 1); y <= y1 + c.hw + 1; y++) for (let x = Math.floor(x0 - c.hw - 1); x <= x1 + c.hw + 1; x++) {
-    const px = x + 0.5, py = y + 0.5;
+    const px2 = x + 0.5, py = y + 0.5;
     let best = 1e9, bi = 0;
     for (let i = 0; i < P3.length; i++) {
-      const e = (P3[i][0] - px) ** 2 + (P3[i][1] - py) ** 2;
+      const e = (P3[i][0] - px2) ** 2 + (P3[i][1] - py) ** 2;
       if (e < best) {
         best = e;
         bi = i;
@@ -23207,7 +23217,7 @@ function paintCane(pb, c) {
     if (dist > c.hw) continue;
     const a = P3[Math.max(0, bi - 1)], b = P3[Math.min(P3.length - 1, bi + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const tx = (b[0] - a[0]) / tl, ty = (b[1] - a[1]) / tl, ax = -ty, ay = tx;
-    const across = (px - P3[bi][0]) * ax + (py - P3[bi][1]) * ay, q3 = across / c.hw;
+    const across = (px2 - P3[bi][0]) * ax + (py - P3[bi][1]) * ay, q3 = across / c.hw;
     const ph = ((bi * 0.25 + across * 1.3) % 7 + 7) % 7;
     let col = ph < 3 ? CANE_C.red : CANE_C.white;
     if (Math.abs(q3) > 0.85 && col === CANE_C.red) col = CANE_C.edge;
@@ -23530,6 +23540,33 @@ function bakeTree() {
   for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open3++;
   return { back: back2, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, deco, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open3 / (W * H) } };
 }
+function paintTreeBelow(back2, mid, play) {
+  paintBack(back2, H);
+  const near = (br) => Math.max(...br.pts.map((p) => p[1])) + 70 * (br.len ?? 1) >= H;
+  OY = -H;
+  mid.brush({ z: ZB.mid, occ: 0 });
+  play.brush({ z: ZB.needle, occ: 0 });
+  for (const br of [...BRANCHES, ...FILLED]) if (near(br)) paintBranch(br.layer === "mid" ? mid : play, br);
+  BALLS.forEach((b) => {
+    if (b.y + b.r >= H) paintBall(play, b);
+  });
+  OY = 0;
+  const D0 = new Array(BALLS.length).fill(0);
+  for (const pb of [mid, play]) {
+    const m = pb.needMat();
+    for (let by = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+      const i = by * W + x, z = pb.aux[i * 4];
+      if (!(z > ZB_FLAKE && z !== ZB_BULB)) continue;
+      const v = shadeAt(x, by + H, D0);
+      if (v > m[i * 2 + 1]) m[i * 2 + 1] = v;
+    }
+  }
+}
+function paintBranchesBelow(pb, list) {
+  OY = -H;
+  for (const br of list) paintBranch(pb, { ...br, pts: br.pts.map(([x, y]) => [x, y + H]) });
+  OY = 0;
+}
 
 // card_burst.js
 var BURST = { pull: 6, pieces: 36, sparks: 28, vmin: 230, vmax: 430, k: 1.9, g: 230, life: [1.6, 2.3], blink: 0.4, max: 4 };
@@ -23579,7 +23616,7 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
     const e = (1 - Math.exp(-k2 * t2)) / k2;
     return x0 + g / k2 * t2 + (v0 - g / k2) * e;
   };
-  const px = (b, x, y, c) => b.pixel(x, y, c);
+  const px2 = (b, x, y, c) => b.pixel(x, y, c);
   return {
     onFlick,
     /** 캡처용: 마지막 터짐을 τ초 장면에 고정 (−1 = 풀기) @param {number} t */
@@ -23633,19 +23670,19 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
               const c = Math.cos(ang + m * Math.PI / 3), s = Math.sin(ang + m * Math.PI / 3);
               for (let d = 1; d <= 5; d++) {
                 const col = d >= 4 ? FLAKE_TIP : FLAKE;
-                px(B, x + Math.round(c * d), y + Math.round(s * d), col);
-                px(B, x - Math.round(c * d), y - Math.round(s * d), col);
+                px2(B, x + Math.round(c * d), y + Math.round(s * d), col);
+                px2(B, x - Math.round(c * d), y - Math.round(s * d), col);
               }
             }
-            px(B, x, y, FLAKE_TIP);
+            px2(B, x, y, FLAKE_TIP);
           } else if (kind === 2) {
             B.style(S_ROUND);
             B.ellipse(x, y, 3, 4.6, ang, CONE[1]);
             B.style(S_FLAT);
             const c = Math.cos(ang), s = Math.sin(ang);
             for (const d of [-2, 0, 2]) {
-              px(B, x + Math.round(-s * d - c), y + Math.round(c * d - s), CONE[0]);
-              px(B, x + Math.round(-s * d + c), y + Math.round(c * d + s), CONE[2]);
+              px2(B, x + Math.round(-s * d - c), y + Math.round(c * d - s), CONE[0]);
+              px2(B, x + Math.round(-s * d + c), y + Math.round(c * d + s), CONE[2]);
             }
           } else if (kind === 3) {
             B.style(S_FLAT);
@@ -23658,15 +23695,15 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
                 cy = t2;
               }
               const col = (m >> 1) % 2 ? CANE_C.white : CANE_C.red;
-              px(B, x + cx, y + cy, col);
-              px(B, x + cx + (rot % 2 ? 0 : 1), y + cy + (rot % 2 ? 1 : 0), col);
+              px2(B, x + cx, y + cy, col);
+              px2(B, x + cx + (rot % 2 ? 0 : 1), y + cy + (rot % 2 ? 1 : 0), col);
             }
           } else {
             B.style(S_SPARK);
             B.rect(x, y, 2, 2, SPARK);
             for (const dt of [0.025, 0.05]) {
               const xb = Math.round(at(bu.P[o + 2], bu.P[o + 4], 0, k2, Math.max(0, tau - dt))), yb = Math.round(at(bu.P[o + 3], bu.P[o + 5], g, k2, Math.max(0, tau - dt)));
-              if (xb !== x || yb !== y) px(B, xb, yb, SPARK);
+              if (xb !== x || yb !== y) px2(B, xb, yb, SPARK);
             }
           }
         }
@@ -23674,6 +23711,572 @@ function createBurst({ swing: swing3, reduce: reduce2 }) {
       }
     },
     state: () => ({ bursts: bursts.length, pending: pending.length, pieces: bursts.reduce((s, b) => s + b.n, 0) })
+  };
+}
+
+// card_below.js
+var TAU27 = Math.PI * 2;
+var SPOT = (() => {
+  const cx = Math.round(W / 2), trunkY = Math.round(H * (PORT ? 0.06 : 0.08));
+  const hemY = Math.round(H * (PORT ? 0.44 : 0.43)), skirtY = hemY + Math.round(H * (PORT ? 0.05 : 0.07));
+  const bw = PORT ? 72 : 78, fh = PORT ? 34 : 36, td = PORT ? 26 : 28;
+  const landX = Math.round(W * (PORT ? 0.34 : 0.45)), gy1 = Math.round(H * (PORT ? 0.7 : 0.82));
+  return { cx, trunkY, hemY, skirtY, rx: Math.round(W * (PORT ? 0.74 : 0.62)), bw, fh, td, gx: landX + 22 + Math.round(bw / 2), gy1, landX, landY: gy1 + 1 };
+})();
+var FLOOR = [4727563, 5187085, 4205070, 4993809, 4599311, 5453842];
+var FLOOR_GAP = 1772035;
+var FLOOR_LIT = 7354388;
+var SKIRT = { red: [6492176, 8655889, 9771029, 10689304], fur: [12629405, 14139285, 14994853, 15717535] };
+var BOX = { top: 12788254, topHi: 13707553, front: 9771029, side: 7540750, edge: 4326918 };
+var RIB = { lo: 10117155, mid: 13013049, hi: 15382107, top: 16567617 };
+function hemAt(th, f4) {
+  const S = SPOT, ry = S.hemY - S.trunkY;
+  return [S.cx + S.rx * f4 * Math.cos(th), S.trunkY + ry * f4 * Math.sin(th)];
+}
+function hemBranches() {
+  const R2 = rng(4242), out = (
+    /** @type {any[]} */
+    []
+  );
+  const n = 13;
+  for (let i = 0; i < n; i++) {
+    const th = (0.05 + 0.9 * (i + 0.5) / n + (R2() - 0.5) * 0.03) * Math.PI;
+    const reach = 0.98 + 0.08 * R2(), side2 = 1 - Math.sin(th);
+    const pts = [0, 0.38, 0.72, 1].map((f4) => {
+      const [x, y] = hemAt(th, 0.06 + (reach - 0.06) * f4);
+      return [x, y + (8 + 18 * side2) * Math.sin(Math.PI * f4 * 0.9) + (f4 === 1 ? 4 * side2 : 0)];
+    });
+    out.push({ pts, seed: 300 + i, len: (PORT ? 1.25 : 1.15) + 0.15 * R2(), frost: 0.55 + 0.35 * R2(), front: 0.3 });
+  }
+  const S = SPOT;
+  for (const s of [-1, 1]) {
+    const y0 = S.trunkY * (0.55 + 0.3 * R2()), span = W * (PORT ? 0.62 : 0.5);
+    const pts = [0, 0.33, 0.66, 1].map((f4) => [S.cx + s * (span * (1 - f4) - W * 0.06), y0 + 10 * f4 + 6 * Math.sin(Math.PI * f4)]);
+    out.push({ pts, seed: 320 + (s > 0 ? 1 : 0), len: 1, frost: 0.4, front: 0.25 });
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const th = (0.05 + 0.9 * (i + 1) / n) * Math.PI;
+    const pts = [0, 0.5, 1].map((f4) => {
+      const [x, y] = hemAt(th + (R2() - 0.5) * 0.04, 0.2 + 0.58 * f4);
+      return [x, y + 6 * Math.sin(Math.PI * f4)];
+    });
+    out.push({ pts, seed: 330 + i, len: 0.9 + 0.15 * R2(), frost: 0.35, front: 0.2 });
+  }
+  return out;
+}
+function midBranches() {
+  const R2 = rng(4343), out = (
+    /** @type {any[]} */
+    []
+  );
+  const n = PORT ? 8 : 12;
+  for (let i = 0; i < n; i++) {
+    const th = (0.02 + 0.96 * i / (n - 1)) * Math.PI;
+    const pts = [0, 0.5, 1].map((f4) => {
+      const [x, y] = hemAt(th + (R2() - 0.5) * 0.05, 0.1 + 0.85 * f4);
+      return [x, y + 5 * Math.sin(Math.PI * f4)];
+    });
+    out.push({ pts, seed: 360 + i, len: 1.05 + 0.15 * R2(), layer: "mid" });
+  }
+  for (let i = 0; i < 7; i++) {
+    const th = (-0.25 + 1.5 * i / 6) * Math.PI, S = SPOT;
+    const pts = [0, 1].map((f4) => [S.cx + Math.cos(th) * (6 + f4 * W * 0.22), S.trunkY + Math.sin(th) * (4 + f4 * 26) + 6 * f4]);
+    out.push({ pts, seed: 380 + i, len: 0.85 + 0.1 * R2(), layer: "mid" });
+  }
+  return out;
+}
+function px(pb, x, y, c, nx = 0, ny = 0, z = (
+  /** @type {number|undefined} */
+  void 0
+)) {
+  x = Math.round(x);
+  y = Math.round(y);
+  if (x < 0 || y < 0 || x >= pb.w || y >= pb.h) return;
+  const b = { nx: clamp(nx, -1, 1), ny: clamp(ny, -1, 1) };
+  if (z !== void 0) b.z = z;
+  pb.brush(b);
+  pb.put(x, y, c);
+}
+function paintFloor(pb) {
+  const S = SPOT, hy = -1.6 * H, K = (2.6 * H) ** 2 / (PORT ? 150 : 120), pw = W / (PORT ? 8 : 14);
+  const ry = S.hemY - S.trunkY, sry = S.skirtY - S.trunkY, srx = S.rx * 1.1;
+  const m = pb.needMat();
+  pb.brush({ z: ZB.back - 0.01, occ: 0, ztest: false, emis: 0, nx: 0, ny: 0 });
+  for (let y = 0; y < pb.h; y++) {
+    const d = K / (y - hy), d1 = K / (y + 1 - hy);
+    for (let x = 0; x < W; x++) {
+      const e = ((x - S.cx) / S.rx) ** 2 + ((y - S.trunkY) / ry) ** 2;
+      const es = ((x - S.cx) / srx) ** 2 + ((y - S.trunkY) / sry) ** 2;
+      if (y < S.trunkY + 0.35 * ry && e < 1.1) continue;
+      const ang = Math.atan2(y - S.trunkY, x - S.cx);
+      const edge = 1 + 0.012 * Math.sin(ang * 23) + 0.01 * Math.sin(ang * 9 + 1);
+      let c, ao = 0;
+      if (es <= edge * edge) {
+        const rr = Math.sqrt(es) / edge;
+        if (rr > 0.9) {
+          const v = hash(x * 3 + 1, y * 5 + 2), q3 = rr > 0.985 ? 0 : v > 0.7 ? 3 : v > 0.35 ? 2 : 1;
+          c = SKIRT.fur[q3];
+          pb.brush({ nx: (x - S.cx) / srx * 0.4, ny: 0.25 + (v - 0.5) * 0.4 });
+        } else {
+          const fold = Math.sin(ang * 26 + 2 * Math.sin(ang * 5)), q3 = fold > 0.55 ? 3 : fold > -0.1 ? 2 : fold > -0.7 ? 1 : 0;
+          c = SKIRT.red[q3];
+          pb.brush({ nx: fold * 0.35 * Math.sin(ang), ny: -fold * 0.35 * Math.cos(ang) });
+        }
+        ao = Math.round(clamp((1.25 - e) / 0.5) * 150);
+      } else {
+        const u = (x - S.cx) * (H - hy) / (y - hy) / pw + 0.5, p = Math.floor(u), fu = u - p;
+        const off = hash(p + 40, 7), seam = Math.floor(d + off * 3) !== Math.floor(d1 + off * 3);
+        const base = FLOOR[Math.floor(hash(p + 11, 3) * FLOOR.length)];
+        const g = hash(p * 31 + Math.floor(fu * 16), Math.floor(d * 2.2 + hash(p, Math.floor(fu * 16)) * 7) + 5);
+        c = fu < 0.03 || fu > 0.98 || seam ? FLOOR_GAP : g > 0.9 ? mix(base, FLOOR_GAP, 0.22) : g < 0.07 ? mix(base, FLOOR_LIT, 0.2) : base;
+        pb.brush({ nx: 0, ny: 0 });
+        const far = clamp(((x - S.cx) / (W * 0.55)) ** 2 + ((y - S.gy1 + 20) / (H * 0.62)) ** 2 - 0.25);
+        ao = Math.round(Math.max(clamp((1.45 - es) / 0.45) * 120, far * 150));
+      }
+      pb.put(x, y, c);
+      if (ao) m[(y * W + x) * 2 + 1] = Math.max(m[(y * W + x) * 2 + 1], Math.min(255, ao));
+    }
+  }
+  const x0 = S.gx - S.bw / 2, x1 = S.gx + S.bw / 2;
+  for (let y = S.gy1 - 3; y <= S.gy1 + 5; y++) for (let x = Math.floor(x0 - 4); x <= x1 + 6; x++) {
+    if (x < 0 || x >= W || y < 0 || y >= pb.h) continue;
+    const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = Math.max(0, y - S.gy1);
+    const v = Math.round(200 * clamp(1 - (dx / 6 + dy / 6)));
+    const i = (y * W + x) * 2 + 1;
+    if (v > m[i]) m[i] = v;
+  }
+}
+function paintWire(pb) {
+  const S = SPOT, R2 = rng(5151), bulbs = (
+    /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */
+    []
+  );
+  const pts = [];
+  const hooks = PORT ? 6 : 8;
+  for (let a = 0.03; a <= 0.97; a += 15e-4) {
+    const th = a * Math.PI, [x, y] = hemAt(th, 0.84);
+    const sag = 7 * Math.abs(Math.sin(a * hooks * Math.PI));
+    pts.push([x, y + sag]);
+  }
+  pb.brush({ occ: 0, mat: null, emis: 0 });
+  let acc = 0, n = 0;
+  for (let k2 = 1; k2 < pts.length; k2++) {
+    const [x, y] = pts[k2], [qx, qy] = pts[k2 - 1], L = Math.hypot(x - qx, y - qy) || 1, tx = (x - qx) / L, ty = (y - qy) / L;
+    if (x < 0 || x >= W || y < 0 || y >= pb.h) continue;
+    px(pb, x, y, 1448466, -ty * 0.5, tx * 0.5 - 0.3, ZB.wire);
+    acc += L;
+    if (acc < 26 + n % 3 * 3) continue;
+    acc = 0;
+    n++;
+    const side2 = n % 2 ? -1 : 1, tilt = (R2() - 0.5) * 0.9;
+    const dx0 = -ty * side2, dy0 = tx * side2, dx = dx0 * Math.cos(tilt) - dy0 * Math.sin(tilt), dy = dx0 * Math.sin(tilt) + dy0 * Math.cos(tilt);
+    const cx = x + dx * 4.2, cy = y + dy * 4.2;
+    if (cx < 3 || cx > W - 4 || cy < 3 || cy > pb.h - 4) continue;
+    pb.brush({ emis: 0 });
+    px(pb, x + dx * 0.6, y + dy * 0.6, 1976856, dx * 0.5, dy * 0.5, ZB.bulb + 2e-3);
+    px(pb, x + dx * 1.5, y + dy * 1.5, 2503710, dx * 0.5, dy * 0.5, ZB.bulb + 2e-3);
+    const cand = [];
+    for (let yy = Math.floor(cy - 4); yy <= cy + 4; yy++) for (let xx = Math.floor(cx - 4); xx <= cx + 4; xx++) {
+      const ux = xx + 0.5 - cx, uy = yy + 0.5 - cy, a = ux * dx + uy * dy, b = -ux * dy + uy * dx;
+      const e = (a / 2.9) ** 2 + (b / 1.9) ** 2;
+      if (e <= 1) cand.push([xx, yy, e]);
+    }
+    cand.sort((u, v) => u[2] - v[2]);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    cand.forEach(([xx, yy], j) => {
+      const core = j < 3;
+      pb.brush({ emis: core ? BULB.emisCore : BULB.emisBody });
+      px(pb, xx, yy, core ? BULB.core : BULB.body, 0, 0, ZB.bulb);
+      x0 = Math.min(x0, xx);
+      y0 = Math.min(y0, yy);
+      x1 = Math.max(x1, xx);
+      y1 = Math.max(y1, yy);
+    });
+    if (cand.length) bulbs.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tier: n % 2, cx, cy });
+  }
+  pb.brush({ emis: 0 });
+  return bulbs;
+}
+function paintGift(pb) {
+  const S = SPOT, z = ZB.flake, b1 = S.gy1, b0 = b1 - S.fh, t0 = b0 - S.td;
+  const half = (y) => y >= b0 ? S.bw / 2 : S.bw / 2 * (0.9 + 0.1 * (y - t0) / S.td);
+  const rib = PORT ? 4 : 5;
+  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.1 }, emis: 0, ao: 0 });
+  for (let y = t0; y <= b1; y++) {
+    const hw = half(y), top = y < b0;
+    for (let x = Math.ceil(S.gx - hw); x <= Math.floor(S.gx + hw); x++) {
+      const ex = x - (S.gx - hw) < 1 || S.gx + hw - x < 1, dx = x - S.gx;
+      const rw = top ? rib * (0.9 + 0.1 * (y - t0) / S.td) : rib;
+      const midY = t0 + S.td * 0.55, onV = Math.abs(dx) <= rw, onH = top && Math.abs(y - midY) <= rib * 0.75;
+      let c, nx = 0, ny = top ? -0.65 : 0.05;
+      if (y === t0 || y === b1 || ex) c = BOX.edge;
+      else if (y === b0) c = onV ? RIB.hi : BOX.topHi;
+      else if (onV || onH) {
+        const edgeR = onV ? Math.abs(dx) > rw - 1 : Math.abs(y - midY) > rib * 0.75 - 1;
+        c = edgeR ? RIB.lo : top ? RIB.hi : RIB.mid;
+        if (onV && !top && Math.abs(dx) <= 1) c = RIB.hi;
+        nx = onV ? dx / (rw + 1) * 0.5 : 0;
+      } else {
+        c = top ? BOX.top : BOX.front;
+        if (!top && x > S.gx + hw - 5) {
+          c = BOX.side;
+          nx = 0.5;
+        }
+        if (top && hash(x, y) > 0.93) c = BOX.topHi;
+      }
+      px(pb, x, y, c, nx, ny, z);
+    }
+  }
+  const kx = S.gx, ky = Math.round(t0 + S.td * 0.55), lw = PORT ? 11 : 13, lh = PORT ? 7 : 8;
+  const zb = ZB.flake - 8e-3;
+  for (const s of [-1, 1]) {
+    const ox = kx + s * (lw * 0.55), oy = ky - lh * 0.55;
+    for (let y = Math.floor(oy - lh); y <= oy + lh; y++) for (let x = Math.floor(ox - lw); x <= ox + lw; x++) {
+      const u = (x + 0.5 - ox) / lw, v = (y + 0.5 - oy) / lh, d = u * u + v * v;
+      if (d > 1 || (s < 0 ? x > kx : x < kx)) continue;
+      const hole = d < 0.28;
+      if (hole) continue;
+      const c = d > 0.8 ? RIB.lo : v < -0.25 ? RIB.top : v < 0.3 ? RIB.hi : RIB.mid;
+      px(pb, x, y, c, u * 0.7, v * 0.7, zb);
+    }
+    for (let k2 = 0; k2 < S.td * 0.55 + 6; k2++) {
+      const tx = kx + s * (2 + k2 * 0.35), ty = ky + 2 + k2;
+      for (let w = -1; w <= 1; w++) px(pb, tx + w, ty, w === s ? RIB.lo : k2 % 5 === 0 ? RIB.hi : RIB.mid, s * 0.3, ty < b0 ? -0.5 : 0.1, zb);
+      if (k2 === Math.floor(S.td * 0.55 + 5)) {
+        px(pb, tx - s, ty + 1, RIB.lo, 0, 0.3, zb);
+        px(pb, tx + s, ty + 1, RIB.lo, 0, 0.3, zb);
+      }
+    }
+  }
+  for (let y = ky - 3; y <= ky + 2; y++) for (let x = kx - 3; x <= kx + 3; x++) px(pb, x, y, Math.abs(x - kx) === 3 || y === ky - 3 || y === ky + 2 ? RIB.lo : RIB.hi, (x - kx) * 0.15, (y - ky) * 0.2 - 0.3, zb - 4e-3);
+  pb.brush({ mat: null });
+}
+function bakeBelow() {
+  const t0 = performance.now();
+  const back2 = new PixelBuf(W, H), mid = new PixelBuf(W, H), play = new PixelBuf(W, H);
+  paintTreeBelow(back2, mid, play);
+  paintFloor(back2);
+  mid.brush({ z: ZB.mid, occ: 0 });
+  paintBranchesBelow(mid, midBranches());
+  play.brush({ z: ZB.needle, occ: 0 });
+  paintBranchesBelow(play, hemBranches());
+  const bulbs = paintWire(play);
+  paintGift(play);
+  const lights = [];
+  const nL = PORT ? 4 : 5;
+  for (let i = 0; i < nL; i++) {
+    const want = (i + 0.5) / nL * W;
+    let best = bulbs[0];
+    for (const u of bulbs) if (Math.abs(u.cx - want) < Math.abs(best.cx - want)) best = u;
+    if (best && !lights.some((l) => Math.abs(l.x - best.cx) < 20)) lights.push({ x: best.cx, y: best.cy + H + 3, tier: best.tier });
+  }
+  lights.push({ x: SPOT.landX + 20, y: SPOT.gy1 - 16 + H, tier: -1 });
+  const layers = [back2.toLayer("bback", ZB.back, [1, 1], 0, H), mid.toLayer("bmid", ZB.mid, [1, 1], 0, H), play.toLayer("bplay", 0.45, [1, 1], 0, H)];
+  return { layers, bulbs, lights, spot: SPOT, ms: performance.now() - t0 };
+}
+
+// light.js
+var FILL2 = [0.15, 0.15, 0.12];
+var LAMP_COLOR = 16764778;
+var ENV = mergeEnv({
+  palette: null,
+  loop: T,
+  grade: { dither: 0, shoulder: 0.9 },
+  ambient: { near: FILL2, far: [0.2, 0.19, 0.15], bg1: [0.9, 0.88, 0.8], bg2: [0.9, 0.88, 0.8], bg3: [0.9, 0.88, 0.8], form: 0.15 },
+  sun: { enabled: true, color: [1, 0.8, 0.55], intensity: 0.9, shadowStrength: 0.6 },
+  fgLight: 1,
+  litClamp: 0.8,
+  fog: { density: 0, near: [0, 0, 0], far: [0, 0, 0] },
+  occlusion: { fill: 0.45, key: 0.6 },
+  gi: { intensity: 0, sky: [0, 0, 0] },
+  bloom: { threshold: 0.85, intensity: 2.2, radius: 11, halo: 0, sky: 0, glow: { gain: 1 } },
+  emissiveGain: 0.65,
+  lights: { dither: 0.02, breath: 0, budget: 16 }
+}, keyLight({ azimuth: 140, elevation: 40 }), {
+  // 그림자 던지기는 끔(방 불빛은 부드럽고 약하다): 볼 아래 어두움은 볼 자신의 둥근 면이 만든다. 휴대폰에서도 가볍게
+  sun: { shadowLength: 0, farShadow: 0, shadowStrength: 0, cast: { dist: 0, casterDist: 0, actorDist: 0 } }
+});
+
+// card_hi.js
+var HI2 = { delay: 0.45, rise: 0.55, pop: 0.25, popH: 6, hop: 1, hops: 2, hopH: 8, say: 2, crouch: 0.12, air: 1.5, arc: 34, land: 0.25, landH: 5, idleWave: 4, hint: 1.2, back: 1 };
+var T_OUT = HI2.delay + HI2.rise;
+var T_POP = T_OUT + HI2.pop;
+var T_JUMP = T_POP + HI2.hop + HI2.say;
+var T_AIR = T_JUMP + HI2.crouch;
+var T_LAND = T_AIR + HI2.air;
+var T_IDLE = T_LAND + HI2.land;
+var OUT4 = PORT ? { x: 92, y: Math.round(528 * H / 760) } : { x: 250, y: 300 };
+var LINES = [textBits("hi")];
+var S_FIG2 = makeStyle({ z: Z.ACTOR, occ: 0, emis: 36, emisGI: null, outline: null, shade: "flat" });
+var S_BIT = makeStyle({ z: Z.ACTOR, occ: 0, emis: 14, emisGI: null, outline: null, shade: "flat" });
+var S_SHADOW = makeStyle({ z: 0.9, occ: 0, emis: 0, emisGI: null, outline: null, shade: "flat" });
+var NEEDLE_BITS = [2902056, 3692082, 4744764, 6060620, 11779230];
+var DUST = [14142386, 12035198, 14994853];
+var LAMP = hexToLinear(LAMP_COLOR);
+var ease3 = (x) => {
+  const u = Math.min(1, Math.max(0, x));
+  return u * u * (3 - 2 * u);
+};
+var lerp2 = (a, b, u) => a + (b - a) * u;
+function createHi({ app: app2, view: view3, reduce: reduce2, ctl: ctl2, addLayers: addLayers2 }) {
+  let below = null;
+  let bulbSw = null;
+  let t0 = -1, tUp = -1, fixed = -1;
+  let spr = null;
+  const st = { phase: "idle", x: 0, y: 0, lift: 0, cam: 0, clip: -1, say: false, sayT: 0, vis: { x0: 0, y0: 0, x1: W, y1: H } };
+  function prepare() {
+    if (below) return below;
+    below = bakeBelow();
+    addLayers2(below.layers);
+    bulbSw = createEmitterSwitch(app2.renderer, below.layers[2], below.bulbs, { steps: 6, off: 6969900, start: 1 });
+    return below;
+  }
+  function visible() {
+    const L = app2.renderer.layout, v = st.vis;
+    if (!L || !L.scale) return v;
+    v.x0 = Math.max(0, Math.ceil(-L.x / L.scale));
+    v.y0 = Math.max(0, Math.ceil(-L.y / L.scale));
+    v.x1 = Math.min(W, Math.floor((view3.width - L.x) / L.scale));
+    v.y1 = Math.min(H, Math.floor((view3.height - L.y) / L.scale));
+    return v;
+  }
+  function place(s) {
+    const B = prepare().spot;
+    st.say = false;
+    st.lift = 0;
+    st.clip = -1;
+    st.cam = 0;
+    const land = { x: B.landX, y: B.landY + H };
+    if (s < HI2.delay) {
+      st.phase = "wait";
+      return false;
+    }
+    if (s < T_OUT) {
+      if (reduce2) {
+        st.phase = "wait";
+        return false;
+      }
+      st.phase = "rise";
+      const u = 1 - (1 - (s - HI2.delay) / HI2.rise) ** 2;
+      st.x = OUT4.x;
+      st.y = OUT4.y + Math.round((1 - u) * (SANTA.H + 2));
+      st.clip = OUT4.y;
+      spr = SPR.front;
+      return true;
+    }
+    if (s < T_POP) {
+      st.phase = "pop";
+      st.x = OUT4.x;
+      st.y = OUT4.y;
+      spr = SPR.front;
+      st.lift = reduce2 ? 0 : Math.round(HI2.popH * Math.sin(Math.PI * (s - T_OUT) / HI2.pop));
+      return true;
+    }
+    if (s < T_JUMP) {
+      st.x = OUT4.x;
+      st.y = OUT4.y;
+      st.say = true;
+      st.sayT = s - T_POP;
+      if (s < T_POP + HI2.hop) {
+        st.phase = "hop";
+        const u = (s - T_POP) * HI2.hops / HI2.hop % 1;
+        st.lift = reduce2 ? 0 : Math.round(HI2.hopH * 4 * u * (1 - u));
+        spr = st.lift >= 2 ? SPR.wave[0] : SPR.front;
+      } else {
+        st.phase = "say";
+        spr = reduce2 ? SPR.front : SPR.wave[Math.floor((s - T_POP - HI2.hop) / SANTA.wave) % 2];
+      }
+      return true;
+    }
+    if (reduce2) {
+      st.phase = "below";
+      st.cam = H;
+      st.x = land.x;
+      st.y = land.y;
+      spr = SPR.front;
+      return true;
+    }
+    if (s < T_AIR) {
+      st.phase = "crouch";
+      st.x = OUT4.x;
+      st.y = OUT4.y;
+      st.lift = -1;
+      spr = SPR.front;
+      return true;
+    }
+    if (s < T_LAND) {
+      st.phase = "air";
+      spr = SPR.wave[0];
+      const u = (s - T_AIR) / HI2.air;
+      st.cam = H * ease3((u - 0.1) / 0.85);
+      const sy = lerp2(OUT4.y, B.landY, u) - HI2.arc * 4 * u * (1 - u);
+      st.x = Math.round(lerp2(OUT4.x, land.x, ease3(u)));
+      st.y = Math.round(sy + st.cam);
+      return true;
+    }
+    st.cam = H;
+    st.x = land.x;
+    st.y = land.y;
+    spr = SPR.front;
+    if (s < T_IDLE) {
+      st.phase = "land";
+      st.lift = Math.round(HI2.landH * Math.sin(Math.PI * (s - T_LAND) / HI2.land));
+      return true;
+    }
+    st.phase = "below";
+    const w = (s - T_IDLE) % HI2.idleWave;
+    if (w > 1.2 && w < 1.2 + 4 * SANTA.wave) spr = SPR.wave[Math.floor((w - 1.2) / SANTA.wave) % 2];
+    return true;
+  }
+  function upCam(now) {
+    if (tUp < 0) return -1;
+    const u = reduce2 ? 1 : (now - tUp) / 1e3 / HI2.back;
+    if (u >= 1) {
+      reset();
+      return -1;
+    }
+    return H * (1 - ease3(u));
+  }
+  function reset() {
+    t0 = -1;
+    tUp = -1;
+    st.phase = "idle";
+    st.cam = 0;
+    st.say = false;
+  }
+  const sNow = (now) => fixed >= 0 ? fixed : (now - t0) / 1e3;
+  function figure(b) {
+    if (!spr) return;
+    const x0 = Math.round(st.x) - spr.ax, y0 = st.y - st.lift - spr.h + 1;
+    if (st.clip < 0) {
+      for (const [x, y, n, c] of spr.runs) b.rect(x0 + x, y0 + y, n, 1, c);
+      return;
+    }
+    for (const [x, y, n, c] of spr.runs) for (let i = 0; i < n; i++) {
+      const gx = x0 + x + i, gy = y0 + y;
+      if (gy < st.clip - Math.floor(hash(gx, 7) * 3)) b.rect(gx, gy, 1, 1, c);
+    }
+  }
+  function fringe(b) {
+    for (let i = 0; i < 31; i++) {
+      const x0 = OUT4.x - 15 + i, len = 2 + Math.floor(hash(i, 51) * 5), dir = (hash(i, 52) - 0.5) * 1.1;
+      for (let k2 = 0; k2 < len; k2++) b.rect(Math.round(x0 + dir * k2), OUT4.y + 2 - k2 - Math.floor(hash(i, 53) * 2), 1, 1, k2 === len - 1 && hash(i, 54) > 0.6 ? NEEDLE_BITS[4] : NEEDLE_BITS[Math.min(3, Math.floor(k2 / 2) + i % 2)]);
+    }
+  }
+  function bits(b, s) {
+    const a = s - HI2.delay - 0.04;
+    if (!reduce2 && a > 0 && a < 0.75) {
+      for (let i = 0; i < 14; i++) {
+        const ang = -Math.PI / 2 + (hash(i, 31) - 0.5) * 2.2, v = 70 + 70 * hash(i, 32), life = 0.45 + 0.3 * hash(i, 33);
+        if (a > life) continue;
+        const x = OUT4.x + (hash(i, 34) - 0.5) * 18 + Math.cos(ang) * v * a, y = OUT4.y - 3 + Math.sin(ang) * v * a + 260 * a * a;
+        b.rect(Math.round(x), Math.round(y), i % 3 === 0 ? 2 : 1, 1, NEEDLE_BITS[i % NEEDLE_BITS.length]);
+      }
+    }
+    const d = s - T_LAND;
+    if (!reduce2 && d > 0 && d < 0.45) {
+      for (let i = 0; i < 10; i++) {
+        const side2 = i % 2 ? 1 : -1, v = 30 + 40 * hash(i, 41), life = 0.3 + 0.15 * hash(i, 42);
+        if (d > life) continue;
+        const x = st.x + side2 * (5 + v * d), y = st.y - 1 - (12 + 18 * hash(i, 43)) * d + 30 * d * d;
+        b.rect(Math.round(x), Math.round(y), 1, 1, DUST[i % DUST.length]);
+      }
+    }
+  }
+  function shadow(b, s) {
+    const B = (
+      /** @type {any} */
+      below.spot
+    ), fy = B.landY + H;
+    let w = 0, x = st.x;
+    if (st.phase === "air") {
+      const u = (s - T_AIR) / HI2.air;
+      if (u > 0.55) w = Math.round(6 + 12 * ease3((u - 0.55) / 0.45));
+      x = B.landX + (st.x - B.landX) * 0.3;
+    } else if (st.phase === "land" || st.phase === "below") w = st.lift > 2 ? 14 : 18;
+    if (!w) return;
+    b.style(S_SHADOW);
+    b.rect(Math.round(x - w / 2), fy + 1, w, 1, 1969925);
+    b.rect(Math.round(x - w / 2) + 2, fy + 2, w - 4, 1, 2823176);
+  }
+  return {
+    /** 아래 장면 미리 굽기 */
+    prepare,
+    /** 가운데 볼을 튕겼을 때 (이미 진행 중이면 무시). 시작했으면 true @param {number} now */
+    trigger(now) {
+      if (t0 >= 0 || fixed >= 0) return false;
+      prepare();
+      t0 = now;
+      tUp = -1;
+      return true;
+    },
+    /** 아래 장면에서 누름 → 위로. 받아들였으면 true @param {number} now */
+    up(now) {
+      if (t0 < 0 || tUp >= 0 || fixed >= 0) return false;
+      if (sNow(now) < (reduce2 ? T_JUMP : T_IDLE)) return false;
+      tUp = now;
+      return true;
+    },
+    /** 처음 상태로 (인트로로 돌아갈 때) */
+    reset,
+    /** 캡처용: 튕긴 뒤 s초 장면에 고정 (−1 = 풀기) @param {number} s */
+    fix(s) {
+      fixed = s;
+      if (s >= 0) {
+        prepare();
+        t0 = 0;
+      } else reset();
+    },
+    /** 지금 카메라 y (main.js가 매 장마다 읽음) */
+    camY() {
+      const now = performance.now();
+      const u = upCam(now);
+      if (u >= 0) return u;
+      if (t0 < 0) return 0;
+      place(sNow(now));
+      return st.cam;
+    },
+    /** 지금 화면이 아래로 내려가 있나 (누르기·끌기를 막을 때) */
+    down() {
+      return t0 >= 0 && (tUp >= 0 || st.cam > 0);
+    },
+    /** @param {any} r @param {number} now */
+    render(r, now) {
+      if (t0 < 0) return;
+      const s = sNow(now), cam = upCam(now);
+      if (!place(s) && cam < 0) return;
+      const cy = cam >= 0 ? cam : st.cam;
+      if (below && cy > 0) {
+        const tau = ctl2.sec / T, lv = [tierLevel(0, tau), tierLevel(1, tau)], bl = below.bulbs;
+        bulbSw.setAll((j) => lv[bl[j].tier]);
+        for (const l of below.lights) {
+          if (l.y < cy - 40 || l.y > cy + H + (l.tier < 0 ? 60 : 40)) continue;
+          if (l.tier < 0) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.5, radius: 120, kind: "point", soft: true, aspect: 0.55, gi: 0.2, name: "b-pool" });
+          else r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * lv[l.tier], radius: 64, kind: "point", gi: 0.3, name: `b${Math.round(l.x)}` });
+        }
+      }
+      if (cy > 0) shadow(r.batch, s);
+      if (st.phase !== "wait" && spr) {
+        r.batch.style(S_FIG2);
+        figure(r.batch);
+      }
+      r.batch.style(S_BIT);
+      bits(r.batch, s);
+      if (st.phase === "rise") fringe(r.batch);
+    },
+    /** 말풍선 "hi" · 아래 장면의 위로 가는 화살표 (UI 층, 화면 좌표) @param {any} ui */
+    drawUi(ui2) {
+      if (t0 < 0) return;
+      const now = performance.now(), v = visible();
+      if (st.say && st.cam === 0) drawBubble(ui2, LINES, st.x, st.y - st.lift - SANTA.H - 1, v, st.sayT < 0.06 ? 2 : 0);
+      const s = sNow(now);
+      if (tUp < 0 && s > (reduce2 ? T_JUMP : T_IDLE) + HI2.hint) {
+        const a = reduce2 ? 1 : 0.78 + 0.22 * Math.sin((s - T_IDLE) * 3), x = Math.round((v.x0 + v.x1) / 2), y = v.y0 + 7;
+        for (let i = 0; i < 7; i++) ui2.rect(x - i - 1, y + i - 1, 2 * i + 3, 1, 1772035, a * 0.85);
+        for (let i = 0; i < 6; i++) ui2.rect(x - i, y + i, 2 * i + 1, 1, i < 2 ? 16776168 : 16248796, a);
+      }
+    },
+    state: () => ({ phase: t0 < 0 ? "idle" : tUp >= 0 ? "up" : st.phase, x: Math.round(st.x), y: st.y, lift: st.lift, cam: Math.round(tUp >= 0 ? Math.max(0, upCam(performance.now())) : st.cam), say: st.say, baked: !!below, ms: below ? Math.round(below.ms) : 0, out: OUT4 })
   };
 }
 
@@ -23807,8 +24410,8 @@ function createSwing({ app: app2, baked: baked2, view: view3, layer }) {
       const cx = Math.floor(x), cy = Math.floor(y), A = baked2.orn.albedo;
       let dmin = 4;
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const px = cx + dx, py = cy + dy;
-        if (px < 0 || py < 0 || px >= W || py >= H || A[(py * W + px) * 4 + 3] < 128) continue;
+        const px2 = cx + dx, py = cy + dy;
+        if (px2 < 0 || py < 0 || px2 >= W || py >= H || A[(py * W + px2) * 4 + 3] < 128) continue;
         dmin = Math.min(dmin, Math.max(Math.abs(dx), Math.abs(dy)));
       }
       return Math.max(0, (dmin - 1) / 3);
@@ -23820,28 +24423,6 @@ function createSwing({ app: app2, baked: baked2, view: view3, layer }) {
     }
   };
 }
-
-// light.js
-var FILL2 = [0.15, 0.15, 0.12];
-var LAMP_COLOR = 16764778;
-var ENV = mergeEnv({
-  palette: null,
-  loop: T,
-  grade: { dither: 0, shoulder: 0.9 },
-  ambient: { near: FILL2, far: [0.2, 0.19, 0.15], bg1: [0.9, 0.88, 0.8], bg2: [0.9, 0.88, 0.8], bg3: [0.9, 0.88, 0.8], form: 0.15 },
-  sun: { enabled: true, color: [1, 0.8, 0.55], intensity: 0.9, shadowStrength: 0.6 },
-  fgLight: 1,
-  litClamp: 0.8,
-  fog: { density: 0, near: [0, 0, 0], far: [0, 0, 0] },
-  occlusion: { fill: 0.45, key: 0.6 },
-  gi: { intensity: 0, sky: [0, 0, 0] },
-  bloom: { threshold: 0.85, intensity: 2.2, radius: 11, halo: 0, sky: 0, glow: { gain: 1 } },
-  emissiveGain: 0.65,
-  lights: { dither: 0.02, breath: 0, budget: 16 }
-}, keyLight({ azimuth: 140, elevation: 40 }), {
-  // 그림자 던지기는 끔(방 불빛은 부드럽고 약하다): 볼 아래 어두움은 볼 자신의 둥근 면이 만든다. 휴대폰에서도 가볍게
-  sun: { shadowLength: 0, farShadow: 0, shadowStrength: 0, cast: { dist: 0, casterDist: 0, actorDist: 0 } }
-});
 
 // ui.js
 var BGM_SECONDS = BGM_SAMPLES / 44100;
@@ -24097,7 +24678,7 @@ var ENV2 = withUrlEnv({ ...ENV, palette: COLORS.length && !q.has("nosnap") ? "xm
 var qDeco = q.get("deco");
 if (qDeco) DECO.seed = qDeco === "random" ? 1 + Math.floor(Math.random() * 1e6) : Math.floor(Number(qDeco)) || DECO.seed;
 var baked = bakeTree();
-var LAMP = hexToLinear(LAMP_COLOR);
+var LAMP2 = hexToLinear(LAMP_COLOR);
 var view = (
   /** @type {HTMLCanvasElement} */
   document.getElementById("view")
@@ -24129,19 +24710,32 @@ for (let i = 0; i < TIERS2; i++) {
 }
 var ctl = { sec: 0, speed: 1, hold: false };
 var extras = [];
+function camY() {
+  let y = 0;
+  for (const e of extras) if (e.camY) y = Math.max(y, e.camY());
+  return y;
+}
+var ownLayers = [];
+function addLayers(more) {
+  app.setLayers([...ownLayers, ...more]);
+}
 var ui = null;
 var scene = (app2) => {
   let bulbSw = null, glintSw = null;
   let drawn = -1;
   const lv = new Float32Array(TIERS2);
   return {
-    camera: { x: 0, y: 0 },
+    // 카메라(그림 왼쪽 위, 세계 도트): 기본은 0. 카드판이 아래 장면으로 내려갈 때 extras의 camY()가 y를 준다(v-1.14)
+    camera: { x: 0, get y() {
+      return camY();
+    } },
     enter() {
       app2.renderer.setEnvironment(ENV2);
       app2.renderer.setPassEnabled("gi", false);
       if (ENV2.palette) app2.renderer.preloadPalette("xmas");
       const layers = [baked.back.toLayer("back", 0.93, [1, 1]), baked.mid.toLayer("mid", 0.565, [1, 1]), baked.play.toLayer("play", 0.45, [1, 1]), baked.orn.toLayer("orn", 0.45, [1, 1])];
       app2.setLayers(layers);
+      ownLayers = layers;
       bulbSw = createEmitterSwitch(app2.renderer, layers[2], baked.bulbs, { steps: 6, off: 6969900, start: 1 });
       glintSw = createEmitterSwitch(app2.renderer, layers[2], baked.glintsStill, { steps: 6, start: 1 });
     },
@@ -24168,9 +24762,11 @@ var scene = (app2) => {
         swing2.levels(lv);
         swing2.tick(performance.now());
       }
+      const cy = camY();
       for (const l of LIGHTS) {
+        if (cy > 0 && (l.y < cy - 40 || l.y > cy + H + 40)) continue;
         const k2 = lv[l.tier] * (swing2 ? swing2.lit(l.x, l.y) : 1);
-        if (k2 > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k2, radius: 64, kind: "point", gi: 0.3, name: l.name });
+        if (k2 > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP2, intensity: 0.55 * k2, radius: 64, kind: "point", gi: 0.3, name: l.name });
       }
       if (extras.length) {
         const now = performance.now();
@@ -24198,7 +24794,7 @@ new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
-globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, ui, extras };
+globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, ui, extras, addLayers };
 if (!CARD) app.start();
 
 // card.js
@@ -24228,9 +24824,24 @@ var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 var santa = createSanta({ app: X.app, view: view2, reduce });
 var burst = createBurst({ swing: X.swing, reduce });
 X.swing.onFlick(burst.onFlick);
-X.extras.push(santa, burst);
+var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers });
+X.swing.onFlick((f4) => {
+  if (done && f4.i === 2 && f4.D >= BURST.pull && hi.trigger(performance.now())) santa.stop();
+});
+X.extras.push(santa, burst, hi);
 X.card.santa = santa;
 X.card.burst = burst;
+X.card.hi = hi;
+for (const type of ["pointerdown", "pointermove"]) stage.addEventListener(type, (ev) => {
+  if (!hi.down() || /** @type {HTMLElement} */
+  ev.target.closest?.("#dock")) return;
+  ev.stopPropagation();
+  if (type === "pointerdown") {
+    ev.preventDefault();
+    hi.up(performance.now());
+    view2.style.cursor = "";
+  } else view2.style.cursor = hi.state().phase === "below" ? "pointer" : "";
+}, true);
 var gcv = (
   /** @type {HTMLCanvasElement} */
   document.getElementById("guide")
@@ -24289,7 +24900,7 @@ var guide = createSanta({
 X.card.guide = guide;
 var guideOn = false;
 function paintGuide() {
-  const fadeA = enter >= 0 ? 1 - ease3(enter / 0.3) : 1;
+  const fadeA = enter >= 0 ? 1 - ease4(enter / 0.3) : 1;
   const s = t - TL.guide;
   if (!guideOn && (s < 0 || fadeA <= 0)) return;
   gctx.clearRect(0, 0, W, H);
@@ -24343,6 +24954,7 @@ function grabBase() {
   if (!lit) return false;
   snap = c;
   giveBase();
+  setTimeout(() => hi.prepare(), 80);
   return true;
 }
 function giveBase() {
@@ -24366,7 +24978,7 @@ var done = false;
 var full = false;
 var backT0 = -1;
 var covered = true;
-var ease3 = (x) => {
+var ease4 = (x) => {
   const u = Math.min(1, Math.max(0, x));
   return u * u * (3 - 2 * u);
 };
@@ -24376,7 +24988,7 @@ function paint() {
   P.draw(buf, t, { enter, full, reduce });
   ctx.putImageData(img, 0, 0);
   paintGuide();
-  const o = backT0 >= 0 ? ease3((t - backT0) / FADE2) : 1;
+  const o = backT0 >= 0 ? ease4((t - backT0) / FADE2) : 1;
   cv.style.opacity = o < 1 ? o.toFixed(3) : "";
 }
 function frame(now) {
@@ -24444,6 +25056,8 @@ function back() {
   document.body.classList.remove("opened");
   santa.stop();
   burst.clear();
+  hi.reset();
+  view2.style.cursor = "";
   X.ui.setPlaying(false);
   cv.style.display = "";
   cv.style.cursor = "";
@@ -24466,6 +25080,11 @@ cv.addEventListener("pointermove", (ev) => {
 function onKey(ev) {
   if (done) {
     if (ev.code === "Escape") back();
+    else if (hi.down() && (ev.code === "ArrowUp" || ev.code === "Enter" || ev.code === "Space" || ev.code === "NumpadEnter")) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      hi.up(performance.now());
+    }
     return;
   }
   if (enter >= 0) return;
@@ -24513,6 +25132,16 @@ if (skip) {
     burst.pop(Math.max(0, Math.min(3, Number(q2.get("ball")) || 0)));
     burst.fix(Number(q2.get("burstt")) || 0);
   }
+  if (!q2.has("hit")) setTimeout(() => hi.prepare(), 600);
+  if (q2.has("hit")) {
+    const s = Number(q2.get("hit")) || 0;
+    santa.stop();
+    hi.fix(s);
+    if (s < 3) {
+      burst.pop(2);
+      burst.fix(s);
+    }
+  }
 } else {
   if (fixT !== null) t = fixT;
   layout();
@@ -24527,7 +25156,7 @@ if (skip) {
   }
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state() });
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state(), hi: hi.state() });
 </script>
 <script>
 // 저작권 띠: 그림 아래의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로

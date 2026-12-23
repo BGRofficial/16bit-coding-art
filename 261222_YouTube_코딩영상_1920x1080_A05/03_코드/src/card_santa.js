@@ -91,7 +91,7 @@ function front(patch) {
 }
 // 장면별 그림 (왼쪽을 보는 것 + 거울). 기준 칸 ax = 발 사이 가운데
 const SIDE = [side('apart', 'fwd', false), side('pass', 'mid', true), side('apart', 'back', false), side('pass', 'mid', true)];
-const SPR = {
+export const SPR = {
   walkL: SIDE.map((r) => ({ ...runs(r, false), ax: 10 })), walkR: SIDE.map((r) => ({ ...runs(r, true), ax: 11 })),
   standL: { ...runs(side('stand', 'mid', false), false), ax: 10 }, standR: { ...runs(side('stand', 'mid', false), true), ax: 11 },
   front: { ...runs(front(null), false), ax: 14 }, wave: [front(WAVE0), front(WAVE1)].map((r) => ({ ...runs(r, false), ax: 14 })),
@@ -108,13 +108,15 @@ const GLYPH = {
   리: 'fc4044044044fc4804804804804fe4004', 눌: '4004007fc000ffe0407fc0047fc4007fc', 러: 'fc4044044044fdc804804804804fe4004',
   들: '7fc4007fc000ffe0007fc0047fc4007fc', 어: '38444482482483c824824824444384004', 가: 'fc4044044044044086084104204c04004',
   '.': '000000000000000000000000000000400',
+  // v-1.14 가운데 볼 산타 "hi"
+  h: '800800800b80c40840840840840840840', i: '000400000400400400400400400400400',
 };
 const GH = 11, ADV = 12, SPACE = 5;
 /** 글자 너비가 12가 아닌 것 (Galmuri11 DWIDTH) */
-const ADVS = /** @type {Record<string, number>} */ ({ '.': 4 });
+const ADVS = /** @type {Record<string, number>} */ ({ '.': 4, h: 7, i: 4 });
 const adv = (/** @type {string} */ c) => (c === ' ' ? SPACE : ADVS[c] || ADV);
 /** 한 줄 글씨 → 0/1 비트맵 @param {string} s */
-function textBits(s) {
+export function textBits(s) {
   let w = 0;
   for (const c of s) w += adv(c);
   w -= 1;                                                  // 마지막 글자 뒤 빈칸 1줄은 뺌
@@ -136,6 +138,32 @@ export const SAY_BALL = { one: '볼 오너먼트를 튕겨보세요', two: ['볼
 /** 인트로 말풍선 (v-1.13) */
 export const SAY_TREE = { one: '트리를 눌러 들어가세요.', two: ['트리를 눌러', '들어가세요.'] };
 const BUB = { padX: 5, padY: 4, gap: 3, fill: 0xf7efdc, ink: 0x2a1607, edge: 0x1b0a03, shade: 0xc9b896, tail: 4 };
+
+/**
+ * 말풍선 하나 (UI 층: ui.rect · ui.bitmap, 정확한 색). 오른쪽 끝을 산타 머리 오른쪽에 맞추고 머리 위로, 보이는 곳(v) 안으로 당김. 꼬리는 산타 머리 쪽
+ * @param {any} ui @param {{ bits: Uint8Array, w: number }[]} lines 줄마다 textBits @param {number} ax 산타 x(발 사이 가운데) @param {number} headTop 머리 위 끝 − 1
+ * @param {{ x0: number, y0: number, x1: number, y1: number }} v 보이는 곳 @param {number} pop 처음 톡 튀어나올 때 아래로 내림(도트)
+ */
+export function drawBubble(ui, lines, ax, headTop, v, pop) {
+  let tw = 0; for (const l of lines) tw = Math.max(tw, l.w);
+  const bw = tw + BUB.padX * 2, bh = lines.length * GH + (lines.length - 1) * BUB.gap + BUB.padY * 2;
+  const x = Math.max(v.x0 + 3, Math.min(v.x1 - 3 - bw, Math.round(ax) + 12 - bw));
+  const y = Math.max(v.y0 + 3, headTop - BUB.tail - bh) + pop;
+  const E = BUB.edge, F = BUB.fill;
+  // 테두리(모서리 1도트 깎음) → 바탕 → 아래 그늘 1줄
+  ui.rect(x + 1, y, bw - 2, 1, E); ui.rect(x + 1, y + bh - 1, bw - 2, 1, E); ui.rect(x, y + 1, 1, bh - 2, E); ui.rect(x + bw - 1, y + 1, 1, bh - 2, E);
+  ui.rect(x + 1, y + 1, bw - 2, bh - 2, F);
+  ui.rect(x + 2, y + bh - 2, bw - 4, 1, BUB.shade);
+  // 꼬리: 산타 머리 쪽으로 (아래로 4줄, 오른쪽으로 기울어짐)
+  const tx = Math.max(x + 4, Math.min(x + bw - 8, Math.round(ax) - 2));
+  for (let i = 0; i < BUB.tail; i++) {
+    const w = BUB.tail - i, ty = y + bh - 1 + i;
+    ui.rect(tx + i, ty, w + 1, 1, E);
+    if (w > 1) ui.rect(tx + i + 1, ty, w - 1, 1, i === 0 ? BUB.shade : F);
+  }
+  let ly = y + BUB.padY;
+  for (const l of lines) { ui.bitmap(l.bits, l.w, GH, x + Math.round((bw - l.w) / 2), ly, BUB.ink); ly += GH + BUB.gap; }
+}
 
 /**
  * @param {{ app: any, view: HTMLCanvasElement, reduce: boolean, say?: { one: string, two: string[] }, ground?: (x: number) => number | null,
@@ -194,28 +222,8 @@ export function createSanta({ app, view, reduce, say = SAY_BALL, ground, shadow,
   }
   /** 말풍선 (ui.rect · ui.bitmap, 정확한 색) @param {any} ui */
   function bubble(ui) {
-    const v = st.vis, lines = v.x1 - v.x0 >= 400 ? LINE1 : LINE2;
-    let tw = 0; for (const l of lines) tw = Math.max(tw, l.w);
-    const bw = tw + BUB.padX * 2, bh = lines.length * GH + (lines.length - 1) * BUB.gap + BUB.padY * 2;
-    const headTop = st.y - st.lift - SANTA.H - 1;                // 말풍선도 산타와 같이 뜀
-    // 말풍선 오른쪽 끝을 산타 머리 오른쪽에 맞추고 위로 (보이는 곳 안으로 당김). 처음 0.06초는 2도트 아래(톡 튀어나옴)
-    const pop = st.sayT < 0.06 ? 2 : 0;
-    const x = Math.max(v.x0 + 3, Math.min(v.x1 - 3 - bw, Math.round(st.x) + 12 - bw));
-    const y = Math.max(v.y0 + 3, headTop - BUB.tail - bh) + pop;
-    const E = BUB.edge, F = BUB.fill;
-    // 테두리(모서리 1도트 깎음) → 바탕 → 아래 그늘 1줄
-    ui.rect(x + 1, y, bw - 2, 1, E); ui.rect(x + 1, y + bh - 1, bw - 2, 1, E); ui.rect(x, y + 1, 1, bh - 2, E); ui.rect(x + bw - 1, y + 1, 1, bh - 2, E);
-    ui.rect(x + 1, y + 1, bw - 2, bh - 2, F);
-    ui.rect(x + 2, y + bh - 2, bw - 4, 1, BUB.shade);
-    // 꼬리: 산타 머리 쪽으로 (아래로 4줄, 오른쪽으로 기울어짐)
-    const tx = Math.max(x + 4, Math.min(x + bw - 8, Math.round(st.x) - 2));
-    for (let i = 0; i < BUB.tail; i++) {
-      const w = BUB.tail - i, ty = y + bh - 1 + i;
-      ui.rect(tx + i, ty, w + 1, 1, E);
-      if (w > 1) ui.rect(tx + i + 1, ty, w - 1, 1, i === 0 ? BUB.shade : F);
-    }
-    let ly = y + BUB.padY;
-    for (const l of lines) { ui.bitmap(l.bits, l.w, GH, x + Math.round((bw - l.w) / 2), ly, BUB.ink); ly += GH + BUB.gap; }
+    const v = st.vis;
+    drawBubble(ui, v.x1 - v.x0 >= 400 ? LINE1 : LINE2, st.x, st.y - st.lift - SANTA.H - 1, v, st.sayT < 0.06 ? 2 : 0);   // 말풍선도 산타와 같이 뜀
   }
 
   return {

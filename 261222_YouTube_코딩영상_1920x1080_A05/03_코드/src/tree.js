@@ -19,10 +19,10 @@ const hookFit = (b) => { const ch = Math.max(5, Math.round(b.r * 0.13)), f = H /
 export const ZB = { back: 0.93, mid: 0.565, needleBack: 0.52, twig: 0.51, needle: 0.50, wire: 0.47, bulb: 0.465, needleFront: 0.46, flake: 0.44, ball: 0.43, cap: 0.405 };
 
 // ---- 색 ----
-const NEEDLE = [0x142414, 0x1b2f1a, 0x223b20, 0x2c4828, 0x385632, 0x48663c, 0x5c7a4c];   // 솔잎 (어두움 → 밝음)
-const FROST = [0x8f9c7c, 0xb3bc9e, 0xd0d4bc];                                              // 끝이 하얀 솔잎
-const TWIG = [0x3a2c1a, 0x55401f, 0x7a5326];                                               // 가지 (속 주황 갈색)
-const MIDN = [0x111a11, 0x162216, 0x1c2a1b, 0x22321f, 0x293a24];                           // 뒤 가지 (흐림, 대비 작게. v1.3: 화면 대부분을 덮으므로 어둡게 = 트리 속 그늘, 앞 가지가 떠 보이게)
+export const NEEDLE = [0x142414, 0x1b2f1a, 0x223b20, 0x2c4828, 0x385632, 0x48663c, 0x5c7a4c];   // 솔잎 (어두움 → 밝음)
+export const FROST = [0x8f9c7c, 0xb3bc9e, 0xd0d4bc];                                              // 끝이 하얀 솔잎
+export const TWIG = [0x3a2c1a, 0x55401f, 0x7a5326];                                               // 가지 (속 주황 갈색)
+export const MIDN = [0x111a11, 0x162216, 0x1c2a1b, 0x22321f, 0x293a24];                           // 뒤 가지 (흐림, 대비 작게. v1.3: 화면 대부분을 덮으므로 어둡게 = 트리 속 그늘, 앞 가지가 떠 보이게)
 const BACK = [0x0c0f0a, 0x11150d, 0x171c10, 0x1e2313, 0x272a17, 0x33321b, 0x423d21, 0x554a28, 0x6c5a31];   // 뒤 어둠 → 따뜻한 빛
 export const SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 
@@ -205,7 +205,7 @@ function walk(pts, step) {
  * 위쪽(빛 쪽) 솔잎은 밝고 아래쪽은 그늘, 한 가지가 덩어리로 읽힌다. 뒤쪽 솔잎은 ao(가림)를 받아 속이 어둡다.
  * @param {PixelBuf} pb @param {Branch} br
  */
-function paintBranch(pb, br) {
+export function paintBranch(pb, br) {
   const R = rng(br.seed * 977), mid = br.layer === 'mid', k = br.len ?? 1;
   const G = mid ? MIDN : NEEDLE, RB = 24 * k;                               // RB: 병솔 반지름(도트)
   const pts = walk(br.pts, mid ? 1.6 : 1.2), front = br.front ?? 0.15;
@@ -358,9 +358,12 @@ function paintWires(pb) {
 // (볼·전선·전구는 세지 않는다). 화면을 20도트 칸으로 나눠, 가지가 가장 덜 덮은 칸에 뒤 가지를 하나씩 더 놓는다(다섯에 하나는 앞 가지).
 // 목표에 닿으면 멈춘다. 씨앗이 정해져 있어 늘 같은 그림. (v1.3의 보케 창은 v1.4에서 보케와 함께 뺐다: 사용자 "보케가 오른쪽에 몰려 있는데 차라리 삭제")
 export const FILL = { target: 0.87, cell: 20 };
+/** fillBranches가 더 놓은 가지들 (카드판 v-1.14: 그림 아래로 이어 그릴 때 같은 가지를 다시 씀) @type {Branch[]} */
+const FILLED = [];
 /** @param {PixelBuf} mid @param {PixelBuf} play @param {Uint8Array} more 따로 그린 앞 가지(볼이 걸린 가지)가 덮는 도트 @returns {{ cover: number, added: number }} */
 function fillBranches(mid, play, more) {
   const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R = rng(8700);
+  FILLED.length = 0;
   const empty = (/** @type {number} */ i) => !mid.aux[i * 4] && !play.aux[i * 4] && !more[i];
   const cover = () => { let n = 0; for (let i = 0; i < W * H; i++) if (!empty(i)) n++; return n / (W * H); };
   let cov = cover(), added = 0;
@@ -376,8 +379,9 @@ function fillBranches(mid, play, more) {
     const a = (R() < 0.5 ? -1 : 1) * (0.12 + 0.5 * R()) + (R() < 0.5 ? 0 : Math.PI), L = 80 + 70 * R(), bend = (R() - 0.5) * 24;
     const dx = Math.cos(a), dy = Math.sin(a), pts = [];
     for (let k = 0; k < 4; k++) { const f = k / 3 - 0.5, b = bend * (1 - 4 * f * f); pts.push([mx + dx * L * f - dy * b, my + dy * L * f + dx * b]); }
-    const front = added % 5 === 4;
-    paintBranch(front ? play : mid, { pts, seed: 100 + added, len: 0.8 + 0.35 * R(), layer: front ? 'play' : 'mid' });
+    const front = added % 5 === 4, br = /** @type {Branch} */ ({ pts, seed: 100 + added, len: 0.8 + 0.35 * R(), layer: front ? 'play' : 'mid' });
+    paintBranch(front ? play : mid, br);
+    FILLED.push(br);
     added++;
     cov = cover();
   }
@@ -467,10 +471,11 @@ function backField(x, y) {
   const c = 0.35 * Math.exp(-(((x - cx) / 140) ** 2 + ((y - cy) / 90) ** 2));
   return clamp(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
 }
-function paintBack() {
-  const pb = new PixelBuf(W, H);
+/** 뒤 층. oy = 버퍼 0줄이 화면의 몇 줄인지 (기본 0 = 화면 그대로. 카드판 v-1.14는 화면 아래 H줄부터 이어 그림) @param {PixelBuf} [pb] @param {number} [oy] */
+function paintBack(pb = new PixelBuf(W, H), oy = 0) {
   pb.brush({ z: ZB.back, occ: 0, ztest: false, emis: 0 });
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let by = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+    const y = by + oy;
     // 밝기 띠 (경계는 물결): 색과 색 사이에 반 단계 하나, 바둑 무늬 없음
     const v = backField(x, y) * (BACK.length - 1) + 0.18 * Math.sin(x * 0.035 + y * 0.025) + 0.12 * Math.sin(y * 0.05 - x * 0.02);
     const q = clamp(Math.floor(v * 2) / 2, 0, BACK.length - 1), i = Math.floor(q);
@@ -478,7 +483,7 @@ function paintBack() {
     // 흐린 트리 안쪽 덩어리: 짙은 초록 얼룩
     const g = Math.sin(x * 0.031 + 1.3 * Math.sin(y * 0.02)) + Math.sin(y * 0.027 + 0.9 * Math.sin(x * 0.017));
     if (g > 1.1) c = mix(c, 0x16211a, 0.5);
-    pb.put(x, y, c);
+    pb.put(x, by, c);
   }
   // 먼 솔잎 다발 (v1.2): 어두운 트리 속에 흐린 솔잎 덩어리. 바탕보다 한 단계 초록, 선 끝은 바탕과 반씩 섞는다(흐림)
   {
@@ -489,8 +494,8 @@ function paintBack() {
       for (let j = 0; j < m; j++) {
         const a = (j / m) * TAU + (R() - 0.5) * 0.3, dx = Math.cos(a), dy = Math.sin(a), len = rr * (0.6 + 0.4 * R());
         for (let s = 2; s < len; s++) {
-          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s);
-          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s) - oy;
+          if (x < 0 || y < 0 || x >= W || y >= pb.h) continue;
           pb.put(x, y, mix(pb.colorAt(x, y), 0x1f3220, s / len < 0.7 ? 0.5 : 0.25));
         }
       }
@@ -854,4 +859,37 @@ export function bakeTree() {
   stampOrn(orn, elems, D0, new Array(TIERS).fill(6), { x0: 0, y0: 0, x1: W, y1: H });
   let open = 0; for (let i = 0; i < W * H; i++) if (!play.aux[i * 4] && !mid.aux[i * 4] && !orn.aux[i * 4]) open++;
   return { back, mid, play, orn, elems, aoBase, bulbs, glints, glintsStill: still, deco, stats: { branchCover: fill.cover, fillBranches: fill.added, backOpen: open / (W * H) } };
+}
+
+// =====================================================================================================
+// 카드판 v-1.14: 그림 아래로 이어지는 곳. 가운데 볼을 튕기면 화면이 아래로 내려가는데(card_below.js), 기본 화면 아래 끝에서 잘려 있던
+// 가지·볼·뒤 바탕을 같은 씨앗·같은 셈으로 다시 그려 경계에서 그대로 이어지게 한다. 버퍼 0줄 = 화면 H줄. 볼·걸린 가지는 제자리(D 0) 모습
+/** @param {PixelBuf} back @param {PixelBuf} mid @param {PixelBuf} play (모두 너비 W) */
+export function paintTreeBelow(back, mid, play) {
+  paintBack(back, H);
+  // 아래 끝 가까이 오는 가지만 (솔잎·끝 다발이 줄기에서 70도트 안쪽까지 뻗는다)
+  const near = (/** @type {Branch} */ br) => Math.max(...br.pts.map((p) => p[1])) + 70 * (br.len ?? 1) >= H;
+  OY = -H;
+  mid.brush({ z: ZB.mid, occ: 0 }); play.brush({ z: ZB.needle, occ: 0 });
+  for (const br of [...BRANCHES, ...FILLED]) if (near(br)) paintBranch(br.layer === 'mid' ? mid : play, br);
+  BALLS.forEach((b) => { if (b.y + b.r >= H) paintBall(play, b); });
+  OY = 0;
+  // 볼 그늘 (applyShade와 같은 셈, 볼은 제자리)
+  const D0 = new Array(BALLS.length).fill(0);
+  for (const pb of [mid, play]) {
+    const m = pb.needMat();
+    for (let by = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+      const i = by * W + x, z = pb.aux[i * 4];
+      if (!(z > ZB_FLAKE && z !== ZB_BULB)) continue;
+      const v = shadeAt(x, by + H, D0);
+      if (v > m[i * 2 + 1]) m[i * 2 + 1] = v;
+    }
+  }
+}
+/** 아래 장면에만 있는 가지를 그림 (pts는 아래 장면 좌표: 0줄 = 화면 H줄). 화면 안 전구 자리 표시(KEEP)에 걸리지 않게 화면 아래 좌표로 그림
+ * @param {PixelBuf} pb @param {Branch[]} list */
+export function paintBranchesBelow(pb, list) {
+  OY = -H;
+  for (const br of list) paintBranch(pb, { ...br, pts: br.pts.map(([x, y]) => [x, y + H]) });
+  OY = 0;
 }
