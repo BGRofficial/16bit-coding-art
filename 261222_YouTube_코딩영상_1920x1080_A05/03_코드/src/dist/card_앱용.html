@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.9 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.10 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.9</title>
+<title>크리스마스 카드 v-1.10</title>
 <meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 한가운데로 날아 들어가고, 솔잎 사이가 벌어지며 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
@@ -14716,7 +14716,7 @@ function chanA(tau) {
 var tierLevel = (tier, tau) => tier % 2 === 0 ? chanA(tau) : 1 - chanA(tau);
 
 // card_intro.js
-var CARD_VERSION = "v-1.9";
+var CARD_VERSION = "v-1.10";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -14787,7 +14787,7 @@ var STAR = [3819120, 7306923, 11780326, 16054271];
 var SNOW = { far: 5661836, mid: 10727894, near: 15791359, nearEdge: 12109026 };
 var GOLD = [4861452, 8016920, 10975782, 13211962, 14924631, 15914110, 16509358, 16775392];
 var GLOW = 6965784;
-var GREEN = [793874, 1256732, 1786153, 2380602, 3106376, 4095320];
+var GREEN = [1251850, 2173202, 2965273, 4018209, 5531178, 6846777];
 var GARL = [11117458, 14538435, 16249572];
 var SNOWCAP = [12109026, 15134202];
 var BULB_ON = [16765002, 16771488, 16776166];

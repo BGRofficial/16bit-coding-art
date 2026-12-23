@@ -125,3 +125,9 @@
   is therefore no longer faded with CSS opacity on the way out; the base screen shows through transparent pixels
   (it was started on the tap, so it is already moving). Reduced motion: no zoom, Bayer dissolve. Timing after the tap
   3.6 s → 2.0 s. Cost (node, 384×216): avg 3.5 ms, worst 7 ms per frame.
+- **Card v-1.10 (tree colour):** the icon's 6 greens now match the base screen's needles. Taken from what is on
+  screen, not from `tree.js` NEEDLE (the base is lit and quantised to the 256-colour palette, which shifts it to olive):
+  green-hue pixels of the landscape and portrait base captures sorted by luma, medians at the 5/35/68/85/95 % points,
+  each snapped to the nearest `palette.js` colour, plus the palette's next lighter green for highlights. Level 2 (the
+  body) is the 68 % point, i.e. ordinary front-branch needles. The dive's inside frame uses the same table, so the
+  needles around the opening hole now continue into the base screen's colour.
