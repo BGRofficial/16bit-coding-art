@@ -209,3 +209,28 @@
   hem made them obvious). Taps below the map's last row now count as no caster (depth, cast and the frame-dilate
   mask). Other edges keep the clamp. The base `index.html` and the card's top frame are pixel-identical to v-1.15
   (diffed in the browser); `dist/index.html` is still not rebuilt. Bake ≈ 0.4–0.5 s in node (v-1.15 0.33 s).
+- **Card v-1.17 (five needle tiers at 90/70/40/20/0°; no ornaments; finer ribbon):** the user circled the top of the
+  below scene (sideways fronds under the seam) and asked to cut it, stack five tiers of needles from the top with
+  alternating brightness, "crossed", reading as 90°, 70°, 40°, 20°, 0° from the top tier down, refine the ribbon, and
+  delete every ornament so only needles and floor remain. Interpretation (mine): the angle is the literal on-screen
+  angle of each tier's branches (90° = hanging straight down, 0° = spread sideways), left-going and right-going
+  families cross at the centre; tiers are stacked seam → hem (`TIERS_B`, `tierLayout()`: per-tier length from its
+  share `v` of the dome height and the angle; the top tier's roots start above the frame with a jagged line).
+  Branches near the centre are steepened toward 90° and shortened so the two families do not leave a dark wedge.
+  Brightness alternates per tier (`lum` +.12/−.10/+.09/−.10/+.06 of the ramp, minus .02 per tier; the fractional
+  step is dithered per needle), positions are offset half a step per tier, and the existing up-light AO pass gives
+  each tier a soft shadow on the next (reach raised to 16 px). The needle SHAPE was first a top-down feather (as
+  v-1.16); a follow-up ("the needle shape of version 1.5 was better") switched `frond()` to a port of tree.js
+  `paintBranch` — the base screen's v1.5 bottlebrush: 4 needles per 1.2-dot step around the stem, star tip tuft,
+  round side tufts, same ramps/lengths/bend/normals/AO — with only depth (tier z, front/back needles ±.004, one byte)
+  and tier brightness added; frost tips dropped (read as specks); deep tier uses the base `mid` variant. "1.5" read as
+  the base screen; card v-1.15's below scene used the same `paintBranch`, so either reading gives this shape.
+  Removed: balls, cones, canes, flakes, the bulb wire and bulbs (`bulbs: []`, `card_hi.js` skips the emitter switch
+  when empty) and the felt stand; the gift box stays (the ribbon was to be refined). The landscape base-scene orange
+  ball that crosses the seam is now drawn behind the 90° tier: `paintTreeBelow(..., balls)` accepts a number that
+  `dot()` adds to z (`ZSH`), 0 for the base bake (base frame pixel-identical, diffed). Floor lights: two dim pools at
+  the hem ends plus one by the landing spot (`i`/`r` per light); the centre light made a halo on the box top.
+  Ribbon: twisted tails with the underside showing and a V cut, loops pinched at the knot with a shine stripe,
+  creases and a small hole, a rounded-square knot, band edges with a dark satin side, a rim fold where a band turns
+  over a box edge, a thickness shadow beside each band and an AO drop shadow of the bow on the paper.
+  Bake ≈ 0.45–0.6 s in node (≈ 0.9 M dots), up from 0.4–0.5 s.

@@ -1,5 +1,5 @@
 // @ts-check
-// 카드판 '아래 장면' (v-1.14 처음, v-1.15 사용자가 준 사진 구도로 다시 그림, v-1.16 솔잎 입체·기본 화면 장식만): 가운데 볼(샴페인)을 튕기면 산타가 바닥으로 뛰어내리고
+// 카드판 '아래 장면' (v-1.14 처음, v-1.15 사용자가 준 사진 구도로 다시 그림, v-1.16 솔잎 입체·기본 화면 장식만, v-1.17 솔잎 5층 각도·장식 없음·리본): 가운데 볼(샴페인)을 튕기면 산타가 바닥으로 뛰어내리고
 // 화면도 따라 내려가 닿는 곳. 기본 화면 바로 아래(세계 y H … 2H)에 층 3개(뒤 bback · 뒤 가지 bmid · 앞 bplay)를 붙여 엔진이 같은 빛·팔레트로
 // 그린다(card_hi.js가 카메라 y를 0 → H로). 위쪽 몇십 줄 = 기본 화면 아래 끝에서 잘려 있던 가지·볼·뒤 바탕을 같은 씨앗으로 이어 그린 것
 // (tree.js paintTreeBelow) → 경계가 그대로 이어진다.
@@ -11,10 +11,13 @@
 // v-1.16 (사용자 "솔잎이 입체적이지 않아서 너무 어색해 입체적으로" + "기존 기본화면에 있는 장신구만 사용해서"):
 //   가지 = 위에서 본 전나무 깃털 가지를 층 4개로 겹침(fronds). 위층이 아래층을 덮고 그 끝 밖으로 그늘, 가지마다 등마루 밝고 가장자리·밑동 어둡게
 //   장식 = 기본 화면에 있는 것만: 금·구리·샴페인·주황 볼, 솔방울, 캔디케인, 눈송이, 전구 줄 (빨강·은 볼, 리본, 구슬 줄은 뺌)
-// 빛·그늘은 칠하지 않고(면 방향 + 가림 ao만) 엔진이 계산한다(전구 점 조명은 card_hi.js가 넣음)
+// v-1.17 (사용자 "이부분의 솔잎을 자르고 … 명도 조절한 솔잎을 교차로 5개의 층으로 … 맨위에 층부터 90도 70도 40도 20도 0도처럼" + "리본도 좀 정교하게"
+//   + "장신구는 전체 삭제후 솔잎이랑 마루바닥만 보이게"): 맨 위 옆으로 누운 가지를 걷어 내고 층 5개(90° 드리움 → 0° 펼침, 명도 번갈아)로 다시 쌓음.
+//   장식·전구 줄·트리 받침 천은 모두 뺌(선물 상자는 리본을 다듬으라 했으므로 둠). 리본 = 띠 광택·두께 그늘·모서리 꺾임, 네모 매듭, 꼬인 꼬리, 리본 그늘
+// 빛·그늘은 칠하지 않고(면 방향 + 가림 ao만) 엔진이 계산한다(마루에 번진 따뜻한 빛 점 조명은 card_hi.js가 넣음)
 import { PixelBuf } from './engine/pixelcore.js';
-import { W, H, PORT, clamp, hash, rng, mix } from './period.js';
-import { paintTreeBelow, paintCone, paintCane, paintFlake, ZB, BULB, BALL_C, NEEDLE, FROST, MIDN, TWIG } from './tree.js';
+import { W, H, PORT, TAU, clamp, hash, rng, mix } from './period.js';
+import { paintTreeBelow, ZB, NEEDLE, FROST, MIDN, TWIG } from './tree.js';
 
 /** 사진 한 칸(512칸 기준) = 도트. 가로 화면은 높이, 세로 화면은 너비에 맞춤 */
 const K = (PORT ? W : H) / 512;
@@ -34,10 +37,9 @@ export const SPOT = (() => {
 // ---- 색 (palette.js 256색 안쪽에 가까운 값) ----
 const OAK = [0x5a3c20, 0x624222, 0x52381c, 0x684826, 0x5c3e20, 0x6c4c28];      // 헤링본 널 바탕 (널마다 하나, 사진처럼 붉지 않은 중간 갈색)
 const OAK_GAP = 0x3a2616, OAK_DARK = 0x46301c, OAK_LIT = 0x84603c;
-const FELT = [0x2a1a10, 0x3a2416, 0x4a2e1a];                                     // 트리 받침 (짙은 갈색 천)
 const PAPER = { top: 0xe8d6ac, left: 0xdcc69c, right: 0xccb48a, rim: 0xf2e4c2, edge: 0x8a7650 };
 const GOLDF = { hi: 0xd8b060, lo: 0xb08a3c };                                    // 포장지 금 눈송이
-const SATIN = { hi: 0xd8443a, mid: 0xb3201f, lo: 0x861418, dark: 0x5e0c10 };     // 빨간 새틴 리본 (선물 상자)
+const SATIN = { shine: 0xec6a58, hi: 0xd8443a, mid: 0xb3201f, lo: 0x861418, dark: 0x5e0c10 };     // 빨간 새틴 리본 (선물 상자, shine = 광택 줄)
 
 /** 아랫단 가지 끝이 닿는 타원 위 점 (θ 0 = 오른쪽, π/2 = 앞(아래), π = 왼쪽) @param {number} th @param {number} f 몸통에서 끝까지 0 … 1 */
 function hemAt(th, f) {
@@ -54,95 +56,179 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = /** @type {number|undefined} */ (un
   pb.brush(b); pb.put(x, y, c);
 }
 
-// ---- 가지 층 (v-1.16) ----
+// ---- 가지 층 (v-1.17) ----
 // 위에서 본 전나무 가지 = 깃털: 가운데 줄기 양옆으로 곁가지가 번갈아 비스듬히(앞으로) 나고, 곁가지마다 양옆으로 짧은 솔잎.
-// 층 4개(t 0 = 맨 위): 위층일수록 짧고 보는 사람에게 가까워(z 작음) 아래층을 덮고, 그 끝 바로 밖(빛 반대쪽 = 화면 아래)에 그늘을 드리운다.
+// 사용자 "명도 조절한 솔잎을 교차로 5개의 층으로 배치하고 맨위에 층부터 입체적으로 90도 70도 40도 20도 0도처럼 보이도록":
+//   층 5개를 위(기본 화면과 닿는 곳)부터 아래(마루에 닿는 아랫단)로 겹쳐 쌓음. ang = 그 층 가지가 화면에서 누운 각(바깥 아래로):
+//   90° = 곧장 아래로 드리움(서 있는 벽처럼) → 70° → 40° → 20° → 0° = 양옆으로 눕듯 펼침(바닥에 깔린 치마). 세로에서 가로로 돌아가며 면이 꺾여 보임
+//   왼쪽으로 뻗는 가지·오른쪽으로 뻗는 가지가 가운데에서 엇갈려 지나감. 층 밑동 줄은 화면 양끝에서 위로 올라감(ARCH, 둥근 지붕 → 아래 양 모서리는 마루)
+//   위층이 아래층 밑동을 덮고(비늘처럼) 그 끝 바로 밖(빛 반대쪽 = 화면 아래)에 그늘. 층마다 명도를 번갈아(lum: 밝·어·밝·어·밝), 가지 자리도 층마다 반 칸 엇갈림
+//   v = 가운데에서 그 층이 차지하는 세로 몫(몸통 → 아랫단). 길이는 v와 각으로 셈(tierLayout)
 // 한 가지 안에서는 줄기 쪽 등마루가 밝고 가장자리·밑동이 어둡다(색 단계 + 면 방향 + ao). 층 사이 틈으로는 더 어두운 뒤 가지(bmid)가 보인다.
 // 빛 방향은 기본 화면과 같게 왼쪽 위(엔진). 색 단계는 기본 화면 솔잎(NEEDLE·FROST·MIDN)만 씀
 // z는 한 바이트(1/255) 넘게 떨어뜨림(등마루는 0.004 앞). 맨 위층 등마루 = 기본 화면 솔잎(.50)과 같은 바이트 → 경계에서 이어 그린 가지가 이김(나중에 그림)
-const TIERS_B = [{ reach: 0.46, z: 0.506 }, { reach: 0.64, z: 0.518 }, { reach: 0.82, z: 0.530 }, { reach: 1.0, z: 0.542 }];
-/** @typedef {{ t: number, th: number, r0: number, r1: number, w: number, seed: number, z: number, deep?: boolean }} Frond */
-/** 층마다 가지 자리 (씨앗 고정). 둘레를 고르게 나누고 조금씩 흔듦, 길이도 들쭉날쭉 → 층 가장자리가 물결 모양 @returns {Frond[]} */
+const TIERS_B = [
+  { ang: 90, v: 0.31, z: 0.506, lum: 0.12 },
+  { ang: 70, v: 0.28, z: 0.518, lum: -0.10 },
+  { ang: 40, v: 0.24, z: 0.530, lum: 0.09 },
+  { ang: 20, v: 0.18, z: 0.542, lum: -0.10 },
+  { ang: 0, v: 0.14, z: 0.554, lum: 0.06 },
+];
+const ARCH = 0.6;
+/** 뒤 가지(bmid) 층 번호 */
+const DEEP = 5;
+/** @typedef {{ t: number, ax: number, ay: number, dx: number, dy: number, droop: number, w: number, lm: number, seed: number, z: number, lum: number, k?: number, frost?: number, deep?: boolean }} Frond */
+/** 층마다 길이·깃털 반폭·처짐·가운데 밑동 줄. 맨 위층 밑동은 화면 위 밖(기본 화면 아래 끝에서 이어 내려옴), 다음 층부터는 위층 끝 안쪽에 밑동이 숨게 차례로 쌓음 */
+function tierLayout() {
+  const S = SPOT, Dh = S.hemY + 6 * K;
+  let y = -6 * K;
+  return TIERS_B.map((T, t) => {
+    const a = T.ang * Math.PI / 180, sa = Math.sin(a), ca = Math.cos(a);
+    const w = (t < 2 ? 15 : 17) * K, droop = [0, 2, 4, 6, 7][t] * K;
+    const L = sa > 0.05 ? clamp((T.v * Dh - droop) / sa, 40 * K, 150 * K) : 125 * K;
+    const out = { ...T, a, sa, ca, w, droop, L, y0: y };
+    y += L * sa + droop + w * ca * 0.8 - 10 * K;
+    return out;
+  });
+}
+/** 층마다 가지 자리 (씨앗 고정). 왼쪽으로 뻗는 가지·오른쪽으로 뻗는 가지 두 무리가 가운데에서 서로 겹쳐 지나감(교차, 가운데 틈 없음).
+ * 화면 너비를 고르게 나누고 조금씩 흔듦, 길이도 들쭉날쭉 → 층 끝이 물결 모양 @returns {Frond[]} */
 function fronds() {
   const S = SPOT, R = rng(PORT ? 8181 : 8080), out = /** @type {Frond[]} */ ([]);
-  TIERS_B.forEach((T, t) => {
-    const arc = Math.PI * T.reach * S.rx, n = Math.max(7, Math.round(arc / (60 * K)));
-    for (let i = 0; i < n; i++) {
-      const th = (-0.05 + 1.1 * (i + 0.5 + (R() - 0.5) * 0.45) / n) * Math.PI, reach = T.reach * (0.92 + 0.13 * R());
-      out.push({ t, th, r0: Math.max(0.05, reach - (t ? 0.36 : 0.42)), r1: reach, w: (0.62 + 0.14 * R()) * arc / n, seed: 600 + t * 50 + i, z: T.z });
+  tierLayout().forEach((T, t) => {
+    const sp = (t ? 26 : 20) * K / (0.25 + 0.75 * T.sa), rows = T.sa < 0.2 ? 2 : 1, ov = Math.max(10 * K, 0.6 * T.L * T.ca);
+    for (const side of [-1, 1]) for (let row = 0; row < rows; row++) {
+      // 이 무리의 밑동 범위: 뻗는 쪽 화면 끝 밖 … 가운데를 ov만큼 넘어 반대쪽
+      const xa = side > 0 ? S.cx - ov : -8 - T.L * T.ca, xb = side > 0 ? W + 8 + T.L * T.ca : S.cx + ov;
+      const n = Math.ceil((xb - xa) / sp), ph = ((t % 2) + row) * 0.5 + (side > 0 ? 0.25 : 0);
+      const c0 = 0.5 * T.L * T.ca + 8 * K;
+      for (let i = 0; i < n; i++) for (const half of [0, 0.5]) {
+        // 가운데 가까이 밑동을 둔 가지는 더 곧게 드리움 (앞 가운데 가지는 보는 쪽으로 뻗어 화면에선 아래로): 두 무리가 갈라지는 곳에 빈 세모가 안 생김.
+        // 각이 바뀌는 곳은 끝이 벌어지므로 가지를 두 배로 (반 칸 사이에 하나 더)
+        const x = xa + (i + half + ph + (R() - 0.5) * 0.6) * sp;
+        if (half && Math.abs(x - S.cx) > c0 * 1.4) continue;
+        const u = clamp((x - S.cx) / (W / 2), -1, 1), L = T.L * (t ? 0.85 + 0.25 * R() : 0.75 + 0.4 * R());
+        const y = T.y0 * (1 - ARCH * u * u) + (rows > 1 ? (row - 0.5) * T.w * 0.9 : 0) + (t ? (R() - 0.5) * 3 * K : R() * 22 * K);   // 맨 위층은 밑동을 들쭉날쭉 (경계가 일자로 안 보이게)
+        // 곧게 세운 만큼 짧게 (세로로 차지하는 폭은 그 층 그대로)
+        const f = Math.pow(clamp(1 - Math.abs(x - S.cx) / c0), 1.5), a = T.a + (Math.PI / 2 - T.a) * f;
+        const La = Math.min(L, Math.max(L * T.sa, 1.6 * T.w) / Math.max(0.05, Math.sin(a)));
+        out.push({ t, ax: x, ay: y, dx: side * La * Math.cos(a), dy: La * Math.sin(a), droop: T.droop, w: T.w * (0.85 + 0.3 * R()), lm: 1,
+          seed: 600 + t * 300 + (side > 0 ? 1000 : 0) + row * 150 + i * 2 + (half ? 1 : 0), z: T.z, lum: T.lum - 0.02 * t,
+          k: (t ? 0.82 : 0.9) + 0.18 * R() });
+      }
     }
   });
   return out;
 }
-/** 뒤 가지 (bmid): 층 사이 틈을 메우는 어두운 가지 (트리 속 그늘) @returns {Frond[]} */
+/** 뒤 가지 (bmid): 층 사이 틈을 메우는 어두운 가지 (트리 속 그늘), 몸통에서 바닥 쪽으로 펼침 @returns {Frond[]} */
 function deepFronds() {
-  const S = SPOT, R = rng(PORT ? 8282 : 8383), out = /** @type {Frond[]} */ ([]);
-  const arc = Math.PI * 0.86 * S.rx, n = Math.max(9, Math.round(arc / (44 * K)));
+  const S = SPOT, ry = S.hemY - S.trunkY, R = rng(PORT ? 8282 : 8383), out = /** @type {Frond[]} */ ([]);
+  const q = clamp(ry / S.rx, 0.5, 1), arc = Math.PI * 0.86 * S.rx, n = Math.max(9, Math.round(arc / (44 * K)));
   for (let i = 0; i < n; i++) {
-    const th = (-0.05 + 1.1 * (i + R()) / n) * Math.PI;
-    out.push({ t: 4, th, r0: 0.04, r1: 0.8 + 0.1 * R(), w: 0.7 * arc / n, seed: 900 + i, z: ZB.mid, deep: true });
+    const th = (-0.05 + 1.1 * (i + R()) / n) * Math.PI, r1 = 0.62 + 0.1 * R(), ct = Math.cos(th), st = Math.sin(th);
+    out.push({ t: DEEP, ax: S.cx + S.rx * 0.04 * ct, ay: S.trunkY + ry * 0.04 * st, dx: S.rx * (r1 - 0.04) * ct, dy: ry * (r1 - 0.04) * st,
+      droop: 16 * K, w: 0.7 * arc / n, lm: Math.hypot(st, q * ct), seed: 900 + i, z: ZB.mid, lum: 0, k: 0.95, deep: true });
   }
   return out;
 }
 /**
- * 가지 하나를 도트로 (그리기 전 단계: emit으로 넘김). 세계 = 위에서 본 바닥 평면(r: 몸통 0 … 아랫단 끝 1, l: 줄기 옆 도트) → 화면은
- * hemAt 타원(옆으로 가는 가지는 옆 폭이 눌림, q) + 끝으로 갈수록 처짐
+ * 가지 하나를 도트로 (그리기 전 단계: emit으로 넘김). 줄기 = 밑동 (ax, ay)에서 (dx, dy)만큼 + 끝으로 갈수록 처짐(droop).
+ * v-1.17 (사용자 "솔잎의 모양은 1.5버전이 나은거 같아 그걸로 해줘"): 솔잎 모양은 기본 화면(v1.5 트리) tree.js paintBranch와 같은 셈.
+ * 병솔처럼 줄기 둘레로 솔잎이 빽빽이(한 걸음 1.2도트마다 4개, 줄기 방향에서 앞쪽으로 비스듬히), 끝은 별처럼 퍼진 다발, 줄기 옆 곁가지 끝엔 둥근 다발.
+ * 색 짝·길이·휨·면 방향·가림(ao)도 같고, 다른 것은 깊이(층마다 z, 앞·뒤 솔잎은 한 바이트씩)와 층 명도(lum: 색 단계를 그만큼 밝게·어둡게, 소수 몫은 도트마다 섞음)뿐.
+ * 뒤 가지(deep)는 기본 화면 뒤 가지(mid)와 같은 셈(MIDN, 3개, 1.6도트)
  * @param {Frond} fr @param {(x:number,y:number,c:number,nx:number,ny:number,ao:number,z:number)=>void} emit
  */
 function frond(fr, emit) {
-  const S = SPOT, ry = S.hemY - S.trunkY, R = rng(fr.seed * 131 + 7), deep = !!fr.deep;
-  const q = clamp(ry / S.rx, 0.5, 1), ct = Math.cos(fr.th), st = Math.sin(fr.th), D = (4 + 4 * Math.min(fr.t, 3)) * K;
-  const G = deep ? MIDN : NEEDLE, top = G.length - 1;
-  const lx = -st, ly = ct * q, lm = Math.hypot(lx, ly), ux = lx / lm, uy = ly / lm;          // 옆 방향 (화면, 단위)
+  const R = rng(fr.seed * 977), mid = !!fr.deep, k = fr.k ?? 1;
+  const G = mid ? MIDN : NEEDLE, top = G.length - 1, RB = 24 * k;                   // RB: 병솔 반지름(도트)
+  const lumF = fr.lum * top;                                                          // 층 명도 (색 단계 몫)
+  const zf = fr.z - (mid ? 0 : 0.004), zb = fr.z + (mid ? 0 : 0.004);                // 앞 솔잎 · 뒤 솔잎·줄기 (한 바이트씩)
   /** 줄기 위 점 (s 0 … 1) @param {number} s */
-  const P = (s) => { const r = fr.r0 + (fr.r1 - fr.r0) * s; return [S.cx + S.rx * r * ct, S.trunkY + ry * r * st + D * s * s]; };
-  const [ax, ay] = P(0), [bx, by] = P(1), Ls = Math.max(8, Math.hypot(bx - ax, by - ay));
-  /** 솔잎 한 가닥 @param {number} x0 @param {number} y0 @param {number} dx @param {number} dy @param {number} len @param {number} a 줄기에서 옆으로 떨어진 정도(-1 … 1) @param {number} s @param {number} sb 곁가지 위 자리 @param {boolean} frostOk */
-  const needle = (x0, y0, dx, dy, len, a, s, sb, frostOk) => {
-    const fz = !deep && frostOk && R() < (0.1 + 0.5 * Math.max(0, s - 0.55)) * (0.4 + sb);
-    for (let k = 0; k < len; k++) {
-      const g = k / Math.max(1, len - 1), aa = Math.abs(a);
-      let L = 0.26 + 0.3 * (1 - aa) + 0.16 * sb + 0.12 * s + 0.16 * g + 0.12 * (R() - 0.5) - 0.05 * Math.min(fr.t, 3);
-      if (deep) L = 0.15 + 0.35 * (1 - aa) + 0.2 * g + 0.15 * (R() - 0.5);
-      const c = fz && g > 0.55 ? FROST[Math.min(2, Math.floor(R() * 3))] : G[clamp(Math.round(L * top), 0, top)];
-      const ao = deep ? 40 : Math.round(110 * Math.pow(clamp(1 - s / 0.5), 1.5) + 45 * clamp((aa - 0.55) / 0.45));
-      emit(x0 + dx * k, y0 + dy * k, c, ux * a * 0.6 + (bx - ax) / Ls * 0.12 * s, uy * a * 0.6 + (by - ay) / Ls * 0.12 * s, ao, fr.z - (deep ? 0 : 0.004 * (1 - aa)));
+  const P = (s) => [fr.ax + fr.dx * s, fr.ay + fr.dy * s + fr.droop * s * s];
+  /** 줄기 위 걸음 (s, 자리, 방향) @param {number} step */
+  const walkP = (step) => {
+    const N = 64, pts = []; let total = 0; const acc = [0];
+    for (let i = 1; i <= N; i++) { const [x0, y0] = P((i - 1) / N), [x1, y1] = P(i / N); total += Math.hypot(x1 - x0, y1 - y0); acc.push(total); }
+    for (let d = 0, i = 1; d <= total; d += step) {
+      while (i < N && acc[i] < d) i++;
+      const f = acc[i] > acc[i - 1] ? (d - acc[i - 1]) / (acc[i] - acc[i - 1]) : 0, s = (i - 1 + f) / N;
+      const [x0, y0] = P((i - 1) / N), [x1, y1] = P(i / N), L = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const [x, y] = P(s);
+      pts.push({ x, y, tx: (x1 - x0) / L, ty: (y1 - y0) / L, s: total ? d / total : 0 });
+    }
+    return { pts, total };
+  };
+  /** 색 단계 + 층 명도 @param {number} i */
+  const lit = (i) => G[clamp(i + (mid ? 0 : Math.floor(lumF + R())), 0, top)];
+  /** 솔잎 한 가닥 (tree.js paintBranch nd와 같음) */
+  const nd = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ dx, /** @type {number} */ dy, /** @type {number} */ len, /** @type {number} */ bend, /** @type {number[]} */ ramp, /** @type {number} */ tip, /** @type {number} */ z, /** @type {number} */ ao) => {
+    const px = -ay, py = ax, c0 = lit(ramp[0]), c1 = lit(ramp[1]);
+    for (let s = 0; s < len; s++) {
+      const f = s / len, x = x0 + dx * s + px * bend * f * f * 3, y = y0 + dy * s + py * bend * f * f * 3;
+      const a = clamp(((x - x0) * px + (y - y0) * py) / RB, -1, 1);
+      const c = f < 0.18 ? c0 : f < 0.8 || !tip ? c1 : tip;
+      emit(x, y, c, px * a * 0.8 + ax * 0.15 * f, py * a * 0.8 + ay * 0.15 * f - 0.1, Math.round(ao * (1 - 0.6 * Math.abs(a))), z);
     }
   };
-  let next = 3 + 3 * R(), side = R() < 0.5 ? -1 : 1;
-  const gap = deep ? 7 : 5.2, nl = deep ? 5 : 3, step = deep ? 2 : 1;
-  for (let d = 0; d <= Ls; d += 1) {
-    const s = d / Ls, [x, y] = P(s), [x2, y2] = P(Math.min(1, s + 1 / Ls)), [x1, y1] = P(Math.max(0, s - 1 / Ls));
-    const tl = Math.hypot(x2 - x1, y2 - y1) || 1, tx = (x2 - x1) / tl, ty = (y2 - y1) / tl;
-    // 줄기 + 줄기 솔잎 (양옆, 앞으로 비스듬히)
-    emit(x, y, deep ? G[0] : hash(Math.round(d), fr.seed) > 0.8 ? TWIG[1] : G[1], 0, 0, deep ? 50 : 70, fr.z + 0.001);
-    if (d % step === 0) for (const sd of [-1, 1]) {
-      const b = 1.05, nxv = tx * Math.cos(b) + sd * ux * Math.sin(b) * lm, nyv = ty * Math.cos(b) + sd * uy * Math.sin(b) * lm, nm = Math.hypot(nxv, nyv) || 1;
-      needle(x, y, nxv / nm, nyv / nm, Math.round(nl + 2 + 2 * R()), sd * 0.15, s, 0, false);
+  const ramps = mid ? [[0, 1], [1, 2], [1, 3], [0, 2], [2, 4]] : [[1, 3], [2, 4], [3, 5], [2, 5], [3, 6], [1, 4]];
+  const front = 0.15, frostP = fr.frost ?? 0;
+  const { pts, total } = walkP(mid ? 1.6 : 1.2);
+  for (const p of pts) {
+    const tipEnd = sstep(0.85, 1, p.s);
+    for (let j = 0; j < (mid ? 3 : 4); j++) {
+      const side = R() < 0.5 ? -1 : 1, th = (0.35 + 1.05 * R()) * side;
+      const phi = R() * TAU, fwd = Math.sin(phi);
+      const ca = Math.cos(th), sa = Math.sin(th), dx = p.tx * ca - p.ty * sa, dy = p.tx * sa + p.ty * ca;
+      const len = Math.round((15 + 13 * R()) * k * (0.45 + 0.55 * Math.abs(Math.cos(phi))) * (1 - 0.35 * tipEnd) * (mid ? 1.05 : 1));
+      if (len < 3) continue;
+      const ramp = ramps[Math.floor(R() * ramps.length)];
+      const frost = !mid && frostP && R() < frostP * (0.3 + 0.7 * p.s) ? FROST[Math.floor(R() * 3)] : 0;
+      const z = mid ? fr.z : fwd > 0.55 && R() < front * 2 ? zf : fwd > -0.2 ? fr.z : zb;
+      nd(p.x, p.y, p.tx, p.ty, dx, dy, len, (R() - 0.4) * 0.8, ramp, frost, z, mid ? 0 : fwd < 0 ? 150 : 40);
     }
-    // 곁가지: 번갈아 양옆, 끝으로 갈수록 짧음 (깃털 모양: 밑동 좁고 40 %쯤 가장 넓고 끝이 뾰족)
-    if (d >= next && s < 0.97) {
-      next = d + gap * (0.8 + 0.4 * R()); side = -side;
-      const prof = Math.min(1, 1.25 * Math.sin(Math.PI * (0.08 + 0.92 * s))) * (1 - 0.2 * s), al = 0.95 + 0.2 * R();
-      const vx = tx * Math.cos(al) + side * ux * Math.sin(al) * lm, vy = ty * Math.cos(al) + side * uy * Math.sin(al) * lm, vm = Math.hypot(vx, vy) || 1;
-      const Lb = Math.max(3, fr.w * prof / Math.sin(al) * (0.85 + 0.3 * R()));
-      for (let u = 0; u < Lb; u += step) {
-        const sb = u / Lb, bxp = x + vx / vm * u, byp = y + vy / vm * u, a = side * clamp(u * Math.sin(al) / fr.w);
-        emit(bxp, byp, G[deep ? 0 : 2], ux * a * 0.6, uy * a * 0.6, deep ? 45 : Math.round(60 * clamp(1 - s / 0.5)), fr.z - (deep ? 0 : 0.004 * (1 - Math.abs(a))));
-        for (const s2 of [-1, 1]) {
-          const b2 = 0.9, wx = vx / vm * Math.cos(b2) - s2 * vy / vm * Math.sin(b2), wy = vy / vm * Math.cos(b2) + s2 * vx / vm * Math.sin(b2);
-          needle(bxp, byp, wx, wy, Math.round(nl * (1 - 0.35 * sb) + R() * 2), a, s, sb, sb > 0.6);
-        }
+  }
+  // 줄기 (2도트, 속 주황 갈색이 군데군데) — 앞 솔잎보다 뒤
+  for (const p of walkP(1).pts) {
+    if (p.s > 0.94) continue;
+    const px = -p.ty, py = p.tx;
+    for (const w of [0, 1]) {
+      const c = mid ? G[0] : hash(Math.round(p.s * 400), fr.seed) > 0.7 ? TWIG[2] : w ? TWIG[0] : TWIG[1];
+      emit(p.x + px * w, p.y + py * w, c, px * (w ? 0.5 : -0.5), py * (w ? 0.5 : -0.5), 0, zb);
+    }
+  }
+  // 끝 다발: 별처럼 퍼진 솔잎
+  const [ex, ey] = P(1), [qx, qy] = P(0.9), el = Math.hypot(ex - qx, ey - qy) || 1, tx = (ex - qx) / el, ty = (ey - qy) / el;
+  const nTip = mid ? 34 : 58;
+  for (let j = 0; j < nTip; j++) {
+    const ang = (j / (nTip - 1) - 0.5) * 3.0 + (R() - 0.5) * 0.12, ca = Math.cos(ang), sa = Math.sin(ang);
+    const dx = tx * ca - ty * sa, dy = tx * sa + ty * ca, len = Math.round((14 + 11 * R()) * k * (1 - 0.3 * Math.abs(ang) / 1.5));
+    const ramp = ramps[Math.floor(R() * ramps.length)];
+    const frost = !mid && frostP && R() < frostP ? FROST[1 + Math.floor(R() * 2)] : 0;
+    nd(ex - tx * 5, ey - ty * 5, tx, ty, dx, dy, len, 0, ramp, frost, mid ? fr.z : R() < 0.4 ? zf : fr.z, 0);
+  }
+  // 곁가지 다발: 줄기 양옆 짧은 곁가지 끝에 둥글게 퍼진 솔잎 덩어리 (앞 가지 80도트마다, 뒤 가지 120도트마다)
+  const all = walkP(1).pts, every = mid ? 120 : 80;
+  for (let at = every * (0.55 + 0.3 * R()); at < total - 30; at += every * (0.8 + 0.4 * R())) {
+    const p = all[Math.min(all.length - 1, Math.floor(at))], side = R() < 0.5 ? -1 : 1, off = RB * (0.55 + 0.25 * R());
+    const ang = side * (0.9 + 0.35 * R()), ca = Math.cos(ang), sa = Math.sin(ang);
+    const ux = p.tx * ca - p.ty * sa, uy = p.tx * sa + p.ty * ca, cx = p.x + ux * off, cy = p.y + uy * off;
+    for (let s = 0; s < off; s++) emit(p.x + ux * s, p.y + uy * s, mid ? G[0] : TWIG[s % 3 ? 0 : 1], -uy * 0.4, ux * 0.4, 0, zb);
+    const n = mid ? 30 : 46, rr = (10 + 6 * R()) * k;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * TAU + (R() - 0.5) * 0.25, dx = Math.cos(a), dy = Math.sin(a);
+      const len = Math.round(rr * (0.65 + 0.45 * R())), ramp = ramps[Math.floor(R() * ramps.length)];
+      const frost = !mid && frostP && R() < frostP * 0.7 ? FROST[1 + Math.floor(R() * 2)] : 0;
+      const z = mid ? fr.z : dy < 0.2 && R() < 0.45 ? zf : fr.z, c0 = lit(ramp[0]), c1 = lit(ramp[1]);
+      for (let s = 1; s < len; s++) {
+        const f = s / len, c = f < 0.2 ? c0 : f < 0.82 || !frost ? c1 : frost;
+        emit(cx + dx * s, cy + dy * s, c, dx * (0.25 + 0.6 * f), dy * (0.25 + 0.6 * f) - 0.1, mid ? 0 : dy > 0.3 ? 90 : 0, z);
       }
     }
   }
-  // 끝 다발 (부채꼴로 퍼짐, 끝이 하얀 솔잎이 섞임)
-  const [ex, ey] = P(1), [px0, py0] = P(0.97), el = Math.hypot(ex - px0, ey - py0) || 1, etx = (ex - px0) / el, ety = (ey - py0) / el;
-  for (let j = 0; j < (deep ? 6 : 11); j++) {
-    const ang = (j / (deep ? 5 : 10) - 0.5) * 1.9, ca = Math.cos(ang), sa = Math.sin(ang);
-    needle(ex, ey, etx * ca - ety * sa, etx * sa + ety * ca, Math.round((deep ? 6 : 5) + 2 * R()), ang / 1.9, 1, 1, true);
-  }
 }
+/** @param {number} a @param {number} b @param {number} x */
+const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** 트리 속 바닥 (bmid 맨 뒤): 둥근 지붕 안을 짙은 솔잎 그늘로 채움 → 가지 사이 틈이 검은 구멍이 아니라 깊은 그늘로 읽힘 @param {PixelBuf} mid */
 function paintCarpet(mid) {
   const S = SPOT, ry = S.hemY - S.trunkY;
@@ -171,21 +257,23 @@ function paintFronds(play, mid) {
       X = g(X); Y = g(Y); C = g(C); NX = g(NX); NY = g(NY); AO = g(AO); Z = g(Z); T = g(T);
     }
     X[n] = x; Y[n] = y; C[n] = c; NX[n] = nx; NY[n] = ny; AO[n] = Math.min(255, ao); Z[n] = z; T[n] = t; n++;
-    if (t < 4 && t < cov[y * W + x]) cov[y * W + x] = t;
+    if (t < DEEP && t < cov[y * W + x]) cov[y * W + x] = t;
   });
-  for (const fr of deepFronds()) frond(fr, collect(4));
+  for (const fr of deepFronds()) frond(fr, collect(DEEP));
   for (const fr of fronds()) frond(fr, collect(fr.t));
-  const SH = [[0, -2, 50], [-1, -4, 42], [-1, -6, 34], [-2, -8, 26], [-2, -11, 18]];   // 위층 그늘: 화면 위쪽(빛 쪽)을 보고 위층이 있으면 어둡게
+  const SH = [[0, -2, 55], [-1, -4, 46], [-1, -7, 38], [-2, -10, 30], [-2, -13, 22], [-3, -16, 14]];   // 위층 그늘: 화면 위쪽(빛 쪽)을 보고 위층이 있으면 어둡게
   // 위 화면과 이어지는 맨 윗줄 가까이는 위쪽 트리 그늘 속: 아래로 갈수록 밝아짐 (위 화면 아랫단의 어두운 띠와 이음매가 덜 끊겨 보이게)
-  const topR = Math.round(48 * K);
+  const topR = Math.round(36 * K);
   play.brush({ occ: 0, emis: 0, mat: null }); mid.brush({ occ: 0, emis: 0, mat: null });
   for (let i = 0; i < n; i++) {
     const x = X[i], y = Y[i], t = T[i];
-    let ao = AO[i] + (y < topR ? Math.round(95 * (1 - y / topR) ** 1.5) : 0);
+    const dk = y < topR ? (1 - y / topR) ** 1.5 : 0;
+    let ao = AO[i] + Math.round(110 * dk), c = C[i];
     for (const [ox, oy, w] of SH) { const xx = x + ox, yy = y + oy; if (xx >= 0 && yy >= 0 && xx < W && cov[yy * W + xx] < t) ao += w; }
-    const pb = t === 4 ? mid : play;
+    if (dk > 0.1) { const k = NEEDLE.indexOf(c); if (k > 0) c = NEEDLE[Math.max(0, k - Math.round(3 * dk))]; }   // 색도 몇 단계 어둡게 (같은 솔잎 색 안에서)
+    const pb = t === DEEP ? mid : play;
     pb.brush({ nx: clamp(NX[i], -1, 1), ny: clamp(NY[i], -1, 1), z: Z[i], ao: Math.min(230, ao) });
-    pb.put(x, y, C[i]);
+    pb.put(x, y, c);
   }
   play.brush({ ao: 0 }); mid.brush({ ao: 0 });
   return n;
@@ -216,29 +304,20 @@ function herring(x, y) {
   return { id: 0, along: 0.5, across: 0.5 };
 }
 
-/** 뒤 층: 둥근 지붕 바깥 = 헤링본 마루 (+ 트리 받침 천, 가지 그늘·상자 그늘·가장자리 어둑함은 ao). 안쪽은 paintTreeBelow가 그린 트리 속 그대로 @param {PixelBuf} pb */
+/** 뒤 층: 둥근 지붕 바깥 = 헤링본 마루 (가지 그늘·상자 그늘·가장자리 어둑함은 ao. v-1.17: 트리 받침 천은 뺌 — 솔잎과 마루만). 안쪽은 paintTreeBelow가 그린 트리 속 그대로 @param {PixelBuf} pb */
 function paintFloor(pb) {
   const S = SPOT, ry = S.hemY - S.trunkY, m = pb.needMat();
-  const baseY = S.hemY - Math.round(55 * K), baseRx = Math.round(70 * K * (PORT ? 1 : 1.3)), baseRy = Math.round(22 * K);   // 받침 (가지 끝 사이로 조금 보임)
   pb.brush({ z: ZB.back - 0.01, occ: 0, ztest: false, emis: 0, nx: 0, ny: 0 });
   for (let y = 0; y < pb.h; y++) for (let x = 0; x < W; x++) {
     const dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / ry, e = dx * dx + dy * dy, edge = edgeAt(Math.atan2(dy, dx));
-    const bx = (x - S.cx) / baseRx, by = (y - baseY) / baseRy, eb = bx * bx + by * by;
-    let c, ao = 0;
-    if (eb < 1) {                                                                    // 받침: 짙은 갈색 천, 가장자리로 둥글게
-      c = FELT[eb > 0.8 ? 0 : hash(x >> 1, y) > 0.6 ? 2 : 1];
-      pb.brush({ nx: bx * 0.4, ny: by * 0.4 });
-      ao = 90;
-    } else if (e < edge) continue;                                                   // 트리 속
-    else {
-      const h = herring(x, y), base = OAK[Math.floor(hash(h.id & 0xffff, 13) * OAK.length)];
-      const g = hash(h.id & 0xffff, Math.floor(h.across * 7) + 3), wob = Math.sin(h.along * 9 + g * 6) * 0.5 + 0.5;   // 나뭇결: 널 따라 가는 가는 줄
-      const gapX = h.across * HB.w, gapY = h.along * HB.w * HB.n;
-      c = gapX < 0.9 || gapY < 0.9 ? OAK_GAP : g > 0.82 && wob > 0.4 ? mix(base, OAK_DARK, 0.3) : g < 0.12 ? mix(base, OAK_LIT, 0.25) : base;
-      pb.brush({ nx: 0, ny: (hash(h.id & 0xffff, 5) - 0.5) * 0.12 });
-      const far = clamp(((x - S.cx) / (W * 0.62)) ** 2 + ((y - H * 0.72) / (H * 0.75)) ** 2 - 0.3);   // 화면 끝으로 갈수록 어둑 (빛은 트리 전구에서)
-      ao = Math.round(Math.max(clamp((edge + 0.45 - e) / 0.45) * 150, far * 130));  // 가지 그늘 + 가장자리
-    }
+    if (e < edge) continue;                                                          // 트리 속
+    const h = herring(x, y), base = OAK[Math.floor(hash(h.id & 0xffff, 13) * OAK.length)];
+    const g = hash(h.id & 0xffff, Math.floor(h.across * 7) + 3), wob = Math.sin(h.along * 9 + g * 6) * 0.5 + 0.5;   // 나뭇결: 널 따라 가는 가는 줄
+    const gapX = h.across * HB.w, gapY = h.along * HB.w * HB.n;
+    const c = gapX < 0.9 || gapY < 0.9 ? OAK_GAP : g > 0.82 && wob > 0.4 ? mix(base, OAK_DARK, 0.3) : g < 0.12 ? mix(base, OAK_LIT, 0.25) : base;
+    pb.brush({ nx: 0, ny: (hash(h.id & 0xffff, 5) - 0.5) * 0.12 });
+    const far = clamp(((x - S.cx) / (W * 0.62)) ** 2 + ((y - H * 0.72) / (H * 0.75)) ** 2 - 0.3);   // 화면 끝으로 갈수록 어둑 (빛은 트리 전구에서)
+    const ao = Math.round(Math.max(clamp((edge + 0.45 - e) / 0.45) * 150, far * 130));  // 가지 그늘 + 가장자리
     pb.put(x, y, c);
     if (ao) m[(y * W + x) * 2 + 1] = Math.max(m[(y * W + x) * 2 + 1], Math.min(255, ao));
   }
@@ -254,134 +333,73 @@ function paintFloor(pb) {
   }
 }
 
-/** 전구 줄 둘: 아랫단 가지 위 두 고리(0.5 · 0.84)를 따라 처짐, 22~30도트마다 전구. 줄은 솔잎 색에 묻힘(사진처럼 불빛만 보이게)
- * @param {PixelBuf} pb */
-function paintWire(pb) {
-  const R = rng(5151), bulbs = /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]);
-  let n = 0;
-  // 줄 깊이 (v-1.16): 고리가 놓인 층 바로 위 → 그 위층 가지 끝이 덮는 곳에선 줄이 가지 속으로 숨음 (전구는 늘 보임)
-  for (const [ring, hooks, wz] of [[0.5, PORT ? 4 : 5, 0.512], [0.84, PORT ? 6 : 8, 0.536]]) {
-    const pts = [];
-    for (let a = 0.03; a <= 0.97; a += 0.0015) {
-      const [x, y] = hemAt(a * Math.PI, ring);
-      pts.push([x, y + 6 * Math.abs(Math.sin(a * hooks * Math.PI))]);               // 가지에 걸린 곳 사이로 처짐
-    }
-    pb.brush({ occ: 0, mat: null, emis: 0 });
-    let acc = 0;
-    for (let k = 1; k < pts.length; k++) {
-      const [x, y] = pts[k], [qx, qy] = pts[k - 1], L = Math.hypot(x - qx, y - qy) || 1, tx = (x - qx) / L, ty = (y - qy) / L;
-      if (x < 0 || x >= W || y < 18 || y >= pb.h) continue;
-      px(pb, x, y, 0x101a0e, -ty * 0.5, tx * 0.5 - 0.3, wz);
-      acc += L;
-      if (acc < 22 + (n % 3) * 4) continue;
-      acc = 0; n++;
-      const side = n % 2 ? -1 : 1, tilt = (R() - 0.5) * 0.9;
-      const dx0 = -ty * side, dy0 = tx * side, dx = dx0 * Math.cos(tilt) - dy0 * Math.sin(tilt), dy = dx0 * Math.sin(tilt) + dy0 * Math.cos(tilt);
-      const cx = x + dx * 3.6, cy = y + dy * 3.6;
-      if (cx < 3 || cx > W - 4 || cy < 3 || cy > pb.h - 4) continue;
-      pb.brush({ emis: 0 });
-      px(pb, x + dx * 0.6, y + dy * 0.6, 0x1e2a18, dx * 0.5, dy * 0.5, ZB.bulb + 0.002);
-      const cand = [];
-      for (let yy = Math.floor(cy - 3); yy <= cy + 3; yy++) for (let xx = Math.floor(cx - 3); xx <= cx + 3; xx++) {
-        const ux = xx + 0.5 - cx, uy = yy + 0.5 - cy, a = ux * dx + uy * dy, b = -ux * dy + uy * dx;
-        if ((a / 2.4) ** 2 + (b / 1.6) ** 2 <= 1) cand.push([xx, yy, (a / 2.4) ** 2 + (b / 1.6) ** 2]);
-      }
-      cand.sort((p, q) => p[2] - q[2]);
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      cand.forEach(([xx, yy], j) => {
-        const core = j < 2;
-        pb.brush({ emis: core ? BULB.emisCore : BULB.emisBody });
-        px(pb, xx, yy, core ? BULB.core : BULB.body, 0, 0, ZB.bulb);
-        x0 = Math.min(x0, xx); y0 = Math.min(y0, yy); x1 = Math.max(x1, xx); y1 = Math.max(y1, yy);
-      });
-      if (cand.length) bulbs.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tier: n % 2, cx, cy });
-    }
-  }
-  pb.brush({ emis: 0 });
-  return bulbs;
-}
-
-/** 작은 볼 (v-1.16: 기본 화면 볼과 같은 재질·색 BALL_C — 금·구리는 유광(왼쪽 위 밝음, 작은 창 반사), 샴페인·주황은 무광). 위에 금 뚜껑
- * @param {PixelBuf} pb @param {number} x @param {number} y @param {number} r @param {'gold'|'copper'|'champagne'|'orange'} kind */
-function paintBall(pb, x, y, r, kind) {
-  const C = BALL_C[kind], glossy = C.kind === 'glossy';
-  pb.brush({ occ: 0, mat: glossy ? { receive: 0.8, gloss: 0.08 } : { receive: 1, gloss: 0 }, emis: 0, ao: 0 });
-  for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r); xx <= x + r; xx++) {
-    const nx = (xx + 0.5 - x) / r, ny = (yy + 0.5 - y) / r, d2 = nx * nx + ny * ny;
-    if (d2 > 1) continue;
-    let c = C.base, e = 0;
-    if (glossy) {
-      const d = nx * 0.55 + ny * 0.83;
-      c = d < -0.55 ? C.hi : d < 0.12 ? C.base : d < 0.6 ? mix(C.base, C.lo, 0.5) : C.lo;
-      if (d2 > 0.88 && d > -0.3) c = mix(c, C.lo, 0.55);
-      const wx = (nx + 0.4) / 0.22, wy = (ny + 0.46) / 0.15;
-      if (wx * wx + wy * wy <= 1) { c = mix(C.hi, 0xfff2d8, 0.6); e = 46; }
-    }
-    pb.brush({ emis: e });
-    px(pb, xx, yy, c, nx * 0.98, ny * 0.98, ZB.ball - 0.02 * Math.sqrt(1 - d2));
-  }
-  pb.brush({ emis: 0, mat: { receive: 0.9, gloss: 0.6 } });
-  const cw = Math.max(2, Math.round(r * 0.3)), top = Math.round(y - r) - 1;           // 금 뚜껑 (2줄)
-  for (let k = -cw; k <= cw; k++) { px(pb, x + k, top, k % 2 ? 0xa8883c : 0xb89848, k / cw * 0.6, -0.5, ZB.cap); px(pb, x + k, top + 1, 0x6a5226, k / cw * 0.6, 0, ZB.cap); }
-  px(pb, x, top - 1, 0x9a8a60, 0, -0.7, ZB.cap);
-  pb.brush({ mat: null });
-}
-
-/** 새틴 나비 리본 (고리 둘 + 가운데 매듭 + 아래로 늘어진 꼬리 둘). 상자 위의 큰 리본과 트리의 작은 리본에 같이 씀
- * @param {PixelBuf} pb @param {number} cx @param {number} cy @param {number} s 고리 한쪽 너비(도트) @param {number} z */
+/**
+ * 새틴 나비 리본 (v-1.17 사용자 "리본도 좀 정교하게"): 꼬리 둘(상자 윗면에 눕고 중간에 한 번 꼬여 뒷면이 보임, 끝은 V로 잘림) →
+ * 고리 둘(매듭 쪽은 오므라들고 바깥은 부풂, 겉면 위쪽에 광택 줄, 안쪽 구멍엔 고리 안쪽 면이 어둡게, 매듭에서 퍼지는 주름) → 매듭(감아 묶은 띠: 공 대신 네모난 매듭, 위아래 주름).
+ * 그린 도트를 모아 그 오른쪽 아래(빛 반대쪽) 포장지에 리본 그늘(ao)을 깔아 상자 위에 떠 있는 두께가 보이게
+ * @param {PixelBuf} pb @param {number} cx @param {number} cy @param {number} s 고리 한쪽 너비(도트) @param {number} z
+ */
 function paintBow(pb, cx, cy, s, z) {
-  const lw = s, lh = s * 0.44, tail = s * 1.3, tw = Math.max(2, s * 0.2);
-  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.06 }, emis: 0, ao: 0 });
-  // 꼬리 (먼저: 고리·매듭이 덮음). 매듭에서 아래 바깥으로, 끝은 V로 잘림
+  const lh = s * 0.5, tail = s * 1.3, tw = Math.max(2, s * 0.2), drawn = new Set(), m = pb.needMat();
+  /** @param {number} x @param {number} y @param {number} c @param {number} nx @param {number} ny @param {number} zz */
+  const put = (x, y, c, nx, ny, zz) => { x = Math.round(x); y = Math.round(y); px(pb, x, y, c, nx, ny, zz); drawn.add(y * W + x); };
+  pb.brush({ occ: 0, mat: { receive: 1, gloss: 0.1 }, emis: 0, ao: 0 });
+  // 꼬리 (먼저: 고리·매듭이 덮음). 매듭 아래에서 앞(화면 아래)으로 벌어지며 눕고, 0.42 … 0.56 사이에서 꼬여 뒷면(어두움)이 좁게 보임
   for (const sd of [-1, 1]) {
-    const ang = Math.PI / 2 + sd * 0.55, ex = Math.cos(ang), ey = Math.sin(ang);
+    const ang = Math.PI / 2 + sd * 0.5, ex = Math.cos(ang), ey = Math.sin(ang);
     for (let k = 0; k <= tail; k += 0.5) {
-      const w = tw * (1 - 0.15 * k / tail), qx = cx + ex * k + sd * 1.5, qy = cy + 2 + ey * k;
+      const g = k / tail, twist = clamp(1 - Math.abs(g - 0.49) / 0.09), back = g > 0.49 && g < 0.56;
+      const w = tw * (1 - 0.12 * g) * (1 - 0.65 * twist), bend = Math.sin(g * Math.PI) * sd * s * 0.08;
+      const qx = cx + ex * k + sd * 1.5 + bend * -ey, qy = cy + 2 + ey * k + bend * ex;
       for (let a = -w; a <= w; a += 0.5) {
-        const vcut = k > tail - w * 1.2 && Math.abs(a) < (k - (tail - w * 1.2)) * 0.9;   // 끝 V자
-        if (vcut) continue;
-        const q = a / w, c = Math.abs(q) > 0.75 ? SATIN.lo : (q * sd < -0.2 ? SATIN.hi : SATIN.mid);
-        px(pb, qx - ey * a, qy + ex * a, c, sd * 0.3 + q * 0.3, 0.2, z + 0.002);
+        if (g > 1 - (tw * 1.1) / tail && Math.abs(a) < (k - (tail - tw * 1.1)) * 0.95) continue;   // 끝 V자
+        const q = a / Math.max(0.5, w), edge = Math.abs(q) > 0.72;
+        const c = back ? (edge ? SATIN.dark : SATIN.lo) : edge ? (q * sd > 0 ? SATIN.dark : SATIN.lo) : q * sd < -0.15 ? SATIN.hi : SATIN.mid;
+        put(qx - ey * a, qy + ex * a, c, sd * 0.3 + q * 0.3, back ? 0.5 : 0.15, z + 0.003);
       }
     }
   }
-  // 고리 둘: 매듭에서 옆 위로 기운 타원 띠, 안쪽(접힌 뒷면)은 어둡게
+  // 고리 둘: 매듭에서 옆 위로 기운 고리. 매듭 쪽(uu → 0)은 높이가 오므라들고 바깥 끝은 둥글게 부풂
   for (const sd of [-1, 1]) {
-    const ox = cx + sd * lw * 0.6, oy = cy - lh * 0.35, rot = sd * -0.22, ca = Math.cos(rot), sa = Math.sin(rot);
-    for (let y = Math.floor(oy - lh - 2); y <= oy + lh + 2; y++) for (let x = Math.floor(ox - lw - 2); x <= ox + lw + 2; x++) {
-      const qx = x + 0.5 - ox, qy = y + 0.5 - oy, u = (qx * ca + qy * sa) / lw, v = (-qx * sa + qy * ca) / lh, d = u * u + v * v;
-      if (d > 1 || (sd < 0 ? x > cx : x < cx)) continue;
-      // 고리 안쪽(접힌 뒷면)은 바깥 끝 쪽에 납작한 어둠, 위 테는 밝고 아래 테는 어둡게, 매듭 쪽으로 주름
-      const hole = (u * sd - 0.12) ** 2 / 0.3 + (v + 0.05) ** 2 / 0.12 < 1 && u * sd > -0.2;
-      let c = hole ? SATIN.dark : d > 0.8 ? (v < 0 ? SATIN.mid : SATIN.lo) : v < -0.25 ? SATIN.hi : v < 0.4 ? SATIN.mid : SATIN.lo;
-      if (!hole && Math.abs(u * sd + 0.55) < 0.07) c = SATIN.lo;                       // 매듭 쪽 주름
-      px(pb, x, y, c, hole ? -u * 0.5 : u * 0.6, hole ? -0.4 : v * 0.7 - 0.25, z - (hole ? 0 : 0.002));
+    const ox = cx + sd * s * 0.58, oy = cy - lh * 0.32, rot = sd * -0.24, ca = Math.cos(rot), sa = Math.sin(rot);
+    for (let y = Math.floor(oy - lh - 3); y <= oy + lh + 3; y++) for (let x = Math.floor(ox - s - 3); x <= ox + s + 3; x++) {
+      if (sd < 0 ? x > cx : x < cx) continue;
+      const qx = x + 0.5 - ox, qy = y + 0.5 - oy, u = (qx * ca + qy * sa) / s, uu = (u * sd + 1) / 2;   // uu 0 = 매듭 쪽, 1 = 바깥 끝
+      const pinch = 0.42 + 0.58 * Math.sin(Math.PI / 2 * clamp(uu / 0.55)), v = (-qx * sa + qy * ca) / (lh * pinch), d = u * u + v * v;
+      if (d > 1) continue;
+      // 구멍 (고리 안쪽 면): 바깥 끝 가까이 가운데 조금 아래, 좁은 틈. 위 테만 한 줄 덜 어둡게
+      const hu = (uu - 0.64) / 0.2, hv = (v - 0.08) / 0.24, hole = hu * hu + hv * hv < 1;
+      let c, nx = u * sd * 0.6, ny = v * 0.7 - 0.25, zz = z - 0.002;
+      if (hole) { c = hv < -0.55 ? SATIN.lo : SATIN.dark; nx = -u * sd * 0.5; ny = -0.4; zz = z; }
+      else {
+        c = d > 0.82 ? (v < 0 ? SATIN.mid : SATIN.lo) : v < -0.3 ? SATIN.hi : v < 0.42 ? SATIN.mid : SATIN.lo;
+        if (v > -0.62 && v < -0.44 && uu > 0.18 && uu < 0.86) c = SATIN.shine;                     // 광택 줄 (겉면 위쪽, 고리 따라)
+        if (uu < 0.34 && (Math.abs(v - 0.34) < 0.08 || Math.abs(v + 0.1) < 0.07)) c = SATIN.lo;       // 매듭에서 퍼지는 주름 둘
+        if (hu * hu + hv * hv < 1.6 && hv > 0.5) c = SATIN.lo;                                        // 구멍 아래 테 (안으로 말려 들어가는 그늘)
+      }
+      put(x, y, c, nx, ny, zz);
     }
   }
-  // 매듭
-  const kr = Math.max(2, Math.round(s * 0.28));
-  for (let y = cy - kr; y <= cy + kr; y++) for (let x = cx - kr; x <= cx + kr; x++) {
-    const u = (x - cx) / (kr + 0.5), v = (y - cy) / (kr + 0.5);
-    if (u * u + v * v > 1) continue;
-    px(pb, x, y, u * u + v * v > 0.6 ? SATIN.lo : v < 0 ? SATIN.hi : SATIN.mid, u * 0.5, v * 0.5 - 0.2, z - 0.004);
+  // 매듭: 고리 둘을 감아 묶은 짧은 띠 (둥근 모서리 네모). 왼쪽 밝고 오른쪽 어둡게, 위·아래 끝은 주름 줄, 가운데 세로로 살짝 패임
+  const kw = Math.max(3, Math.round(s * 0.24)), kh = Math.max(3, Math.round(lh * 0.62));
+  for (let y = cy - kh; y <= cy + kh; y++) for (let x = cx - kw; x <= cx + kw; x++) {
+    const u = (x - cx) / (kw + 0.5), v = (y - cy) / (kh + 0.5);
+    if (u * u * u * u + v * v * v * v > 1) continue;
+    let c = u < -0.35 ? SATIN.hi : u < 0.4 ? SATIN.mid : SATIN.lo;
+    if (Math.abs(v) > 0.72) c = SATIN.lo;
+    if (Math.abs(u - 0.05) < 0.14 && Math.abs(v) < 0.55) c = SATIN.lo;
+    if (u < -0.35 && u > -0.62 && Math.abs(v) < 0.5) c = SATIN.shine;
+    put(x, y, c, u * 0.55, v * 0.45 - 0.2, z - 0.005);
+  }
+  // 리본 그늘: 그린 도트의 오른쪽 아래(빛 반대쪽)에 포장지가 있으면 ao
+  for (const i of drawn) {
+    const x = i % W, y = (i - x) / W;
+    for (const [ox, oy, v] of [[2, 3, 150], [1, 2, 110], [3, 5, 80]]) {
+      const xx = x + ox, yy = y + oy, j = yy * W + xx;
+      if (xx < W && yy < pb.h && !drawn.has(j) && pb.has(xx, yy) && v > m[j * 2 + 1]) m[j * 2 + 1] = v;
+    }
   }
   pb.brush({ mat: null });
-}
-
-/** 장식 자리 (씨앗 고정): 둥근 지붕 안에 서로 떨어지게. v-1.16: 기본 화면에 있는 장식만 (볼 4색 각 3 · 솔방울 3 · 캔디케인 3 · 눈송이 2) */
-function placeOrn() {
-  const R = rng(PORT ? 7272 : 7171), out = /** @type {{kind:string,x:number,y:number}[]} */ ([]);
-  const kinds = ['gold', 'cone', 'copper', 'champagne', 'orange', 'cane', 'gold', 'flake', 'copper', 'cone', 'orange', 'champagne', 'cane', 'gold', 'cone', 'copper', 'orange', 'flake', 'champagne', 'cane'];
-  const minD = PORT ? 40 : 38;
-  let tries = 0, ki = 0;
-  while (ki < kinds.length && tries < 6000) {
-    tries++;
-    const th = (0.04 + 0.92 * R()) * Math.PI, f = 0.24 + 0.68 * Math.sqrt(R()), [x, y] = hemAt(th, f);
-    if (x < 12 || x > W - 12 || y < 24 || y > SPOT.hemY - 8) continue;
-    if (out.some((o) => Math.hypot(o.x - x, (o.y - y) * 1.2) < minD)) continue;
-    out.push({ kind: kinds[ki++], x, y });
-  }
-  return out;
 }
 
 /** 선물 상자: 위에서 비스듬히 본 마름모 윗면 + 왼·오른 옆면. 크림색 포장지에 금 눈송이, 빨간 새틴 리본 십자(옆면으로 이어 내려감), 큰 나비 매듭
@@ -417,9 +435,12 @@ function paintGift(pb) {
     const nx = face === 'left' ? -0.45 : face === 'right' ? 0.45 : 0, ny = face === 'top' ? -0.35 : 0.35;
     let c;
     if (ra < RW) {
-      const q = along / RW;                                                          // −1 … 1 (리본 너비 방향)
-      c = Math.abs(q) > 0.78 ? SATIN.lo : face === 'right' ? SATIN.mid : q < -0.1 && q > -0.55 ? SATIN.hi : SATIN.mid;
-      if (face === 'right' && Math.abs(q) < 0.3) c = SATIN.hi;
+      // v-1.17: 띠 = 가장자리 접힘(한쪽 어둡게) · 광택 줄 · 넓은 면. 윗면 앞 모서리·옆면 위 끝에서는 모서리를 넘어 꺾이는 곳이 밝음
+      const q = along / RW, rim = face === 'top' ? Math.max(a, b) > 1 - 1.6 / Math.min(lenU, lenV) : b < 1.4 / side;   // −1 … 1 (리본 너비 방향)
+      if (face === 'top') c = q > 0.8 ? SATIN.dark : q < -0.82 ? SATIN.lo : q > -0.62 && q < -0.4 ? SATIN.shine : q < -0.15 ? SATIN.hi : SATIN.mid;
+      else if (face === 'left') c = q > 0.78 ? SATIN.dark : q < -0.8 ? SATIN.lo : q > -0.5 && q < -0.15 ? SATIN.hi : SATIN.mid;
+      else c = Math.abs(q) > 0.78 ? SATIN.dark : q > -0.3 && q < 0.1 ? SATIN.mid : SATIN.lo;
+      if (rim && Math.abs(q) < 0.78) c = face === 'right' ? SATIN.mid : SATIN.shine;
       px(pb, x, y, c, nx + q * 0.25, ny, z - 0.001);
       continue;
     }
@@ -432,6 +453,8 @@ function paintGift(pb) {
     if (face !== 'top' && (b > 1 - 1 / side || (face === 'left' && a > 1 - 0.8 / lenLF) || (face === 'right' && a < 0.8 / lenFR))) c = PAPER.edge;
     if ((face === 'left' && a < 0.8 / lenLF) || (face === 'right' && a > 1 - 0.8 / lenFR)) c = PAPER.edge;
     if (face === 'top' && (a < 0.9 / lenU || b < 0.9 / lenV)) c = mix(c, PAPER.edge, 0.45);
+    // 띠 두께 그늘: 띠 바로 오른쪽(빛 반대쪽) 한 줄 (v-1.17)
+    if (ra < RW + 1.3 / (face === 'top' ? Math.min(lenU, lenV) : face === 'left' ? lenLF : lenFR) && along > 0) c = mix(c, PAPER.edge, 0.4);
     px(pb, x, y, c, nx, ny, z);
   }
   // 큰 나비 매듭 (윗면 가운데)
@@ -442,37 +465,23 @@ function paintGift(pb) {
 
 /**
  * 아래 장면을 굽는다 (기본 화면 굽기와 별개, 카드판에서 한 번)
- * @returns {{ layers: any[], bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number}[], spot: typeof SPOT, dots: number, ms: number }}
+ * @returns {{ layers: any[], bulbs: {x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[], lights: {x:number,y:number,tier:number,i?:number,r?:number}[], spot: typeof SPOT, dots: number, ms: number }}
  */
 export function bakeBelow() {
   const t0 = performance.now();
   const back = new PixelBuf(W, H), mid = new PixelBuf(W, H), play = new PixelBuf(W, H);
   paintCarpet(mid);
   const dots = paintFronds(play, mid);                      // 가지 층 (먼저: 경계에서 이어 그린 가지가 같은 깊이에선 이김)
-  paintTreeBelow(back, mid, play, SPOT.trunkY + Math.round(30 * K), Math.round(26 * K));   // 경계에서 이어지는 트리 (위 몇십 줄만, 끝은 성기게)
+  // 경계에서 이어지는 트리 (v-1.17: 가지는 맨 위 몇 줄만, 끝은 성기게). 경계에 걸친 기본 화면 볼(가로 화면 주황)은 맨 위 솔잎 층(90°) 뒤로 숨김:
+  // 내려가는 동안 볼 아래가 칼로 자른 듯 끊겨 보이지 않고 늘어진 솔잎 뒤로 들어감 (아래 장면 장식은 없음)
+  paintTreeBelow(back, mid, play, SPOT.trunkY, Math.round(14 * K), 0.1);
   paintFloor(back);
-  const bulbs = paintWire(play);
-  const sz = PORT ? 0.95 : 1, glints = /** @type {any[]} */ ([]);
-  for (const o of placeOrn()) {
-    const x = Math.round(o.x), y = Math.round(o.y);
-    if (o.kind === 'cone') paintCone(play, { x, y: y - 9, len: Math.round(17 * sz), wid: Math.round(12 * sz), frost: false, thread: 3 });
-    else if (o.kind === 'cane') paintCane(play, { x, y: y - 10, len: Math.round(20 * sz), rc: 4, hw: 2, dir: hash(x, 5) < 0.5 ? -1 : 1, tilt: (hash(x, 6) - 0.5) * 0.5 });
-    else if (o.kind === 'flake') paintFlake(play, { x, y, r: Math.round(10 * sz), rot: hash(x, 7) * 1.0, hook: 4 }, bulbs, glints, null);
-    else paintBall(play, x, y, Math.round((10 + hash(x, 3) * 2) * sz), /** @type {'gold'|'copper'|'champagne'|'orange'} */ (o.kind));
-  }
   paintGift(play);
-  // 점 조명: 전구 줄을 따라 고르게 (세계 좌표). 줄은 전구처럼 번갈아
-  /** @type {{x:number,y:number,tier:number}[]} */ const lights = [];
-  const nL = PORT ? 4 : 5;
-  const low = bulbs.filter((u) => u.cy > SPOT.hemY * 0.55);                        // 아래 고리 전구 (마루에 가까움)
-  for (let i = 0; i < nL && low.length; i++) {
-    const want = (i + 0.5) / nL * W;
-    let best = low[0];
-    for (const u of low) if (Math.abs(u.cx - want) < Math.abs(best.cx - want)) best = u;
-    if (!lights.some((l) => Math.abs(l.x - best.cx) < 20)) lights.push({ x: best.cx, y: best.cy + H + 3, tier: best.tier });
-  }
+  // 점 조명 (v-1.17: 장식·전구 줄을 다 뺐으니 깜빡이는 전구 빛도 없음): 트리 속 전구 빛이 아랫단 밑으로 새어 마루에 번진 것만 (늘 켜짐, 부드럽게)
+  /** @type {{x:number,y:number,tier:number,i?:number,r?:number}[]} */ const lights = [];
+  for (const f of PORT ? [0.22, 0.78] : [0.2, 0.8]) lights.push({ x: Math.round(W * f), y: SPOT.hemY - Math.round(6 * K) + H, tier: -1, i: 0.3, r: 90 });
   // 산타가 내려설 곳·상자 둘레에 퍼진 따뜻한 빛 (전구 빛이 마루에 고인 것, 심 없는 부드러운 빛)
   lights.push({ x: SPOT.landX + 40, y: SPOT.landY - 30 + H, tier: -1 });
   const layers = [back.toLayer('bback', ZB.back, [1, 1], 0, H), mid.toLayer('bmid', ZB.mid, [1, 1], 0, H), play.toLayer('bplay', 0.45, [1, 1], 0, H)];
-  return { layers, bulbs, lights, spot: SPOT, dots, ms: performance.now() - t0 };
+  return { layers, bulbs: /** @type {{x:number,y:number,w:number,h:number,tier:number,cx:number,cy:number}[]} */ ([]), lights, spot: SPOT, dots, ms: performance.now() - t0 };
 }

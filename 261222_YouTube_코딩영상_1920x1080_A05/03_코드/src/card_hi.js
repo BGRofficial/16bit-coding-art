@@ -53,7 +53,7 @@ export function createHi({ app, view, reduce, ctl, addLayers, swing }) {
     if (below) return below;
     below = bakeBelow();
     addLayers(below.layers);
-    bulbSw = createEmitterSwitch(app.renderer, below.layers[2], below.bulbs, { steps: 6, off: 0x6a5a2c, start: 1 });
+    if (below.bulbs.length) bulbSw = createEmitterSwitch(app.renderer, below.layers[2], below.bulbs, { steps: 6, off: 0x6a5a2c, start: 1 });   // v-1.17: 아래 장면엔 전구 없음
     return below;
   }
   /** 보이는 그림 범위 (화면 도트, 카메라 0 기준): card_santa.js visible()과 같은 셈 */
@@ -201,10 +201,10 @@ export function createHi({ app, view, reduce, ctl, addLayers, swing }) {
       // 아래 장면 전구·점 조명 (보일 때만)
       if (below && cy > 0) {
         const tau = ctl.sec / T, lv = [tierLevel(0, tau), tierLevel(1, tau)], bl = below.bulbs;
-        bulbSw.setAll((/** @type {number} */ j) => lv[bl[j].tier]);
+        if (bulbSw) bulbSw.setAll((/** @type {number} */ j) => lv[bl[j].tier]);
         for (const l of below.lights) {
           if (l.y < cy - 40 || l.y > cy + H + (l.tier < 0 ? 60 : 40)) continue;
-          if (l.tier < 0) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.5, radius: 120, kind: 'point', soft: true, aspect: 0.55, gi: 0.2, name: 'b-pool' });   // 마루에 고인 빛
+          if (l.tier < 0) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: l.i ?? 0.5, radius: l.r ?? 120, kind: 'point', soft: true, aspect: 0.55, gi: 0.2, name: `b-pool${Math.round(l.x)}` });   // 마루에 고인 빛
           else r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * lv[l.tier], radius: 64, kind: 'point', gi: 0.3, name: `b${Math.round(l.x)}` });
         }
       }
