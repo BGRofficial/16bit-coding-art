@@ -1,16 +1,19 @@
 // @ts-check
 // A05 크리스마스 카드판의 인트로: 검은 화면 → 눈 내리는 밤하늘이 서서히 밝아짐(별이 하나씩 돋고 눈이 세 겹으로 내림, 아래는 쌓인 눈)
-// → 트리 아이콘(사용자가 준 트리 그림을 48줄로 줄여 다시 찍은 것)이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡임
-// → 트리를 누르면 트리가 0.5초 페이드 아웃 → 금박 손글씨 Merry / Christmas가 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃
-// → 밤하늘이 사라지며 기본 화면(트리 그림)으로 (v-1.8. v-1.5~1.7은 밤하늘 대신 종이 질감, 글씨는 직접 그린 대문자).
+// → 금박 손글씨 Merry / Christmas가 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃
+// → 트리 아이콘(사용자가 준 트리 그림을 48줄로 줄여 다시 찍은 것)이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡이며 누르기를 기다림
+// → 트리를 누르면 장식 점이 다 켜지고 트리 한가운데로 들어감(도트가 커지는 확대, 가까이 갈수록 솔잎 결이 보임, 장식 점·눈이 옆으로 지나감)
+// → 화면이 다 솔잎이 되면 솔잎 사이가 가운데부터 벌어지며 기본 화면(볼 오너먼트 트리)이 드러남
+// (v-1.9. v-1.6~1.8은 트리 먼저 → 누르면 글씨 → 밤하늘이 흐려지며 기본 화면, v-1.5~1.7은 밤하늘 대신 종이 질감).
 // 그림은 도트 하나 = 기기 픽셀 k개(정수)인 작은 캔버스에 직접 찍고 CSS로 키운다(image-rendering: pixelated). 엔진(pixelcore)은 쓰지 않는다.
 // 모든 그림은 시각 t(초)의 함수: 같은 t면 같은 그림(캡처·시험용 ?introt=). 눈송이도 상태 없이 t로 자리를 셈.
 import { clamp, hash, rng, mix } from './period.js';
 
 /** 카드판 버전. 카드 화면(card.html·card.js·card_intro.js, 카드에서 보이는 그림)을 고칠 때만 올린다(v-1.5 → v-1.6 …). 기본 트리 판(v1.x)만 고치면 그대로.
  * v-1.7: 휴대폰 세로면 기본 화면이 세로로 다시 짠 트리 그림(tree.js *_PORT, 가로 그림은 그대로)
- * v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨(Norican), 트리 아이콘 64 → 48줄 */
-export const CARD_VERSION = 'v-1.8';
+ * v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨(Norican), 트리 아이콘 64 → 48줄
+ * v-1.9: 순서가 글씨 → 트리, 트리를 누르면 트리 안으로 들어간 뒤 솔잎 사이로 기본 화면(볼 오너먼트) */
+export const CARD_VERSION = 'v-1.9';
 
 // ---- 트리 아이콘 (48줄): 사용자 그림(투명 바탕)의 불투명 부분을 48줄로 줄여 반을 넘게 덮은 칸 + 장식 구멍은 메움.
 // '#' 초록, '=' 흰 띠(원본의 가는 흰 줄, 줄인 띠 몫이 위아래보다 큰 칸 1도트), '*' 별(작아서 뭉개지므로 손으로 찍음), '.' 빈칸
@@ -106,19 +109,23 @@ export const TL = {
   sky: [0.5, 2.6],            // 밤하늘이 검정에서 밝아지는 동안
   stars: [0.8, 2.8],          // 별이 하나씩 돋는 동안
   snow: [0.9, 2.4],           // 눈이 짙어지는 동안
-  icon: 3.0,                  // 트리 아이콘 페이드 인 시작 (FADE초)
-  ready: 3.5,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
-  star: 3.5, blink: 3.8,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
-  hint: 6.0,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
+  text: 2.3,                  // 금박 손글씨 페이드 인 시작 (FADE초)
+  shine: 3.0,                 // 글씨에 반짝 띠가 한 번 지나감 (1초)
+  textOut: 4.5,               // 글씨 페이드 아웃 (FADE초)
+  icon: 5.0,                  // 그다음 트리 아이콘 페이드 인 (FADE초)
+  ready: 5.5,                 // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
+  star: 5.5, blink: 5.8,      // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
+  hint: 8.0,                  // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
   // ↓ 누른 뒤 지난 초(enter) 기준
-  iconOut: 0,                 // 트리 아이콘 페이드 아웃 (장식 점은 다 켜진 채)
-  text: 0.5,                  // 그다음 금박 손글씨 페이드 인
-  shine: 1.1,                 // 글씨에 반짝 띠가 한 번 지나감 (1초)
-  textOut: 2.6,               // 글씨 페이드 아웃
-  skyOut: 3.1,                // 밤하늘이 FADE초에 걸쳐 투명해지며 아래 기본 화면 (card.js)
-  enter: 3.6,                 // 누른 뒤 인트로가 다 사라지는 때
+  zoom: 1.2,                  // 0 → zoom: 장식 점이 다 켜진 채 트리 한가운데로 들어감(천천히 → 빠르게). 끝엔 화면이 다 솔잎
+  open: 0.8,                  // 그다음 이만큼: 조금 더 다가가며 솔잎 사이가 가운데부터 벌어지고 아래 기본 화면(볼 오너먼트 트리)이 드러남
+  enter: 2.0,                 // 누른 뒤 인트로가 다 사라지는 때 (= zoom + open)
 };
 export const BLINK = { half: 1.2, fade: 0.18 };   // 장식 점: 한 무리가 켜져 있는 시간, 바뀌는 페이드
+/** 들어가는 곳: 트리 한가운데(아이콘 칸 좌표) 둘레 r칸 안은 초록뿐(흰 띠·장식 점 없음, 48줄 그림에서 가장 넓은 곳) → 끝까지 들어가면 화면이 다 초록 */
+export const FOCUS = { x: 16.5, y: 26.5, r: 2.4 };
+/** 확대할 때 솔잎 결: 아이콘 한 칸을 D로 나눈 비스듬한 가는 획(솔잎)이 z0배부터 나타남 (멀리선 안 보이고 가까이 갈수록 더 잘게) */
+const DETAIL = [{ D: 3, z0: 2, seed: 61 }, { D: 12, z0: 8, seed: 62 }, { D: 48, z0: 32, seed: 63 }];
 
 /** 0~1 → 0~1 부드럽게 */
 const ease = (/** @type {number} */ x) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -134,6 +141,11 @@ const unrle = (s) => s.replace(/(\d+)(\D)/g, (_, n, ch) => ch.repeat(Number(n)))
 function vnoise1(x, seed) {
   const xi = Math.floor(x), f = x - xi, u = f * f * (3 - 2 * f);
   return hash(xi, seed) * (1 - u) + hash(xi + 1, seed) * u;
+}
+/** 값 잡음 (둘레 n칸으로 감김: x와 x+n이 같음 — 각도용) @param {number} x @param {number} n @param {number} seed */
+function vnoiseW(x, n, seed) {
+  const xi = Math.floor(x), f = x - xi, u = f * f * (3 - 2 * f);
+  return hash(((xi % n) + n) % n, seed) * (1 - u) + hash((((xi + 1) % n) + n) % n, seed) * u;
 }
 
 /**
@@ -221,38 +233,93 @@ export function createPainter(lw, lh) {
   const tx = Math.round((lw - TREE.w) / 2), ty = Math.max(2, Math.round((lh - TREE.h) / 2 - lh * 0.04));
   const kindAt = (/** @type {number} */ x, /** @type {number} */ y) => (x < 0 || y < 0 || x >= TREE.w || y >= TREE.h ? '.' : TREE_ROWS[y][x]);
   const treeBox = { x0: tx - 4, y0: ty - 4, x1: tx + TREE.w + 4, y1: ty + TREE.h + 4, cx: tx + TREE.w / 2, cy: ty + TREE.h * 0.55 };
+  // 아이콘 칸 그림(위에 별 빛줄기 몫 PAD줄): 칸마다 색·불투명도, 초록 칸은 초록 단계(확대할 때 솔잎 결·그늘을 이 단계에서 더함, 아니면 −1)
+  const PAD = 4, GW = TREE.w, GH = TREE.h + PAD;
+  const cellC = new Int32Array(GW * GH), cellA = new Float32Array(GW * GH), cellG = new Int8Array(GW * GH);
+  // ---- 들어가기: 화면 가운데, 끝 배율(초록뿐인 둘레가 화면 대각선 반을 넉넉히 덮게) ----
+  const cx = lw / 2, cy = lh / 2, Rd = Math.hypot(cx, cy);
+  const ZMAX = (Rd / FOCUS.r) * 1.12;
+  /** @type {Uint32Array | null} */ let inside = null;            // 끝까지 들어간 장면 (늘 같아서 한 번만 그려 둠)
+  // 확대 곡선: 천천히 시작해 빨라지고, 끝에서도 멈추지 않음(솔잎이 벌어지는 동안 그 빠르기로 조금 더 다가가다 서서히 멈춤)
+  const zoomU = (/** @type {number} */ x) => 0.5 * x * x * (3 - 2 * x) + 0.5 * x * x;
+  const RATE = Math.log(ZMAX) / TL.zoom, TAU = 0.22;                 // 끝 무렵 배율이 늘어나는 빠르기(로그/초, zoomU'(1) = 1) · 그 뒤 줄어드는 시간
 
-  /** 글자(a)·트리 아이콘(b)이 보이는 몫(0~1): 아이콘 0.5초 페이드 인 → (누르면) 아이콘 0.5초 페이드 아웃 → 글자 0.5초 페이드 인 → 머묾 → 글자 0.5초 페이드 아웃
-   * @param {number} t @param {number} enter */
-  function alphas(t, enter) {
-    const b = ease((t - TL.icon) / FADE);
-    if (enter < 0) return { a: 0, b };
-    return { a: ease((enter - TL.text) / FADE) * (1 - ease((enter - TL.textOut) / FADE)), b: b * (1 - ease((enter - TL.iconOut) / FADE)) };
+  /** 글자(a)·트리 아이콘(b)이 보이는 몫(0~1): 글자 0.5초 페이드 인 → 머묾 → 글자 0.5초 페이드 아웃 → 아이콘 0.5초 페이드 인 (누른 뒤엔 사라지지 않고 확대)
+   * @param {number} t */
+  function alphas(t) {
+    return { a: ease((t - TL.text) / FADE) * (1 - ease((t - TL.textOut) / FADE)), b: ease((t - TL.icon) / FADE) };
+  }
+  /** 누른 뒤 enter초의 카메라: 배율 z(1 → ZMAX, 곱으로 늘어 같은 빠르기로 다가가는 느낌), 들어가는 곳의 화면 자리(sx, sy: 아이콘 자리 → 화면 가운데),
+   * dk = 안쪽 그늘(끝 무렵 초록이 한 단계 어두워짐), nearA = 가까운 눈이 보이는 몫(옆으로 날아가며 사라짐)
+   * @param {number} enter @param {boolean} reduce */
+  function cam(enter, reduce) {
+    const s0x = tx + FOCUS.x, s0y = ty + FOCUS.y;
+    if (enter < 0 || reduce) return { z: 1, sx: s0x, sy: s0y, dk: 0, nearA: 1 };
+    const x = clamp(enter / TL.zoom), u = zoomU(x), p = ease(x / 0.85);
+    return { z: ZMAX ** u, sx: s0x + (cx - s0x) * p, sy: s0y + (cy - s0y) * p, dk: ease((x - 0.55) / 0.45), nearA: 1 - ease((x - 0.3) / 0.4) };
   }
 
   /**
-   * t초의 그림을 buf(Uint32, lw×lh, ABGR)에 찍는다
-   * @param {Uint32Array} buf @param {number} t @param {{ enter: number, full?: boolean }} st enter: 누른 뒤 지난 초 (−1 = 아직) · full: 밤하늘이 처음부터 다 밝음 (기본 화면에서 돌아왔을 때)
+   * t초의 그림을 buf(Uint32, lw×lh, ABGR)에 찍는다. 누른 뒤 솔잎 사이가 벌어지는 동안은 벌어진 곳이 투명(알파 0)이라 아래 기본 화면이 보임
+   * @param {Uint32Array} buf @param {number} t
+   * @param {{ enter: number, full?: boolean, reduce?: boolean }} st enter: 누른 뒤 지난 초 (−1 = 아직) · full: 밤하늘이 처음부터 다 밝음 (기본 화면에서 돌아왔을 때) · reduce: 움직임 줄이기(확대 없이 점점이 사라짐)
    */
   function draw(buf, t, st) {
-    const enter = st.enter, { a, b } = alphas(t, enter);
+    const enter = st.enter, reduce = !!st.reduce;
+    if (enter < TL.zoom) { scene(buf, t, st, cam(enter, reduce)); return; }
+    const p = ease((enter - TL.zoom) / TL.open);
+    if (reduce) {                                                   // 움직임 줄이기: 확대 없이 점점이 사라짐
+      scene(buf, t, st, cam(enter, true));
+      for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) if (bay(x, y) < p) buf[y * lw + x] = 0;
+      return;
+    }
+    // 다 들어간 뒤: 그 장면을 s배로 조금 더 키우며(다가가던 빠르기가 TAU초에 걸쳐 줄어듦) 솔잎 사이가 화면 가운데부터 벌어짐
+    // (가장자리는 솔잎 끝처럼 들쭉날쭉, 벌어진 둘레는 어두운 그늘)
+    if (!inside) { inside = new Uint32Array(N); scene(inside, TL.ready, { enter: TL.zoom, full: true }, cam(TL.zoom, false)); }
+    const s = Math.exp(RATE * TAU * (1 - Math.exp(-(enter - TL.zoom) / TAU)));
+    for (let y = 0; y < lh; y++) {
+      const row = clamp(Math.floor(cy + (y + 0.5 - cy) / s), 0, lh - 1) * lw;
+      for (let x = 0; x < lw; x++) buf[y * lw + x] = inside[row + clamp(Math.floor(cx + (x + 0.5 - cx) / s), 0, lw - 1)];
+    }
+    const R1 = clamp((enter - TL.zoom) / TL.open) ** 0.8 * 1.3 - 0.06;   // 벌어진 반지름(화면 대각선 반 = 1): 처음에 조금 빠르게, 1.24면 가장 먼 구석(솔잎 끝 몫 포함)까지 다 벌어짐
+    const rim = 0.035, dark = rgba(GREEN[0]), jagK = clamp(R1 / 0.35, 0.3, 1);   // 처음 작은 구멍은 솔잎 끝을 덜 삐죽하게(별 모양 방지)
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy) / Rd;
+      if (d > R1 + rim + 0.01) continue;                            // 아직 덮인 곳 (빠른 길)
+      if (d + 0.17 < R1) { buf[y * lw + x] = 0; continue; }         // 이미 다 벌어진 곳 (빠른 길)
+      const ang = (Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1;
+      const n1 = vnoiseW(ang * 40, 40, 71), n2 = vnoiseW(ang * 130, 130, 72);
+      const v = d + (0.11 * n1 * n1 + 0.05 * n2) * jagK + (bay(x, y) - 0.5) * 0.02;   // 솔잎 끝이 안쪽으로 삐죽
+      const i = y * lw + x;
+      if (v < R1) buf[i] = 0;
+      else if (v < R1 + rim) buf[i] = dark;
+    }
+  }
+
+  /** 누르기 전·들어가는 동안의 장면 @param {Uint32Array} buf @param {number} t @param {{ enter: number, full?: boolean }} st @param {ReturnType<typeof cam>} c */
+  function scene(buf, t, st, c) {
+    const enter = st.enter, { a, b } = alphas(t);
     const rev = st.full ? 1 : ease((t - TL.sky[0]) / (TL.sky[1] - TL.sky[0]));
     const snowA = st.full ? 1 : ease((t - TL.snow[0]) / (TL.snow[1] - TL.snow[0]));
-    const all = enter >= 0 ? 1 : 0;
+    const all = enter >= 0 ? 1 : 0, z = c.z;
+    /** 아이콘 칸 좌표 → 화면 (z = 1이면 원래 자리와 같음) */
+    const SX = (/** @type {number} */ ix) => c.sx + (ix - FOCUS.x) * z, SY = (/** @type {number} */ iy) => c.sy + (iy - FOCUS.y) * z;
     // 1) 바탕: 다 밝으면 그대로 복사, 밝아지는 중이면 바이어로 흔들며 어둡게
     if (rev >= 1) buf.set(full);
     else for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
       const i = y * lw + x, f = clamp((y >= groundY[x] ? rev * rev : rev) + (bay(x, y) - 0.5) * 0.14);   // 쌓인 눈은 조금 늦게
       buf[i] = f <= 0 ? 0xff000000 : rgba(dim(abgr2rgb(full[i]), f));
     }
-    // 2) 트리 뒤 따뜻한 빛 (아이콘과 같이, 누르기 전엔 숨 쉬듯, 누르면 잠깐 밝게)
+    // 2) 트리 뒤 따뜻한 빛 (아이콘과 같이, 누르기 전엔 숨 쉬듯, 누르면 잠깐 밝게. 들어갈 때는 트리와 같이 커짐)
     const hintK = t > TL.hint && enter < 0 ? 0.5 - 0.5 * Math.cos(((t - TL.hint) / 2.4) * Math.PI * 2) : 0;
-    const glowK = (0.42 + 0.30 * hintK + 0.45 * all * ease(enter / 0.3)) * b * rev;
+    // (들어가는 동안엔 처음 0.3초쯤 지나 서서히 꺼짐: 트리가 화면을 덮어 가므로 — 전체 화면을 칠하는 일을 줄임)
+    const glowK = (0.42 + 0.30 * hintK + 0.45 * all * ease(enter / 0.3)) * b * rev * (1 - ease((enter / TL.zoom - 0.25) / 0.35));
     if (glowK > 0.01) {
-      const rx = TREE.h * 0.95, x0 = Math.max(0, Math.floor(treeBox.cx - rx)), x1 = Math.min(lw - 1, Math.ceil(treeBox.cx + rx));
-      const y0 = Math.max(0, Math.floor(treeBox.cy - rx)), y1 = Math.min(lh - 1, Math.ceil(treeBox.cy + rx));
+      const gx = SX(TREE.w / 2), gy = SY(TREE.h * 0.55), rx = TREE.h * 0.95 * z;
+      const x0 = Math.max(0, Math.floor(gx - rx)), x1 = Math.min(lw - 1, Math.ceil(gx + rx));
+      const y0 = Math.max(0, Math.floor(gy - rx)), y1 = Math.min(lh - 1, Math.ceil(gy + rx));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const d = Math.hypot(x - treeBox.cx, (y - treeBox.cy) * 0.85) / rx; if (d >= 1) continue;
+        const d = Math.hypot(x - gx, (y - gy) * 0.85) / rx; if (d >= 1) continue;
         const k = glowK * (1 - d) ** 2 * 0.9, i = y * lw + x;
         if (k > bay(x, y) * 0.12) buf[i] = rgba(mix(abgr2rgb(buf[i]), WARM, Math.min(0.85, k)));
       }
@@ -262,14 +329,14 @@ export function createPainter(lw, lh) {
       const on = st.full ? 1 : ease((t - s.t0) / 0.35); if (on <= 0) continue;
       const tw = 0.62 + 0.38 * Math.sin(t * s.w + s.ph), k = on * rev * tw;
       put(buf, s.x, s.y, STAR[s.lv], k);
-      if (s.lv === 3 && tw > 0.9) { const c = STAR[1], kk = k * (tw - 0.9) * 10; put(buf, s.x + 1, s.y, c, kk); put(buf, s.x - 1, s.y, c, kk); put(buf, s.x, s.y + 1, c, kk); put(buf, s.x, s.y - 1, c, kk); }
+      if (s.lv === 3 && tw > 0.9) { const cc = STAR[1], kk = k * (tw - 0.9) * 10; put(buf, s.x + 1, s.y, cc, kk); put(buf, s.x - 1, s.y, cc, kk); put(buf, s.x, s.y + 1, cc, kk); put(buf, s.x, s.y - 1, cc, kk); }
     }
-    // 4) 먼·가운데 눈 (쌓인 눈 속으로 들어가면 안 보임)
-    if (snowA > 0) { flakes(buf, t, snow.far, SNOW.far, snowA * rev, 0, false); flakes(buf, t, snow.mid, SNOW.mid, snowA * rev, 0.4, false); }
+    // 4) 먼·가운데 눈 (쌓인 눈 속으로 들어가면 안 보임. 들어갈 때 가운데 눈은 조금 바깥으로 밀려남)
+    if (snowA > 0) { flakes(buf, t, snow.far, SNOW.far, snowA * rev, 0, false, c, 1); flakes(buf, t, snow.mid, SNOW.mid, snowA * rev, 0.4, false, c, z ** 0.3); }
     // 5) 금박 손글씨 (a만큼): 둘레 빛 → 글자. 줄마다 위가 밝은 금, 가장자리, 금가루 결, 반짝이는 낱알, 비스듬한 반짝 띠
     if (a > 0) {
       for (const h of halo) buf[h.i] = rgba(mix(abgr2rgb(buf[h.i]), GLOW, h.k * a));
-      const shineP = a < 1 ? -1 : (enter - TL.shine) / 1.0;
+      const shineP = a < 1 ? -1 : (t - TL.shine) / 1.0;
       for (const p of text) {
         const i = p.y * lw + p.x;
         let g = 5.2 - p.v * 3.2;                                     // 5.2(위) → 2.0(아래)
@@ -285,74 +352,117 @@ export function createPainter(lw, lh) {
       }
       // 금박 위 작은 반짝임 (+ 모양, 0.55초마다 한 곳) — 글자가 다 보일 때만
       const sp0 = TL.text + FADE;
-      if (enter > sp0 && a >= 1 && sparks.length) {
-        const n = Math.floor((enter - sp0) / 0.55), ph = ((enter - sp0) % 0.55) / 0.45;
+      if (t > sp0 && a >= 1 && sparks.length) {
+        const n = Math.floor((t - sp0) / 0.55), ph = ((t - sp0) % 0.55) / 0.45;
         if (ph < 1) {
           const s = sparks[n % sparks.length], v = Math.sin(ph * Math.PI), arm = v > 0.66 ? 2 : v > 0.25 ? 1 : 0;
           put(buf, s.x, s.y, GOLD[7], 1);
-          for (let d = 1; d <= arm; d++) { const c = GOLD[d === arm ? 5 : 6]; put(buf, s.x + d, s.y, c, 1); put(buf, s.x - d, s.y, c, 1); put(buf, s.x, s.y + d, c, 1); put(buf, s.x, s.y - d, c, 1); }
+          for (let d = 1; d <= arm; d++) { const cc = GOLD[d === arm ? 5 : 6]; put(buf, s.x + d, s.y, cc, 1); put(buf, s.x - d, s.y, cc, 1); put(buf, s.x, s.y + d, cc, 1); put(buf, s.x, s.y - d, cc, 1); }
         }
       }
     }
-    // 6) 트리 아이콘 (b만큼) — 초록(위·오른쪽 가장자리 밝게), 층 끝 윗면에 눈, 흰 띠, 별은 금박
+    // 6) 트리 아이콘 (b만큼) — 칸 그림을 만든 뒤 배율 z로 찍음(가장 가까운 칸 = 도트가 커지는 확대)
     const twinkle = t < TL.star ? 0 : 0.5 - 0.5 * Math.cos((t - TL.star) * Math.PI * 2 / 2.4);
-    if (b > 0) for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) {
-      const kind = TREE_ROWS[y][x]; if (kind === '.') continue;
-      const X = tx + x, Y = ty + y; if (X < 0 || Y < 0 || X >= lw || Y >= lh) continue;
-      const up = kindAt(x, y - 1) === '.', right = kindAt(x + 1, y) === '.', dn = kindAt(x, y + 1) === '.', left = kindAt(x - 1, y) === '.';
-      let C;
-      if (kind === '*') C = GOLD[clamp(3 + Math.round(twinkle * 2 + all) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 6)];
-      else if (kind === '=') C = GARL[1 + (up ? 1 : 0) - (dn ? 1 : 0)];
-      else if (up && y > TREE.star && y < TREE.h - 8 && (kindAt(x - 1, y - 1) === '.' || kindAt(x + 1, y - 1) === '.') && (kindAt(x - 1, y) !== '.' && kindAt(x + 1, y) !== '.')) C = SNOWCAP[(x + y) % 3 ? 1 : 0];   // 가지 윗면 눈
-      else C = GREEN[2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0) + (y >= TREE.h - 7 ? -1 : 0)];
-      const i = Y * lw + X;
-      buf[i] = rgba(b >= 1 ? C : mix(abgr2rgb(buf[i]), C, b));
-    }
-    // 별 빛줄기 (밝을 때 세 갈래: 왼쪽·오른쪽·위)
-    if (b > 0 && (twinkle > 0.8 || all)) {
-      const arm = all ? 3 : twinkle > 0.95 ? 2 : 1, r = TREE.ray, Y = ty + r.y;
-      for (let d = 1; d <= arm; d++) {
-        const c = GOLD[d < arm ? 6 : 5];
-        put(buf, tx + r.l - d, Y, c, b); put(buf, tx + r.r + d, Y, c, b);
-        put(buf, tx + r.c0, ty + r.top - d, c, b * 0.85); put(buf, tx + r.c1, ty + r.top - d, c, b * 0.85);
+    if (b > 0) {
+      cells(twinkle, all);
+      const X0 = Math.max(0, Math.floor(SX(0))), X1 = Math.min(lw - 1, Math.ceil(SX(GW)) - 1);
+      const Y0 = Math.max(0, Math.floor(SY(-PAD))), Y1 = Math.min(lh - 1, Math.ceil(SY(TREE.h)) - 1);
+      const w = DETAIL.map((o) => clamp(Math.log(z / o.z0) / Math.log(4)));   // 잔무늬 몫 (z가 z0보다 작으면 0)
+      for (let Y = Y0; Y <= Y1; Y++) {
+        const vy = FOCUS.y + (Y + 0.5 - c.sy) / z, iy = Math.floor(vy) + PAD; if (iy < 0 || iy >= GH) continue;
+        for (let X = X0; X <= X1; X++) {
+          const vx = FOCUS.x + (X + 0.5 - c.sx) / z, ix = Math.floor(vx); if (ix < 0 || ix >= GW) continue;
+          const j = iy * GW + ix, al = cellA[j] * b; if (al <= 0) continue;
+          let C = cellC[j];
+          const g = cellG[j];
+          if (g >= 0 && (w[0] > 0 || c.dk > 0)) {                    // 확대 중인 초록: 잔무늬(가까이 갈수록 잘게) + 안쪽 그늘
+            let lv = g;
+            for (let o = 0; o < DETAIL.length; o++) {
+              if (w[o] <= 0) break;
+              // 솔잎 한 획 = 비스듬히 길쭉한 칸(길이 3 × 폭 1). 기울기는 조금 큰 칸마다 왼쪽·오른쪽 번갈아(가지마다 솔잎 방향이 다름)
+              const D = DETAIL[o].D, sd = DETAIL[o].seed, a = vx * D, bb = vy * D;
+              const lean = hash((Math.floor(a / 4) + 2048) * 65536 + Math.floor(bb / 4) + 2048, sd + 10) < 0.5 ? 1 : -1;
+              const along = Math.floor((a * lean + bb) / 3), across = Math.floor(a - bb * lean);
+              const h = hash((along + 4096) * 65536 + across + 4096, sd);
+              if (h < 0.24 * w[o]) lv--; else if (h > 1 - 0.26 * w[o]) lv++;
+            }
+            if (bay(X, Y) < c.dk) lv--;
+            C = GREEN[clamp(lv, 0, GREEN.length - 1)];
+          }
+          const i = Y * lw + X;
+          buf[i] = rgba(al >= 1 ? C : mix(abgr2rgb(buf[i]), C, al));
+        }
       }
     }
-    // 장식 점 = 조명: 두 무리가 번갈아 (꺼지면 옅은 상아색), 누르면 다 켜짐
+    // 장식 점 = 조명: 두 무리가 번갈아 (꺼지면 옅은 상아색), 누르면 다 켜짐. 들어갈 때 커지며 옆으로 지나감
     if (b > 0) for (const bl of BULBS) {
-      const X = tx + bl.x, Y = ty + bl.y;
+      const X = SX(bl.x), Y = SY(bl.y);
       const lv = all ? 1 : t < TL.blink ? 0 : bulbLevel(bl.g, t - TL.blink);
-      const rr = Math.max(1.3, bl.r + 0.35), glow = rr + 2.2;
-      for (let y = Math.floor(Y - glow); y <= Y + glow; y++) for (let x = Math.floor(X - glow); x <= X + glow; x++) {
-        if (x < 0 || y < 0 || x >= lw || y >= lh) continue;
-        const d = Math.hypot(x + 0.5 - X, y + 0.5 - Y), i = y * lw + x;
+      const rr = Math.max(1.3, bl.r + 0.35) * z, glow = rr + 2.2 * z;
+      const g2 = glow * glow;
+      for (let y = Math.max(0, Math.floor(Y - glow)); y <= Math.min(lh - 1, Y + glow); y++) for (let x = Math.max(0, Math.floor(X - glow)); x <= Math.min(lw - 1, X + glow); x++) {
+        const ddx = x + 0.5 - X, ddy = y + 0.5 - Y, d2 = ddx * ddx + ddy * ddy; if (d2 >= g2 && d2 > rr * rr) continue;
+        const d = Math.sqrt(d2), i = y * lw + x;
         if (d <= rr) {
-          const c = lv <= 0.02 ? BULB_OFF : mix(BULB_OFF, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
-          buf[i] = rgba(mix(abgr2rgb(buf[i]), c, b));
-        } else if (lv > 0.05) {                                      // 둘레 빛 번짐: 바이어로 섞음
+          const cc = lv <= 0.02 ? BULB_OFF : mix(BULB_OFF, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
+          buf[i] = rgba(mix(abgr2rgb(buf[i]), cc, b));
+        } else if (lv > 0.05 && d < glow) {                          // 둘레 빛 번짐: 바이어로 섞음
           const k = lv * b * (1 - (d - rr) / (glow - rr)) * 0.55;
           if (k > bay(x, y) * 0.55) buf[i] = rgba(mix(abgr2rgb(buf[i]), 0xffd36a, k));
         }
       }
     }
-    // 7) 가까운 눈 (글씨·트리 앞)
-    if (snowA > 0) flakes(buf, t, snow.near, SNOW.near, snowA * rev, 1.2, true);
+    // 7) 가까운 눈 (글씨·트리 앞. 들어갈 때 바깥으로 빠르게 날아가며 사라짐)
+    if (snowA > 0 && c.nearA > 0) flakes(buf, t, snow.near, SNOW.near, snowA * rev * c.nearA, 1.2, true, c, z ** 0.55);
   }
 
-  /** 눈송이 한 겹 (t로 자리를 셈: 아래로 v도트/초, 좌우로 a도트 흔들림, 바람 wind도트/초)
-   * @param {Uint32Array} buf @param {number} t @param {{x:number,y:number,v:number,a:number,w:number,ph:number}[]} L @param {number} c @param {number} al @param {number} wind @param {boolean} big */
-  function flakes(buf, t, L, c, al, wind, big) {
+  /** 아이콘 칸 그림: 초록(위·오른쪽 가장자리 밝게), 층 끝 윗면에 눈, 흰 띠, 별은 금박 + 빛줄기 (밝을 때 세 갈래: 왼쪽·오른쪽·위)
+   * @param {number} twinkle @param {number} all */
+  function cells(twinkle, all) {
+    cellA.fill(0); cellG.fill(-1);
+    for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) {
+      const kind = TREE_ROWS[y][x]; if (kind === '.') continue;
+      const up = kindAt(x, y - 1) === '.', right = kindAt(x + 1, y) === '.', dn = kindAt(x, y + 1) === '.', left = kindAt(x - 1, y) === '.';
+      const j = (y + PAD) * GW + x;
+      let C;
+      if (kind === '*') C = GOLD[clamp(3 + Math.round(twinkle * 2 + all) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 6)];
+      else if (kind === '=') C = GARL[1 + (up ? 1 : 0) - (dn ? 1 : 0)];
+      else if (up && y > TREE.star && y < TREE.h - 8 && (kindAt(x - 1, y - 1) === '.' || kindAt(x + 1, y - 1) === '.') && (kindAt(x - 1, y) !== '.' && kindAt(x + 1, y) !== '.')) C = SNOWCAP[(x + y) % 3 ? 1 : 0];   // 가지 윗면 눈
+      else { const g = 2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0) + (y >= TREE.h - 7 ? -1 : 0); C = GREEN[g]; cellG[j] = g; }
+      cellC[j] = C; cellA[j] = 1;
+    }
+    if (twinkle > 0.8 || all) {
+      const arm = all ? 3 : twinkle > 0.95 ? 2 : 1, r = TREE.ray;
+      for (let d = 1; d <= arm; d++) {
+        const C = GOLD[d < arm ? 6 : 5];
+        for (const [x, y, al] of [[r.l - d, r.y, 1], [r.r + d, r.y, 1], [r.c0, r.top - d, 0.85], [r.c1, r.top - d, 0.85]]) {
+          const j = (y + PAD) * GW + x; cellC[j] = C; cellA[j] = al; cellG[j] = -1;
+        }
+      }
+    }
+  }
+
+  /** 눈송이 한 겹 (t로 자리를 셈: 아래로 v도트/초, 좌우로 a도트 흔들림, 바람 wind도트/초). 들어가는 동안은 화면 자리를 들어가는 곳에서 s배 바깥으로
+   * @param {Uint32Array} buf @param {number} t @param {{x:number,y:number,v:number,a:number,w:number,ph:number}[]} L @param {number} c @param {number} al @param {number} wind @param {boolean} big
+   * @param {ReturnType<typeof cam>} cm @param {number} s */
+  function flakes(buf, t, L, c, al, wind, big, cm, s) {
     const H = lh + 6;
     for (const f of L) {
-      const y = Math.floor(((f.y + f.v * t) % H + H) % H) - 3;
-      const x = Math.floor((((f.x + wind * t + f.a * Math.sin(t * f.w + f.ph)) % lw) + lw) % lw);
-      if (!big) { if (y >= 0 && y < groundY[x]) put(buf, x, y, c, al); continue; }
-      if (y >= groundY[x] + 1) continue;                            // 가까운 눈은 쌓인 눈 윗면까지
-      put(buf, x, y, c, al); put(buf, x + 1, y, SNOW.nearEdge, al * 0.85); put(buf, x, y + 1, SNOW.nearEdge, al * 0.85); put(buf, x + 1, y + 1, SNOW.far, al * 0.7);
+      let y = Math.floor(((f.y + f.v * t) % H + H) % H) - 3;
+      let x = Math.floor((((f.x + wind * t + f.a * Math.sin(t * f.w + f.ph)) % lw) + lw) % lw);
+      if (y >= groundY[x] + (big ? 1 : 0)) continue;                // 쌓인 눈 속 (가까운 눈은 윗면까지)
+      if (s > 1) { x = Math.floor(cm.sx + (x - cm.sx) * s); y = Math.floor(cm.sy + (y - cm.sy) * s); }
+      if (!big) { if (y >= 0) put(buf, x, y, c, al); continue; }
+      const sz = s > 1 ? Math.min(6, 2 + Math.floor((s - 1) * 0.6)) : 2;
+      for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
+        const edge = dx === sz - 1 || dy === sz - 1;
+        put(buf, x + dx, y + dy, dx === sz - 1 && dy === sz - 1 ? SNOW.far : edge ? SNOW.nearEdge : c, al * (dx === sz - 1 && dy === sz - 1 ? 0.7 : edge ? 0.85 : 1));
+      }
     }
   }
   /** (x, y)에 색 c를 al만큼 @param {Uint32Array} buf @param {number} x @param {number} y @param {number} c @param {number} al */
   function put(buf, x, y, c, al) { if (al > 0 && x >= 0 && y >= 0 && x < lw && y < lh) { const i = y * lw + x; buf[i] = rgba(al >= 1 ? c : mix(abgr2rgb(buf[i]), c, al)); } }
-  return { lw, lh, draw, treeBox, textBox: tb, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? 'L' : 'S' } };
+  return { lw, lh, draw, treeBox, textBox: tb, zmax: ZMAX, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? 'L' : 'S' } };
 }
 /** 무리 g의 밝기 0~1 (s = 깜빡이기 시작한 뒤 초) @param {number} g @param {number} s */
 export function bulbLevel(g, s) {

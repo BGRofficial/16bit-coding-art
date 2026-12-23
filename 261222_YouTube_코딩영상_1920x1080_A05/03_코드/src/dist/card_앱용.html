@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.8 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.9 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,12 +29,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.8</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리가 사라지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.9</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 한가운데로 날아 들어가고, 솔잎 사이가 벌어지며 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
-     트리를 누르면 사라진다(card.js). 왼쪽 아래 반투명 아이콘: 화살표(#back, 인트로로) · 음표(#snd, 배경음) — 인트로가 끝난 뒤 나타남 */
+     트리를 누르면 트리 안으로 들어간 뒤 솔잎 사이로 열리며 사라진다(card.js, v-1.9). 왼쪽 아래 반투명 아이콘: 화살표(#back, 인트로로) · 음표(#snd, 배경음) — 인트로가 끝난 뒤 나타남 */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; padding-bottom: env(safe-area-inset-bottom); }
   #stage { position: relative; flex: 1 1 auto; min-height: 96px; overflow: hidden; background: #000; }
@@ -14716,7 +14716,7 @@ function chanA(tau) {
 var tierLevel = (tier, tau) => tier % 2 === 0 ? chanA(tau) : 1 - chanA(tau);
 
 // card_intro.js
-var CARD_VERSION = "v-1.8";
+var CARD_VERSION = "v-1.9";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -14805,30 +14805,32 @@ var TL = {
   // 별이 하나씩 돋는 동안
   snow: [0.9, 2.4],
   // 눈이 짙어지는 동안
-  icon: 3,
-  // 트리 아이콘 페이드 인 시작 (FADE초)
-  ready: 3.5,
+  text: 2.3,
+  // 금박 손글씨 페이드 인 시작 (FADE초)
+  shine: 3,
+  // 글씨에 반짝 띠가 한 번 지나감 (1초)
+  textOut: 4.5,
+  // 글씨 페이드 아웃 (FADE초)
+  icon: 5,
+  // 그다음 트리 아이콘 페이드 인 (FADE초)
+  ready: 5.5,
   // 이때부터 트리를 누르면 넘어감 (그 전에 누르면 이때까지 5배로 빨리 감기)
-  star: 3.5,
-  blink: 3.8,
+  star: 5.5,
+  blink: 5.8,
   // 별이 반짝이기 시작, 그 뒤 장식 점이 조명처럼
-  hint: 6,
+  hint: 8,
   // 누르기 전까지 트리 뒤 빛이 숨 쉬듯
   // ↓ 누른 뒤 지난 초(enter) 기준
-  iconOut: 0,
-  // 트리 아이콘 페이드 아웃 (장식 점은 다 켜진 채)
-  text: 0.5,
-  // 그다음 금박 손글씨 페이드 인
-  shine: 1.1,
-  // 글씨에 반짝 띠가 한 번 지나감 (1초)
-  textOut: 2.6,
-  // 글씨 페이드 아웃
-  skyOut: 3.1,
-  // 밤하늘이 FADE초에 걸쳐 투명해지며 아래 기본 화면 (card.js)
-  enter: 3.6
-  // 누른 뒤 인트로가 다 사라지는 때
+  zoom: 1.2,
+  // 0 → zoom: 장식 점이 다 켜진 채 트리 한가운데로 들어감(천천히 → 빠르게). 끝엔 화면이 다 솔잎
+  open: 0.8,
+  // 그다음 이만큼: 조금 더 다가가며 솔잎 사이가 가운데부터 벌어지고 아래 기본 화면(볼 오너먼트 트리)이 드러남
+  enter: 2
+  // 누른 뒤 인트로가 다 사라지는 때 (= zoom + open)
 };
 var BLINK = { half: 1.2, fade: 0.18 };
+var FOCUS = { x: 16.5, y: 26.5, r: 2.4 };
+var DETAIL = [{ D: 3, z0: 2, seed: 61 }, { D: 12, z0: 8, seed: 62 }, { D: 48, z0: 32, seed: 63 }];
 var ease = (x) => {
   const t2 = clamp(x);
   return t2 * t2 * (3 - 2 * t2);
@@ -14840,6 +14842,10 @@ var unrle = (s) => s.replace(/(\d+)(\D)/g, (_, n, ch) => ch.repeat(Number(n)));
 function vnoise1(x, seed) {
   const xi = Math.floor(x), f4 = x - xi, u = f4 * f4 * (3 - 2 * f4);
   return hash(xi, seed) * (1 - u) + hash(xi + 1, seed) * u;
+}
+function vnoiseW(x, n, seed) {
+  const xi = Math.floor(x), f4 = x - xi, u = f4 * f4 * (3 - 2 * f4);
+  return hash((xi % n + n) % n, seed) * (1 - u) + hash(((xi + 1) % n + n) % n, seed) * u;
 }
 function createPainter(lw, lh) {
   const N = lw * lh;
@@ -14928,28 +14934,79 @@ function createPainter(lw, lh) {
   const tx = Math.round((lw - TREE.w) / 2), ty = Math.max(2, Math.round((lh - TREE.h) / 2 - lh * 0.04));
   const kindAt = (x, y) => x < 0 || y < 0 || x >= TREE.w || y >= TREE.h ? "." : TREE_ROWS[y][x];
   const treeBox = { x0: tx - 4, y0: ty - 4, x1: tx + TREE.w + 4, y1: ty + TREE.h + 4, cx: tx + TREE.w / 2, cy: ty + TREE.h * 0.55 };
-  function alphas(t2, enter2) {
-    const b = ease((t2 - TL.icon) / FADE2);
-    if (enter2 < 0) return { a: 0, b };
-    return { a: ease((enter2 - TL.text) / FADE2) * (1 - ease((enter2 - TL.textOut) / FADE2)), b: b * (1 - ease((enter2 - TL.iconOut) / FADE2)) };
+  const PAD5 = 4, GW = TREE.w, GH = TREE.h + PAD5;
+  const cellC = new Int32Array(GW * GH), cellA = new Float32Array(GW * GH), cellG = new Int8Array(GW * GH);
+  const cx = lw / 2, cy = lh / 2, Rd = Math.hypot(cx, cy);
+  const ZMAX = Rd / FOCUS.r * 1.12;
+  let inside = null;
+  const zoomU = (x) => 0.5 * x * x * (3 - 2 * x) + 0.5 * x * x;
+  const RATE = Math.log(ZMAX) / TL.zoom, TAU27 = 0.22;
+  function alphas(t2) {
+    return { a: ease((t2 - TL.text) / FADE2) * (1 - ease((t2 - TL.textOut) / FADE2)), b: ease((t2 - TL.icon) / FADE2) };
+  }
+  function cam(enter2, reduce2) {
+    const s0x = tx + FOCUS.x, s0y = ty + FOCUS.y;
+    if (enter2 < 0 || reduce2) return { z: 1, sx: s0x, sy: s0y, dk: 0, nearA: 1 };
+    const x = clamp(enter2 / TL.zoom), u = zoomU(x), p = ease(x / 0.85);
+    return { z: ZMAX ** u, sx: s0x + (cx - s0x) * p, sy: s0y + (cy - s0y) * p, dk: ease((x - 0.55) / 0.45), nearA: 1 - ease((x - 0.3) / 0.4) };
   }
   function draw2(buf, t2, st) {
-    const enter2 = st.enter, { a, b } = alphas(t2, enter2);
+    const enter2 = st.enter, reduce2 = !!st.reduce;
+    if (enter2 < TL.zoom) {
+      scene2(buf, t2, st, cam(enter2, reduce2));
+      return;
+    }
+    const p = ease((enter2 - TL.zoom) / TL.open);
+    if (reduce2) {
+      scene2(buf, t2, st, cam(enter2, true));
+      for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) if (bay(x, y) < p) buf[y * lw + x] = 0;
+      return;
+    }
+    if (!inside) {
+      inside = new Uint32Array(N);
+      scene2(inside, TL.ready, { enter: TL.zoom, full: true }, cam(TL.zoom, false));
+    }
+    const s = Math.exp(RATE * TAU27 * (1 - Math.exp(-(enter2 - TL.zoom) / TAU27)));
+    for (let y = 0; y < lh; y++) {
+      const row = clamp(Math.floor(cy + (y + 0.5 - cy) / s), 0, lh - 1) * lw;
+      for (let x = 0; x < lw; x++) buf[y * lw + x] = inside[row + clamp(Math.floor(cx + (x + 0.5 - cx) / s), 0, lw - 1)];
+    }
+    const R1 = clamp((enter2 - TL.zoom) / TL.open) ** 0.8 * 1.3 - 0.06;
+    const rim = 0.035, dark = rgba(GREEN[0]), jagK = clamp(R1 / 0.35, 0.3, 1);
+    for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy) / Rd;
+      if (d > R1 + rim + 0.01) continue;
+      if (d + 0.17 < R1) {
+        buf[y * lw + x] = 0;
+        continue;
+      }
+      const ang = (Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1;
+      const n1 = vnoiseW(ang * 40, 40, 71), n2 = vnoiseW(ang * 130, 130, 72);
+      const v = d + (0.11 * n1 * n1 + 0.05 * n2) * jagK + (bay(x, y) - 0.5) * 0.02;
+      const i = y * lw + x;
+      if (v < R1) buf[i] = 0;
+      else if (v < R1 + rim) buf[i] = dark;
+    }
+  }
+  function scene2(buf, t2, st, c) {
+    const enter2 = st.enter, { a, b } = alphas(t2);
     const rev = st.full ? 1 : ease((t2 - TL.sky[0]) / (TL.sky[1] - TL.sky[0]));
     const snowA = st.full ? 1 : ease((t2 - TL.snow[0]) / (TL.snow[1] - TL.snow[0]));
-    const all = enter2 >= 0 ? 1 : 0;
+    const all = enter2 >= 0 ? 1 : 0, z = c.z;
+    const SX2 = (ix) => c.sx + (ix - FOCUS.x) * z, SY2 = (iy) => c.sy + (iy - FOCUS.y) * z;
     if (rev >= 1) buf.set(full2);
     else for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
       const i = y * lw + x, f4 = clamp((y >= groundY[x] ? rev * rev : rev) + (bay(x, y) - 0.5) * 0.14);
       buf[i] = f4 <= 0 ? 4278190080 : rgba(dim(abgr2rgb(full2[i]), f4));
     }
     const hintK = t2 > TL.hint && enter2 < 0 ? 0.5 - 0.5 * Math.cos((t2 - TL.hint) / 2.4 * Math.PI * 2) : 0;
-    const glowK = (0.42 + 0.3 * hintK + 0.45 * all * ease(enter2 / 0.3)) * b * rev;
+    const glowK = (0.42 + 0.3 * hintK + 0.45 * all * ease(enter2 / 0.3)) * b * rev * (1 - ease((enter2 / TL.zoom - 0.25) / 0.35));
     if (glowK > 0.01) {
-      const rx = TREE.h * 0.95, x0 = Math.max(0, Math.floor(treeBox.cx - rx)), x1 = Math.min(lw - 1, Math.ceil(treeBox.cx + rx));
-      const y0 = Math.max(0, Math.floor(treeBox.cy - rx)), y1 = Math.min(lh - 1, Math.ceil(treeBox.cy + rx));
+      const gx = SX2(TREE.w / 2), gy = SY2(TREE.h * 0.55), rx = TREE.h * 0.95 * z;
+      const x0 = Math.max(0, Math.floor(gx - rx)), x1 = Math.min(lw - 1, Math.ceil(gx + rx));
+      const y0 = Math.max(0, Math.floor(gy - rx)), y1 = Math.min(lh - 1, Math.ceil(gy + rx));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const d = Math.hypot(x - treeBox.cx, (y - treeBox.cy) * 0.85) / rx;
+        const d = Math.hypot(x - gx, (y - gy) * 0.85) / rx;
         if (d >= 1) continue;
         const k2 = glowK * (1 - d) ** 2 * 0.9, i = y * lw + x;
         if (k2 > bay(x, y) * 0.12) buf[i] = rgba(mix(abgr2rgb(buf[i]), WARM, Math.min(0.85, k2)));
@@ -14961,20 +15018,20 @@ function createPainter(lw, lh) {
       const tw = 0.62 + 0.38 * Math.sin(t2 * s.w + s.ph), k2 = on * rev * tw;
       put(buf, s.x, s.y, STAR[s.lv], k2);
       if (s.lv === 3 && tw > 0.9) {
-        const c = STAR[1], kk = k2 * (tw - 0.9) * 10;
-        put(buf, s.x + 1, s.y, c, kk);
-        put(buf, s.x - 1, s.y, c, kk);
-        put(buf, s.x, s.y + 1, c, kk);
-        put(buf, s.x, s.y - 1, c, kk);
+        const cc = STAR[1], kk = k2 * (tw - 0.9) * 10;
+        put(buf, s.x + 1, s.y, cc, kk);
+        put(buf, s.x - 1, s.y, cc, kk);
+        put(buf, s.x, s.y + 1, cc, kk);
+        put(buf, s.x, s.y - 1, cc, kk);
       }
     }
     if (snowA > 0) {
-      flakes(buf, t2, snow.far, SNOW.far, snowA * rev, 0, false);
-      flakes(buf, t2, snow.mid, SNOW.mid, snowA * rev, 0.4, false);
+      flakes(buf, t2, snow.far, SNOW.far, snowA * rev, 0, false, c, 1);
+      flakes(buf, t2, snow.mid, SNOW.mid, snowA * rev, 0.4, false, c, z ** 0.3);
     }
     if (a > 0) {
       for (const h of halo) buf[h.i] = rgba(mix(abgr2rgb(buf[h.i]), GLOW, h.k * a));
-      const shineP = a < 1 ? -1 : (enter2 - TL.shine) / 1;
+      const shineP = a < 1 ? -1 : (t2 - TL.shine) / 1;
       for (const p of text) {
         const i = p.y * lw + p.x;
         let g = 5.2 - p.v * 3.2;
@@ -14991,78 +15048,128 @@ function createPainter(lw, lh) {
         buf[i] = rgba(a >= 0.999 ? G : mix(abgr2rgb(buf[i]), G, a));
       }
       const sp0 = TL.text + FADE2;
-      if (enter2 > sp0 && a >= 1 && sparks.length) {
-        const n = Math.floor((enter2 - sp0) / 0.55), ph = (enter2 - sp0) % 0.55 / 0.45;
+      if (t2 > sp0 && a >= 1 && sparks.length) {
+        const n = Math.floor((t2 - sp0) / 0.55), ph = (t2 - sp0) % 0.55 / 0.45;
         if (ph < 1) {
           const s = sparks[n % sparks.length], v = Math.sin(ph * Math.PI), arm = v > 0.66 ? 2 : v > 0.25 ? 1 : 0;
           put(buf, s.x, s.y, GOLD[7], 1);
           for (let d = 1; d <= arm; d++) {
-            const c = GOLD[d === arm ? 5 : 6];
-            put(buf, s.x + d, s.y, c, 1);
-            put(buf, s.x - d, s.y, c, 1);
-            put(buf, s.x, s.y + d, c, 1);
-            put(buf, s.x, s.y - d, c, 1);
+            const cc = GOLD[d === arm ? 5 : 6];
+            put(buf, s.x + d, s.y, cc, 1);
+            put(buf, s.x - d, s.y, cc, 1);
+            put(buf, s.x, s.y + d, cc, 1);
+            put(buf, s.x, s.y - d, cc, 1);
           }
         }
       }
     }
     const twinkle = t2 < TL.star ? 0 : 0.5 - 0.5 * Math.cos((t2 - TL.star) * Math.PI * 2 / 2.4);
-    if (b > 0) for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) {
-      const kind = TREE_ROWS[y][x];
-      if (kind === ".") continue;
-      const X2 = tx + x, Y = ty + y;
-      if (X2 < 0 || Y < 0 || X2 >= lw || Y >= lh) continue;
-      const up = kindAt(x, y - 1) === ".", right = kindAt(x + 1, y) === ".", dn = kindAt(x, y + 1) === ".", left = kindAt(x - 1, y) === ".";
-      let C;
-      if (kind === "*") C = GOLD[clamp(3 + Math.round(twinkle * 2 + all) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 6)];
-      else if (kind === "=") C = GARL[1 + (up ? 1 : 0) - (dn ? 1 : 0)];
-      else if (up && y > TREE.star && y < TREE.h - 8 && (kindAt(x - 1, y - 1) === "." || kindAt(x + 1, y - 1) === ".") && (kindAt(x - 1, y) !== "." && kindAt(x + 1, y) !== ".")) C = SNOWCAP[(x + y) % 3 ? 1 : 0];
-      else C = GREEN[2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0) + (y >= TREE.h - 7 ? -1 : 0)];
-      const i = Y * lw + X2;
-      buf[i] = rgba(b >= 1 ? C : mix(abgr2rgb(buf[i]), C, b));
-    }
-    if (b > 0 && (twinkle > 0.8 || all)) {
-      const arm = all ? 3 : twinkle > 0.95 ? 2 : 1, r = TREE.ray, Y = ty + r.y;
-      for (let d = 1; d <= arm; d++) {
-        const c = GOLD[d < arm ? 6 : 5];
-        put(buf, tx + r.l - d, Y, c, b);
-        put(buf, tx + r.r + d, Y, c, b);
-        put(buf, tx + r.c0, ty + r.top - d, c, b * 0.85);
-        put(buf, tx + r.c1, ty + r.top - d, c, b * 0.85);
+    if (b > 0) {
+      cells(twinkle, all);
+      const X0 = Math.max(0, Math.floor(SX2(0))), X1 = Math.min(lw - 1, Math.ceil(SX2(GW)) - 1);
+      const Y0 = Math.max(0, Math.floor(SY2(-PAD5))), Y1 = Math.min(lh - 1, Math.ceil(SY2(TREE.h)) - 1);
+      const w = DETAIL.map((o) => clamp(Math.log(z / o.z0) / Math.log(4)));
+      for (let Y = Y0; Y <= Y1; Y++) {
+        const vy = FOCUS.y + (Y + 0.5 - c.sy) / z, iy = Math.floor(vy) + PAD5;
+        if (iy < 0 || iy >= GH) continue;
+        for (let X2 = X0; X2 <= X1; X2++) {
+          const vx = FOCUS.x + (X2 + 0.5 - c.sx) / z, ix = Math.floor(vx);
+          if (ix < 0 || ix >= GW) continue;
+          const j = iy * GW + ix, al = cellA[j] * b;
+          if (al <= 0) continue;
+          let C = cellC[j];
+          const g = cellG[j];
+          if (g >= 0 && (w[0] > 0 || c.dk > 0)) {
+            let lv = g;
+            for (let o = 0; o < DETAIL.length; o++) {
+              if (w[o] <= 0) break;
+              const D = DETAIL[o].D, sd = DETAIL[o].seed, a2 = vx * D, bb = vy * D;
+              const lean = hash((Math.floor(a2 / 4) + 2048) * 65536 + Math.floor(bb / 4) + 2048, sd + 10) < 0.5 ? 1 : -1;
+              const along = Math.floor((a2 * lean + bb) / 3), across = Math.floor(a2 - bb * lean);
+              const h = hash((along + 4096) * 65536 + across + 4096, sd);
+              if (h < 0.24 * w[o]) lv--;
+              else if (h > 1 - 0.26 * w[o]) lv++;
+            }
+            if (bay(X2, Y) < c.dk) lv--;
+            C = GREEN[clamp(lv, 0, GREEN.length - 1)];
+          }
+          const i = Y * lw + X2;
+          buf[i] = rgba(al >= 1 ? C : mix(abgr2rgb(buf[i]), C, al));
+        }
       }
     }
     if (b > 0) for (const bl of BULBS) {
-      const X2 = tx + bl.x, Y = ty + bl.y;
+      const X2 = SX2(bl.x), Y = SY2(bl.y);
       const lv = all ? 1 : t2 < TL.blink ? 0 : bulbLevel(bl.g, t2 - TL.blink);
-      const rr = Math.max(1.3, bl.r + 0.35), glow = rr + 2.2;
-      for (let y = Math.floor(Y - glow); y <= Y + glow; y++) for (let x = Math.floor(X2 - glow); x <= X2 + glow; x++) {
-        if (x < 0 || y < 0 || x >= lw || y >= lh) continue;
-        const d = Math.hypot(x + 0.5 - X2, y + 0.5 - Y), i = y * lw + x;
+      const rr = Math.max(1.3, bl.r + 0.35) * z, glow = rr + 2.2 * z;
+      const g2 = glow * glow;
+      for (let y = Math.max(0, Math.floor(Y - glow)); y <= Math.min(lh - 1, Y + glow); y++) for (let x = Math.max(0, Math.floor(X2 - glow)); x <= Math.min(lw - 1, X2 + glow); x++) {
+        const ddx = x + 0.5 - X2, ddy = y + 0.5 - Y, d2 = ddx * ddx + ddy * ddy;
+        if (d2 >= g2 && d2 > rr * rr) continue;
+        const d = Math.sqrt(d2), i = y * lw + x;
         if (d <= rr) {
-          const c = lv <= 0.02 ? BULB_OFF : mix(BULB_OFF, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
-          buf[i] = rgba(mix(abgr2rgb(buf[i]), c, b));
-        } else if (lv > 0.05) {
+          const cc = lv <= 0.02 ? BULB_OFF : mix(BULB_OFF, BULB_ON[d < rr * 0.55 ? 2 : d < rr * 0.85 ? 1 : 0], lv);
+          buf[i] = rgba(mix(abgr2rgb(buf[i]), cc, b));
+        } else if (lv > 0.05 && d < glow) {
           const k2 = lv * b * (1 - (d - rr) / (glow - rr)) * 0.55;
           if (k2 > bay(x, y) * 0.55) buf[i] = rgba(mix(abgr2rgb(buf[i]), 16765802, k2));
         }
       }
     }
-    if (snowA > 0) flakes(buf, t2, snow.near, SNOW.near, snowA * rev, 1.2, true);
+    if (snowA > 0 && c.nearA > 0) flakes(buf, t2, snow.near, SNOW.near, snowA * rev * c.nearA, 1.2, true, c, z ** 0.55);
   }
-  function flakes(buf, t2, L, c, al, wind, big) {
+  function cells(twinkle, all) {
+    cellA.fill(0);
+    cellG.fill(-1);
+    for (let y = 0; y < TREE.h; y++) for (let x = 0; x < TREE.w; x++) {
+      const kind = TREE_ROWS[y][x];
+      if (kind === ".") continue;
+      const up = kindAt(x, y - 1) === ".", right = kindAt(x + 1, y) === ".", dn = kindAt(x, y + 1) === ".", left = kindAt(x - 1, y) === ".";
+      const j = (y + PAD5) * GW + x;
+      let C;
+      if (kind === "*") C = GOLD[clamp(3 + Math.round(twinkle * 2 + all) + (up || right ? 1 : 0) - (dn || left ? 1 : 0), 0, 6)];
+      else if (kind === "=") C = GARL[1 + (up ? 1 : 0) - (dn ? 1 : 0)];
+      else if (up && y > TREE.star && y < TREE.h - 8 && (kindAt(x - 1, y - 1) === "." || kindAt(x + 1, y - 1) === ".") && (kindAt(x - 1, y) !== "." && kindAt(x + 1, y) !== ".")) C = SNOWCAP[(x + y) % 3 ? 1 : 0];
+      else {
+        const g = 2 + (up || right ? 1 : 0) - (dn || left ? 1 : 0) + (y >= TREE.h - 7 ? -1 : 0);
+        C = GREEN[g];
+        cellG[j] = g;
+      }
+      cellC[j] = C;
+      cellA[j] = 1;
+    }
+    if (twinkle > 0.8 || all) {
+      const arm = all ? 3 : twinkle > 0.95 ? 2 : 1, r = TREE.ray;
+      for (let d = 1; d <= arm; d++) {
+        const C = GOLD[d < arm ? 6 : 5];
+        for (const [x, y, al] of [[r.l - d, r.y, 1], [r.r + d, r.y, 1], [r.c0, r.top - d, 0.85], [r.c1, r.top - d, 0.85]]) {
+          const j = (y + PAD5) * GW + x;
+          cellC[j] = C;
+          cellA[j] = al;
+          cellG[j] = -1;
+        }
+      }
+    }
+  }
+  function flakes(buf, t2, L, c, al, wind, big, cm, s) {
     const H2 = lh + 6;
     for (const f4 of L) {
-      const y = Math.floor(((f4.y + f4.v * t2) % H2 + H2) % H2) - 3;
-      const x = Math.floor(((f4.x + wind * t2 + f4.a * Math.sin(t2 * f4.w + f4.ph)) % lw + lw) % lw);
+      let y = Math.floor(((f4.y + f4.v * t2) % H2 + H2) % H2) - 3;
+      let x = Math.floor(((f4.x + wind * t2 + f4.a * Math.sin(t2 * f4.w + f4.ph)) % lw + lw) % lw);
+      if (y >= groundY[x] + (big ? 1 : 0)) continue;
+      if (s > 1) {
+        x = Math.floor(cm.sx + (x - cm.sx) * s);
+        y = Math.floor(cm.sy + (y - cm.sy) * s);
+      }
       if (!big) {
-        if (y >= 0 && y < groundY[x]) put(buf, x, y, c, al);
+        if (y >= 0) put(buf, x, y, c, al);
         continue;
       }
-      if (y >= groundY[x] + 1) continue;
-      put(buf, x, y, c, al);
-      put(buf, x + 1, y, SNOW.nearEdge, al * 0.85);
-      put(buf, x, y + 1, SNOW.nearEdge, al * 0.85);
-      put(buf, x + 1, y + 1, SNOW.far, al * 0.7);
+      const sz = s > 1 ? Math.min(6, 2 + Math.floor((s - 1) * 0.6)) : 2;
+      for (let dy = 0; dy < sz; dy++) for (let dx = 0; dx < sz; dx++) {
+        const edge = dx === sz - 1 || dy === sz - 1;
+        put(buf, x + dx, y + dy, dx === sz - 1 && dy === sz - 1 ? SNOW.far : edge ? SNOW.nearEdge : c, al * (dx === sz - 1 && dy === sz - 1 ? 0.7 : edge ? 0.85 : 1));
+      }
     }
   }
   function put(buf, x, y, c, al) {
@@ -15071,7 +15178,7 @@ function createPainter(lw, lh) {
       buf[i] = rgba(al >= 1 ? c : mix(abgr2rgb(buf[i]), c, al));
     }
   }
-  return { lw, lh, draw: draw2, treeBox, textBox: tb, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? "L" : "S" } };
+  return { lw, lh, draw: draw2, treeBox, textBox: tb, zmax: ZMAX, count: { text: text.length, stars: stars.length, snow: snow.far.length + snow.mid.length + snow.near.length, script: S === SCRIPT.L ? "L" : "S" } };
 }
 function bulbLevel(g, s) {
   const p = (s / BLINK.half + g) % 2, f4 = BLINK.fade / BLINK.half;
@@ -23474,7 +23581,8 @@ function layout() {
 }
 var fixT = q2.has("introt") ? Number(q2.get("introt")) || 0 : null;
 var fixEnter = q2.has("enter") ? Number(q2.get("enter")) || 0 : -1;
-var t = reduce ? TL.ready : 0;
+var T0 = reduce ? TL.text + FADE2 : 0;
+var t = T0;
 var enter = fixT !== null ? fixEnter : -1;
 var ff = false;
 var last = -1;
@@ -23491,10 +23599,9 @@ var ease3 = (x) => {
 function paint() {
   if (!P || !img) return;
   const buf = new Uint32Array(img.data.buffer);
-  P.draw(buf, t, { enter, full });
+  P.draw(buf, t, { enter, full, reduce });
   ctx.putImageData(img, 0, 0);
-  let o = enter > TL.skyOut ? 1 - ease3((enter - TL.skyOut) / FADE2) : 1;
-  if (backT0 >= 0) o *= ease3((t - backT0) / FADE2);
+  const o = backT0 >= 0 ? ease3((t - backT0) / FADE2) : 1;
   cv.style.opacity = o < 1 ? o.toFixed(3) : "";
 }
 function frame(now) {
@@ -23553,7 +23660,7 @@ function back() {
   full = true;
   covered = false;
   last = -1;
-  t = reduce ? TL.ready : TL.icon - FADE2;
+  t = reduce ? T0 : TL.text - FADE2;
   backT0 = t;
   document.body.classList.remove("opened");
   X.ui.setPlaying(false);

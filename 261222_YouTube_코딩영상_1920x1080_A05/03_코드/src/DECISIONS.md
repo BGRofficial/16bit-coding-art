@@ -110,4 +110,18 @@
   The garland is now painted (it used to be paper showing through), top-edge cells of each tier get snow, unlit bulbs are
   pale ivory like the icon's holes, and a warm radial glow sits behind the tree so the dark green reads on the navy sky.
   `TL.paper`/`TL.paperOut` became `TL.sky`/`TL.skyOut`; timing and the tap/back logic are unchanged.
-
+- **Card v-1.9 (text first, dive into the tree):** order is sky → script text (now on t, before the tap) → tree icon,
+  which waits for the tap. On tap the camera dives into the icon: the icon is redrawn every frame as a cell grid
+  (34×52 incl. 4 rows for the star rays) sampled nearest-neighbour at zoom z around a focus cell, so z = 1 is exactly
+  the old icon (verified: only passing flakes differ). The focus (16.5, 26.5) is the green point with the widest
+  green-only disc (r = 2.4 cells, garland and bulbs excluded); z grows exponentially to ZMAX = half-diagonal / r × 1.12
+  (≈103 on 384×216, ≈72 on 131×280) so the final frame is all green on any aspect, and the focus slides to the screen
+  centre. Bulbs, glow and near flakes are transformed with the same camera (flakes pushed outward by z^0.55 and faded).
+  Close-up texture: green cells get ±1 level from three octaves of diagonal 3×1 "needle" cells (D = 3, 12, 48 per icon
+  cell, fading in from z = 2, 8, 32), lean flipped per coarser block; the last 45 % darkens one level by Bayer.
+  The fully-inside frame is static, so it is rendered once and then rescaled (nearest, continuing the zoom with a
+  decaying rate) while an iris opens from the centre: per-pixel alpha 0 inside radius R1 minus a wrapped angular
+  value noise (two octaves, damped while the hole is small to avoid a star shape), a 0.035 dark rim. The intro canvas
+  is therefore no longer faded with CSS opacity on the way out; the base screen shows through transparent pixels
+  (it was started on the tap, so it is already moving). Reduced motion: no zoom, Bayer dissolve. Timing after the tap
+  3.6 s → 2.0 s. Cost (node, 384×216): avg 3.5 ms, worst 7 ms per frame.

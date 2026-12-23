@@ -2,11 +2,12 @@
 // A05 크리스마스 카드판 (card.html) — v1.5 트리에서 갈라진 한정판. 버전은 이 카드 화면(card.html·card.js·card_intro.js, 카드에서 보이는 그림)을 고칠 때만 올린다(v-1.5 → v-1.6 …).
 // v-1.7: 휴대폰 세로(그림 칸이 세로)면 기본 화면은 세로로 다시 짠 트리 그림(period.js PORT, tree.js *_PORT). 열어 둔 채 돌려 방향이 바뀌면 다시 연다(아래)
 // v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨, 트리 아이콘이 더 작게(48줄). 순서·때는 그대로
-// 순서(v-1.6~): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 트리 아이콘이 0.5초 페이드 인,
-// 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도) 장식 점이 다 켜진 채 트리가 0.5초 페이드 아웃 → 금박 손글씨 Merry Christmas가
-// 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 밤하늘이 0.5초에 걸쳐 사라지며 기본 화면(v1.5 트리)이 돈다.
+// v-1.9: 순서가 글씨 → 트리. 트리를 누르면 트리 안으로 들어간 뒤(확대) 솔잎 사이가 벌어지며 기본 화면. 인트로 캔버스는 그 동안 칸마다 투명해짐(알파)
+// 순서(v-1.9): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가
+// 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 트리 아이콘이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도)
+// 장식 점이 다 켜지고 트리 한가운데로 1.3초 들어감 → 솔잎 사이가 0.8초에 걸쳐 가운데부터 벌어지며 기본 화면(v1.5 트리, 볼 오너먼트)이 돈다.
 // 배경음은 트리를 누르는 순간 시작한다(누름 = 브라우저가 소리를 허락하는 입력이라 막히지 않음). 기본 화면엔 콘솔·조작 막대 없이 왼쪽 아래에
-// 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 밤하늘이 덮인 뒤 트리 아이콘부터 다시(트리를 누르면 이어서 재생).
+// 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 밤하늘이 덮인 뒤 글씨부터 다시(트리를 누르면 이어서 재생).
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
 import { createPainter, TL, FADE, CARD_VERSION } from './card_intro.js';
 import { PORT, wantPort } from './period.js';
@@ -39,7 +40,9 @@ function layout() {
 // ---- 시간: t = 인트로 시작 뒤 초, enter = 누른 뒤 초(−1 = 아직) ----
 const fixT = q.has('introt') ? Number(q.get('introt')) || 0 : null;
 const fixEnter = q.has('enter') ? Number(q.get('enter')) || 0 : -1;
-let t = reduce ? TL.ready : 0, enter = fixT !== null ? fixEnter : -1, ff = false, last = -1, drawnAt = -1, raf = 0, done = false;
+// 움직임 줄이기(reduce): 밤하늘이 다 밝고 글씨가 다 보인 데서 시작, 누르면 확대 없이 점점이 사라짐
+const T0 = reduce ? TL.text + FADE : 0;
+let t = T0, enter = fixT !== null ? fixEnter : -1, ff = false, last = -1, drawnAt = -1, raf = 0, done = false;
 // 기본 화면에서 돌아왔을 때: full = 밤하늘은 처음부터 다 밝음, backT0 = 돌아온 시각(t, 그때부터 FADE초 동안 인트로가 기본 화면을 덮음), covered = 다 덮어 그림을 멈췄는지
 let full = false, backT0 = -1, covered = true;
 const ease = (/** @type {number} */ x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
@@ -47,11 +50,10 @@ const ease = (/** @type {number} */ x) => { const u = Math.min(1, Math.max(0, x)
 function paint() {
   if (!P || !img) return;
   const buf = new Uint32Array(img.data.buffer);
-  P.draw(buf, t, { enter, full });
+  P.draw(buf, t, { enter, full, reduce });               // 누른 뒤 솔잎 사이가 벌어지는 곳은 투명 → 아래 기본 화면이 보임
   ctx.putImageData(img, 0, 0);
-  // 누른 뒤 글씨까지 사라지면(TL.skyOut) 밤하늘도 FADE초에 걸쳐 투명해져 아래 기본 화면이 드러남. 돌아올 때는 반대로 FADE초에 걸쳐 덮음
-  let o = enter > TL.skyOut ? 1 - ease((enter - TL.skyOut) / FADE) : 1;
-  if (backT0 >= 0) o *= ease((t - backT0) / FADE);
+  // 돌아올 때는 인트로가 FADE초에 걸쳐 기본 화면을 덮음
+  const o = backT0 >= 0 ? ease((t - backT0) / FADE) : 1;
   cv.style.opacity = o < 1 ? o.toFixed(3) : '';
 }
 
@@ -72,7 +74,7 @@ function frame(/** @type {number} */ now) {
   if (fixT === null) raf = requestAnimationFrame(frame);
 }
 
-/** 트리를 눌렀을 때: 배경음과 기본 화면을 같이 시작하고, 인트로는 트리 → (글씨가 나왔다가) 글씨 → 밤하늘 순서로 사라진다 */
+/** 트리를 눌렀을 때: 배경음과 기본 화면을 같이 시작하고(인트로 아래에서 돌기 시작), 인트로는 트리 안으로 들어간 뒤 솔잎 사이로 열린다 */
 function open() {
   if (enter >= 0 || done) return;
   if (t < TL.ready) { ff = true; return; }               // 아직 드러나는 중: 끝까지 빨리 감기만
@@ -91,11 +93,11 @@ function finish() {
   document.body.classList.add('opened');
   view.focus({ preventScroll: true });
 }
-/** 화살표(또는 Esc): 인트로로 돌아가기. 그림·배경음을 멈추고, 다 밝은 밤하늘이 FADE초에 걸쳐 덮은 뒤 트리 아이콘부터 다시 */
+/** 화살표(또는 Esc): 인트로로 돌아가기. 그림·배경음을 멈추고, 다 밝은 밤하늘이 FADE초에 걸쳐 덮은 뒤 글씨부터 다시 */
 function back() {
   if (!done) return;
   done = false; enter = -1; ff = false; full = true; covered = false; last = -1;
-  t = reduce ? TL.ready : TL.icon - FADE;
+  t = reduce ? T0 : TL.text - FADE;
   backT0 = t;
   document.body.classList.remove('opened');               // 화살표·음표 숨김
   X.ui.setPlaying(false);                                 // 그림 시계·배경음 멈춤 (트리를 다시 누르면 그 자리에서 이어서)
