@@ -131,3 +131,12 @@
   each snapped to the nearest `palette.js` colour, plus the palette's next lighter green for highlights. Level 2 (the
   body) is the 68 % point, i.e. ordinary front-branch needles. The dive's inside frame uses the same table, so the
   needles around the opening hole now continue into the base screen's colour.
+- **Card v-1.11 (same leaves grow):** the intro no longer invents needle detail. `card.js` reads the base frame the engine
+  renders once at load (`renderer.capture()`, the loop stays paused) and hands it to `createPainter().setBase` with the
+  exact cover scale/offset of `main.js` fitCover + `present.js` (checked in the browser: end frame vs base, best shift 0).
+  The dive target is the largest screen-aspect rectangle inside the icon's foliage body (`findWindow`, above the trunk
+  rows), zoom ×zE = screen width / window width (≈19 landscape, ≈11 phone portrait); at zE the intro equals the base and
+  then fades out by alpha over 0.5 s. Icon cells and 2^ℓ sub-blocks are pre-averaged from the base (leaf-only weighting
+  for the icon and outside the window, where the base is mirrored, so no half ornaments); the dive picks the level whose
+  blocks are 2–3 dots (Bayer-dithered between levels), last level samples the base per dot = SNES-style mosaic resolve.
+  All averages are snapped to the 256-colour palette. Fallback when no frame: a GREEN-noise stand-in, same flow.

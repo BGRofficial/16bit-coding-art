@@ -4,9 +4,10 @@
 // v-1.8: 인트로 바탕이 종이 → 눈 내리는 밤하늘, 글씨가 금박 손글씨, 트리 아이콘이 더 작게(48줄). 순서·때는 그대로
 // v-1.9: 순서가 글씨 → 트리. 트리를 누르면 트리 안으로 들어간 뒤(확대) 솔잎 사이가 벌어지며 기본 화면. 인트로 캔버스는 그 동안 칸마다 투명해짐(알파)
 // v-1.10: 트리 아이콘 초록을 기본 화면 솔잎 색으로(card_intro.js GREEN). 흐름은 그대로
-// 순서(v-1.9): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가
+// v-1.11: 엔진이 열 때 그려 둔 기본 화면 한 장을 읽어(grabBase) 인트로에 줌 → 트리 아이콘 솔잎 칸 = 기본 화면의 같은 자리 솔잎 색, 들어갈 때 그 칸이 커지며 잘게 갈라져 기본 화면이 됨
+// 순서(v-1.11): main.js가 트리를 굽는 동안 검은 화면 → 인트로(card_intro.js가 그림): 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가
 // 0.5초 페이드 인, 잠시 머물다 0.5초 페이드 아웃 → 트리 아이콘이 0.5초 페이드 인, 장식 점이 조명처럼 번갈아 깜빡 → 트리를 누르면(Enter·Space도)
-// 장식 점이 다 켜지고 트리 한가운데로 1.3초 들어감 → 솔잎 사이가 0.8초에 걸쳐 가운데부터 벌어지며 기본 화면(v1.5 트리, 볼 오너먼트)이 돈다.
+// 장식 점이 다 켜지고 트리 몸통으로 1.3초 들어감(솔잎 칸이 커지며 잘게 갈라져 끝엔 화면 = 기본 화면) → 0.5초에 걸쳐 인트로가 투명해지며 기본 화면(v1.5 트리, 볼 오너먼트)이 돈다.
 // 배경음은 트리를 누르는 순간 시작한다(누름 = 브라우저가 소리를 허락하는 입력이라 막히지 않음). 기본 화면엔 콘솔·조작 막대 없이 왼쪽 아래에
 // 화살표(인트로로 돌아가기, Esc)와 음표(배경음)만. 돌아가면 그림·배경음이 멈추고, 밤하늘이 덮인 뒤 글씨부터 다시(트리를 누르면 이어서 재생).
 // ?intro=0 인트로 없이 바로 기본 화면 · ?introt=<초> 인트로를 그 시각에 멈춰 보여 줌(캡처용, &enter=<초>는 누른 뒤 그 시각)
@@ -26,16 +27,41 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 도트 1개 = 기기 픽셀 k개(정수). 가로 화면은 높이 216도트 안팎, 세로 화면은 너비 131도트 안팎이 되게 → 글자·트리가 어느 화면에서도 같은 몫
 /** @type {ReturnType<typeof createPainter> | null} */ let P = null;
 /** @type {ImageData | null} */ let img = null;
-let k = 1, dpr = 1;
+let k = 1, dpr = 1, Wd = 1, Hd = 1, cvx = 0, cvy = 0;
 function layout() {
   dpr = window.devicePixelRatio || 1;
-  const Wd = Math.max(1, Math.round(stage.clientWidth * dpr)), Hd = Math.max(1, Math.round(stage.clientHeight * dpr));
+  Wd = Math.max(1, Math.round(stage.clientWidth * dpr)); Hd = Math.max(1, Math.round(stage.clientHeight * dpr));
   k = Math.max(1, Math.round(Math.min(Hd / 216, Wd / 131)));
   const lw = Math.ceil(Wd / k), lh = Math.ceil(Hd / k);
-  if (!P || P.lw !== lw || P.lh !== lh) { P = createPainter(lw, lh); img = new ImageData(lw, lh); cv.width = lw; cv.height = lh; }
+  const fresh = !P || P.lw !== lw || P.lh !== lh;
+  if (fresh) { P = createPainter(lw, lh); img = new ImageData(lw, lh); cv.width = lw; cv.height = lh; }
   // 캔버스는 stage보다 아주 조금(도트 1개 미만) 클 수 있다 → 기기 픽셀 단위로 가운데
+  cvx = Math.floor((Wd - lw * k) / 2); cvy = Math.floor((Hd - lh * k) / 2);
   cv.style.width = (lw * k / dpr) + 'px'; cv.style.height = (lh * k / dpr) + 'px';
-  cv.style.left = (Math.floor((Wd - lw * k) / 2) / dpr) + 'px'; cv.style.top = (Math.floor((Hd - lh * k) / 2) / dpr) + 'px';
+  cv.style.left = (cvx / dpr) + 'px'; cv.style.top = (cvy / dpr) + 'px';
+  if (fresh) giveBase();
+}
+
+// ---- 기본 화면 한 장 (v-1.11): 인트로 동안 엔진은 멈춰 있지만 열 때 한 장을 그려 둔다(main.js) → 그 장을 읽어 인트로에 줌 ----
+/** @type {{ width: number, height: number, data: Uint8Array } | null} */ let snap = null;
+/** 엔진이 그린 첫 장을 읽음 (아직 안 그렸으면 다 검정 → 다음에 다시) */
+function grabBase() {
+  if (snap) return true;
+  const c = X.app.renderer.capture();
+  let lit = 0;
+  for (let i = 0; i < c.data.length; i += 4 * 61) lit |= c.data[i] | c.data[i + 1] | c.data[i + 2];
+  if (!lit) return false;
+  snap = c; giveBase();
+  return true;
+}
+/** 인트로 그림에 기본 화면과 그 자리를 줌: 기본 화면은 엔진이 캔버스(= stage)를 덮게 sb배(main.js fitCover와 같은 셈)로 키워 가운데에 놓음(engine present.js) */
+function giveBase() {
+  if (!P || !snap) return;
+  const vw = view.width || Wd, vh = view.height || Hd;
+  const s = Math.max(vw / snap.width, vh / snap.height), r = Math.ceil(s), sb = (r - s) / r <= 0.1 ? r : s;
+  const bx = Math.floor((vw - Math.round(snap.width * sb)) / 2), by = Math.floor((vh - Math.round(snap.height * sb)) / 2);
+  P.setBase(snap, { k, sb, ox: cvx * (vw / Wd) - bx, oy: cvy * (vh / Hd) - by });
+  drawnAt = -1;                                           // 다음 장에 바로 새 색으로
 }
 
 // ---- 시간: t = 인트로 시작 뒤 초, enter = 누른 뒤 초(−1 = 아직) ----
@@ -61,6 +87,7 @@ function paint() {
 function frame(/** @type {number} */ now) {
   raf = 0;
   if (done) return;
+  if (!snap) grabBase();
   const dt = last < 0 ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
   if (fixT === null) {
     t += dt * (ff && t < TL.ready ? 5 : 1);           // 다 드러나기 전에 누르면 5배로 빨리 감기
@@ -147,6 +174,7 @@ else {
   if (fixT !== null) t = fixT;
   layout(); paint();                                     // 첫 장을 바로 그려 기본 화면이 비치는 틈이 없게
   if (fixT === null) raf = requestAnimationFrame(frame);
+  else { const wait = () => { if (grabBase()) paint(); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }   // 멈춘 장면(?introt)도 기본 화면을 읽으면 다시 그림
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null });   // 시험용
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0 });   // 시험용
