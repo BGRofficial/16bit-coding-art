@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 카드 v-1.19 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 카드 v-1.20 — 앱(claude.ai)용 한 파일. dist/card.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 카드 v-1.19</title>
-<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다(밝은 솔잎은 화면 위 30 %, 어두운 솔잎은 40 %까지만 내려옴). 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
+<title>크리스마스 카드 v-1.20</title>
+<meta name="claude:search" content="검은 화면에서 눈 내리는 밤하늘이 서서히 밝아지고 금박 손글씨 Merry Christmas가 나왔다 사라진 뒤, 장식 점이 조명처럼 깜빡이는 픽셀 트리 아이콘이 나타나는 도트 크리스마스 카드입니다. 트리를 누르면 트리 속으로 들어가며 아이콘의 솔잎 칸이 그대로 커지다 잘게 갈라져, 장식 볼과 노란 전구가 깜빡이는 크리스마스트리 도트 애니메이션이 재즈 곡과 함께 펼쳐집니다. 트리가 나오면 작은 도트 산타가 눈 위로 걸어 나와 트리를 눌러 들어가라고 하고, 기본 화면에서는 두 번 점프한 뒤 볼 오너먼트를 튕겨 보라고 말하고, 볼을 끌었다 놓으면 볼 뒤에서 작은 장식들이 폭죽처럼 흩어집니다. 가운데 볼을 튕기면 그 볼 위 솔잎 사이에서 산타가 나와 hi 하고 인사한 뒤 바닥으로 뛰어내리고, 화면이 따라 내려가 트리 아랫단(장식 없이 위 화면의 솔잎이 끊김 없이 그대로 이어져 내려오고, 아래로 갈수록 전나무 가지가 불규칙하게 바깥으로 펼쳐짐)과 헤링본 마루 위 금박 눈송이 포장지에 빨간 새틴 리본을 맨 크림색 선물 상자 하나가 세밀한 명암으로 보입니다(밝은 솔잎은 화면 위 30 %, 어두운 솔잎은 40 %까지만 내려오고, 밝은 솔잎은 양끝 위로 갈수록 많음). 휴대폰을 세로로 들면 세로로 다시 짠 그림이 나옵니다. 왼쪽 아래 화살표로 처음 화면으로 돌아가고 음표로 배경음을 켜고 끕니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <style>
   /* 카드판(v-1.5): 그림 칸이 화면을 채우고(아래 저작권 띠만 남김), 막대·콘솔은 없다. 처음엔 인트로 캔버스(#intro)가 그림 칸을 덮고,
@@ -728,7 +728,7 @@ function createDepthModel(bands = DEFAULT_BANDS, over = {}) {
     Z2[b.name] = b.z;
     PARALLAX2[b.name] = b.parallax;
   }
-  const WALL = Z2.WALL, FRONT2 = Z2.FRONT;
+  const WALL = Z2.WALL, FRONT3 = Z2.FRONT;
   const bg = list.filter((b) => b.z > WALL && b.parallax !== 1 && b.z < 0.97);
   const sky = list.filter((b) => b.z >= 0.97);
   const far = bg.length ? bg[bg.length - 1].z : WALL;
@@ -752,18 +752,18 @@ function createDepthModel(bands = DEFAULT_BANDS, over = {}) {
   let pg = fl(steps[steps.length - 1][1]);
   for (let i = steps.length - 2; i >= 0; i--) pg = `(z) < ${fl(steps[i][0])} ? ${fl(steps[i][1])} : ${pg}`;
   const m = {
-    playMin: over.playMin ?? FRONT2 - 0.05,
+    playMin: over.playMin ?? FRONT3 - 0.05,
     playMax: over.playMax ?? WALL,
     behind: over.behind ?? WALL + 0.02,
     frameZ: over.frameZ ?? 0.18,
-    fullFg: over.fullFg ?? FRONT2 - 0.02,
+    fullFg: over.fullFg ?? FRONT3 - 0.02,
     skyZ: over.skyZ ?? 0.97,
     airZ: over.airZ ?? 0.5,
     tol: over.tol ?? 0.045
   };
   const zbHero = Math.round(Z2.HERO * 255), zbActor = Math.round(Z2.ACTOR * 255);
   const glsl = [
-    `#define Z_FRONT ${fl(FRONT2)}`,
+    `#define Z_FRONT ${fl(FRONT3)}`,
     `#define Z_WALL ${fl(WALL)}`,
     `#define Z_FAR ${fl(far)}`,
     `#define Z_SURFACE ${fl(Z2.SURFACE)}`,
@@ -14991,7 +14991,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.19";
+var CARD_VERSION = "v-1.20";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -23758,11 +23758,59 @@ function px(pb, x, y, c, nx = 0, ny = 0, z = (
   pb.put(x, y, c);
 }
 var FILLB = { target: 0.9, cell: 16, max: 420 };
-var FILLP = { bright: 0.3, dark: 0.4, reach: 25, front: 0.4 };
+var FILLP = { bright: 0.3, dark: 0.4, reach: 25 };
 var capAt = (cap, x) => {
   const s = (x - W / 2) / (W / 2), w = 0.5 + 0.3 * Math.sin(x * 0.037 + cap * 31) + 0.2 * Math.sin(x * 0.091 + cap * 17);
   return H * (cap - (PORT ? 0.035 : 0.11) * s * s - 0.03 * clamp(w));
 };
+var FRONT2 = { base: 0.1, top: 0.12, side: 0.7, pe: 1.2 };
+var frontAt = (x, y) => {
+  const e = Math.abs(x - W / 2) / (W / 2), v = clamp(1 - y / capAt(FILLP.bright, x));
+  return clamp(FRONT2.base + FRONT2.top * v + FRONT2.side * Math.pow(e, FRONT2.pe) * (0.5 + 0.5 * v));
+};
+var CORNER = { n: 9, wide: 1.5, min: 0.25, pe: 1.6, pv: 1, len: 100, lenR: 85, top: 6, fade: 30 };
+function paintCorners(play) {
+  const S = SPOT, R2 = rng(PORT ? 7171 : 7070), n = Math.round(CORNER.n * (PORT ? 1 : CORNER.wide)), oy = S.trunkY - 40 * K, list = [];
+  for (const side2 of [-1, 1]) for (let k2 = 0, tries = 0; k2 < n && tries < n * 60; tries++) {
+    const e = CORNER.min + (1 - CORNER.min) * R2(), x = W / 2 + side2 * e * W / 2, cap = capAt(FILLP.bright, x), y = R2() * cap;
+    const w = Math.pow((e - CORNER.min) / (1 - CORNER.min), CORNER.pe) * Math.pow(1 - y / cap, CORNER.pv);
+    if (R2() > w) continue;
+    const a = Math.atan2(y - oy, x - S.cx) + (R2() - 0.5) * 1.1, L = (CORNER.len + CORNER.lenR * R2()) * K, bend2 = (R2() - 0.5) * 20;
+    const dx = Math.cos(a), dy = Math.sin(a), pts = [];
+    for (let j = 0; j < 4; j++) {
+      const g = j / 3 - 0.5, b = bend2 * (1 - 4 * g * g);
+      pts.push([x + dx * L * g - dy * b, y + dy * L * g + dx * b]);
+    }
+    const top = Math.min(...pts.map((p) => p[1]));
+    if (top < CORNER.top * K) for (const p of pts) p[1] += CORNER.top * K - top;
+    const lo = pts.reduce((m, p) => p[1] > m[1] ? p : m), ob = lo[1] + FILLP.reach * K - capAt(FILLP.bright, lo[0]);
+    if (ob > 40 * K) continue;
+    if (ob > 0) for (const p of pts) p[1] -= ob;
+    list.push({ pts, seed: 8e3 + list.length, len: 0.85 + 0.3 * R2(), layer: (
+      /** @type {'play'} */
+      "play"
+    ) });
+    k2++;
+  }
+  const tmp = new PixelBuf(W, H), F = CORNER.fade * K;
+  paintBranchesBelow(tmp, list);
+  const tm = tmp.mat, pm = tm ? play.needMat() : null;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, z = tmp.aux[i];
+    if (!z || y < F && 0.7 * hash(x, 77) + 0.3 * hash(x * 991 + y, 78) > y / F) continue;
+    const d = play.aux[i];
+    if (d && d < z) continue;
+    for (let c = 0; c < 4; c++) {
+      play.albedo[i + c] = tmp.albedo[i + c];
+      play.aux[i + c] = tmp.aux[i + c];
+    }
+    if (tm && pm) {
+      pm[i >> 1] = tm[i >> 1];
+      pm[(i >> 1) + 1] = tm[(i >> 1) + 1];
+    }
+  }
+  return list.length;
+}
 var inDome = (x, y) => {
   const S = SPOT, dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / (S.hemY - S.trunkY);
   return dx * dx + dy * dy < edgeAt(Math.atan2(dy, dx));
@@ -23809,7 +23857,7 @@ function paintNeedles(mid, play) {
       const g = k2 / 3 - 0.5, b = bend2 * (1 - 4 * g * g);
       pts.push([mx + dx * L * g - dy * b, my + dy * L * g + dx * b]);
     }
-    let front2 = R2() < FILLP.front;
+    let front2 = R2() < frontAt(mx, my);
     {
       const lo = pts.reduce((a2, p) => p[1] > a2[1] ? p : a2), tip = lo[1] + FILLP.reach * K;
       const ob = tip - capAt(FILLP.bright, lo[0]);
@@ -24095,6 +24143,7 @@ function bakeBelow() {
   const back2 = new PixelBuf(W, H), mid = new PixelBuf(W, H), play = new PixelBuf(W, H);
   paintTreeBelow(back2, mid, play);
   const fill = paintNeedles(mid, play);
+  paintCorners(play);
   paintCarpet(mid);
   paintFloor(back2);
   castShade(play, [mid, back2]);

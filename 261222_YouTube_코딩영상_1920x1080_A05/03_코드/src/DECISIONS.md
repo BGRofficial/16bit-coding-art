@@ -271,3 +271,19 @@
   dark line is moved up by the excess. Front odds are a flat 0.4 (was .18 + .12 × depth) so the bright layer stays about as full as
   before (area ≈ 11–16 %). Measured in node: landscape lowest bright tip 28.1 %, dark 38.3 %; portrait H 600–820
   bright 25.7–29.8 %, dark 37.9–38.6 %.
+- **Card v-1.20 (more bright needles toward the two top corners):** the user asked that the bright needles "increase
+  toward the upper ends on both sides". Interpretation (mine, doubt low–medium): the top-left and top-right corners of the
+  below scene get the densest bright (front) branches, thinning toward the bottom centre. Measured first: v-1.19 bright
+  cover in the top 10 % band, left → right in fifths, was portrait 11/39/78/63/17 %, landscape 26/75/75/80/77 % — the
+  corners were mostly the dark continuation of the base tree, and the flat 0.4 front odds put bright branches wherever the
+  fill went (mostly the centre). Two changes: (1) `frontAt(x, y)` = 0.1 + 0.12 v + 0.7 e^1.2 (½ + ½ v) with e = distance
+  from the centre (0…1) and v = height above the bright cap (0…1) — centre-bottom .1, centre-top .22, corner-top .92;
+  (2) the corners are already covered by the dark continuation, so the fill seldom goes there and odds alone did not
+  brighten them; `paintCorners` adds front branches (9 per side portrait, 14 landscape) sampled with weight
+  e'^1.6 · v (e' rescaled from e ≥ .25), pointing outward from the trunk with ±0.55 rad jitter, tips kept under the bright cap
+  (moved up by the excess, resampled if > 40 K over). They are painted into a scratch buffer and copied into `bplay` with a z
+  test (the continued orange ball stays in front); in the top 30 K rows a per-column hash (0.7 column + 0.3 pixel) thins them
+  toward y = 0, so during the camera pan the corner branches do not end in a ruled line against the base screen (a 4×4 Bayer
+  fade read as a checker band; no fade read as a straight cut). Separate RNG seeds (7070/7171) so the fill sequence is unchanged.
+  Result: top 10 % band portrait 90/81/28/67/95 %, landscape 78/86/69/72/99 %; bright area 12.6–13.2 % → 15.7–16.3 %; caps hold
+  (landscape bright 28.1 %, dark 37.8 %; portrait H 600–820 bright 25.7–29.3 %, dark 38.2–39.0 %).
