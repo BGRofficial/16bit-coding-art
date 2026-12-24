@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-블랙홀 v1.0 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+블랙홀 v1.1 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>블랙홀 v1.0</title>
-<meta name="claude:search" content="은하수 띠와 별이 가득한 하늘 앞을 블랙홀이 천천히 가로지르는 16비트풍 도트 애니메이션입니다. 블랙홀 둘레에서 뒤쪽 별빛이 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 블랙홀이 지나가면 제자리로 돌아오고, 검은 그림자 둘레에 가는 광자 고리와 주황빛 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)이 돕니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 480x270 도트를 4배로 키운 1920x1080 화면이 120초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>블랙홀 v1.1</title>
+<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 별이 오른쪽에서 왼쪽으로 흘러가는 16비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 검은 그림자 둘레에 가는 광자 고리와 주황빛 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)이 돕니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 480x270 도트를 4배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -81,7 +81,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 별과 은하수 띠 앞을 블랙홀이 가로지르며 지나가고, 뒤의 별빛이 블랙홀 둘레로 휘어 고리처럼 늘어났다가 제자리로 돌아온다. 블랙홀은 검은 그림자와 가는 빛의 고리, 주황빛 강착원반으로 보이고, 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 화면 가운데의 블랙홀 뒤로 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 가는 빛의 고리, 주황빛 강착원반으로 보이고, 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -12273,13 +12273,13 @@ function resolveEnv(env, E2, ctx, W2, H2) {
 }
 function createRenderer(canvas2, opts = {}) {
   const W2 = Math.max(16, Math.round(opts.width ?? DEFAULT_WIDTH)), H2 = Math.max(16, Math.round(opts.height ?? DEFAULT_HEIGHT));
-  const BW = W2 + 2 * PAD3, BH = H2 + 2 * PAD3;
+  const BW = W2 + 2 * PAD3, BH2 = H2 + 2 * PAD3;
   const od = (
     /** @type {any} */
     opts.depth
   );
   const D2 = !od ? DEPTH : typeof od.glsl === "string" && od.Z ? od : createDepthModel(od);
-  const bufSize = Object.freeze({ width: BW, height: BH, depth: D2, viewWidth: W2, viewHeight: H2, pad: PAD3 });
+  const bufSize = Object.freeze({ width: BW, height: BH2, depth: D2, viewWidth: W2, viewHeight: H2, pad: PAD3 });
   const fl2 = (n) => Number.isInteger(n) ? n.toFixed(1) : String(n);
   const shaderDefines = `${D2.glsl}#define VIEW_W ${fl2(W2)}
 #define VIEW_H ${fl2(H2)}
@@ -12488,7 +12488,7 @@ function createRenderer(canvas2, opts = {}) {
       null
     ),
     width: BW,
-    height: BH,
+    height: BH2,
     viewWidth: W2,
     viewHeight: H2,
     pad: PAD3,
@@ -12915,7 +12915,7 @@ function createRenderer(canvas2, opts = {}) {
             );
             if (!extractWide || extractWide.target.width !== BW + 2 * g) {
               if (extractWide) extractWide.dispose();
-              extractWide = createExtractPass(gl, caps, { width: BW + 2 * g, height: BH + 2 * g });
+              extractWide = createExtractPass(gl, caps, { width: BW + 2 * g, height: BH2 + 2 * g });
             }
             extractWide.render(wt.tex[0], wt.tex[1], E2, lightBuf, 0, g);
             extract.copyFrom(extractWide.target, g);
@@ -13562,7 +13562,7 @@ function createRenderer(canvas2, opts = {}) {
     width: W2,
     height: H2,
     bufWidth: BW,
-    bufHeight: BH,
+    bufHeight: BH2,
     /** the depth model this renderer was built with (depth.js) */
     depth: D2,
     /** opaque pixel primitives → G-buffer (world space) */
@@ -13935,7 +13935,7 @@ function createRenderer(canvas2, opts = {}) {
         );
         if (!extractWide || extractWide.target.width !== BW + 2 * g) {
           if (extractWide) extractWide.dispose();
-          extractWide = createExtractPass(gl, caps, { width: BW + 2 * g, height: BH + 2 * g });
+          extractWide = createExtractPass(gl, caps, { width: BW + 2 * g, height: BH2 + 2 * g });
         }
         draws += extractWide.render(wt.tex[0], wt.tex[1], E2, lightBuf, lightCount, g);
         extract.copyFrom(extractWide.target, g);
@@ -21214,16 +21214,17 @@ init_depth();
 var W = 480;
 var H = 270;
 var FPS = 60;
-var T = 120;
+var T = 240;
 var FRAMES = T * FPS;
-var PATH = { hold: 8, x0: -210, y0: 150, slope: -40 / 900 };
-var STEPS2 = FRAMES / PATH.hold;
-if (!Number.isInteger(STEPS2)) throw new Error("\uBE14\uB799\uD640 \uAE38: \uD55C \uBC14\uD034 \uAC78\uC74C \uC218\uAC00 \uC815\uC218\uAC00 \uC544\uB2D8");
-function bhAt(tick) {
-  const k = Math.floor((tick % FRAMES + FRAMES) % FRAMES / PATH.hold);
-  return { x: PATH.x0 + k, y: Math.round(PATH.y0 + PATH.slope * k), step: k };
+var BH = { x: W / 2 - 0.5, y: H / 2 - 0.5 };
+var SKY = { hold: 8 };
+var STEPS2 = FRAMES / SKY.hold;
+if (!Number.isInteger(STEPS2)) throw new Error("\uD558\uB298 \uD68C\uC804: \uD55C \uBC14\uD034 \uAC78\uC74C \uC218\uAC00 \uC815\uC218\uAC00 \uC544\uB2D8");
+function skyAt(tick) {
+  const k = Math.floor((tick % FRAMES + FRAMES) % FRAMES / SKY.hold);
+  return { step: k, psi: 2 * Math.PI * k / STEPS2 };
 }
-var SPIN = { turnsInner: 24 };
+var SPIN = { turnsInner: 48 };
 var TAU26 = Math.PI * 2;
 var clamp2 = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 var lerp2 = (a, b, k) => a + (b - a) * k;
@@ -21283,8 +21284,8 @@ var SHADOW_PX = 18;
 var SHADOW_ANG = Math.asin(BC * K0 / D);
 var F = SHADOW_PX / SHADOW_ANG;
 var THETA_E_WEAK = Math.sqrt(4 / D);
-var CUT0 = 1.9;
-var CUT1 = 3;
+var CUT0 = 6;
+var CUT1 = 8;
 var NB = 4096;
 var WB = 0.05;
 var DPHI = 0.02;
@@ -21771,7 +21772,7 @@ function makeRays() {
   }
   return { vx, vy, vz };
 }
-var GAL = { centerYaw: 14 * DEG4, centerPitch: 4 * DEG4, tilt: 32 * DEG4 };
+var GAL = { centerYaw: 14 * DEG4, centerPitch: 4 * DEG4, tilt: 20 * DEG4 };
 function cameraBasis(v) {
   const ce = Math.cos(v.el), se = Math.sin(v.el), ca = Math.cos(v.az), sa = Math.sin(v.az);
   const Fw = [-ce * ca, -ce * sa, -se];
@@ -21795,8 +21796,10 @@ var GALAXY = (() => {
   const gy = [gp[1] * gc[2] - gp[2] * gc[1], gp[2] * gc[0] - gp[0] * gc[2], gp[0] * gc[1] - gp[1] * gc[0]];
   return { X: gc, Y: gy, Z: gp };
 })();
-function viewFrame(v) {
-  const c = cameraBasis(v), G = GALAXY;
+function viewFrame(v, psi = 0) {
+  const c = cameraBasis(v), cp = Math.cos(psi), sp = Math.sin(psi);
+  const rz = (a) => [a[0] * cp - a[1] * sp, a[0] * sp + a[1] * cp, a[2]];
+  const G = { X: rz(GALAXY.X), Y: rz(GALAXY.Y), Z: rz(GALAXY.Z) };
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const Mcg = new Float64Array([
     dot(c.R, G.X),
@@ -21833,10 +21836,29 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
   const dPix = new Int32Array(N), dBase = new Float32Array(N * 3), dCount = new Uint8Array(N);
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
   let nDisk = 0;
+  const sOff = new Int32Array(N + 1);
+  let sCap = N + 65536;
+  let sX = new Float32Array(sCap), sY = new Float32Array(sCap), sZ = new Float32Array(sCap), sW = new Float32Array(sCap), sL = new Uint8Array(sCap);
+  function growSamples() {
+    const n = sCap * 2;
+    const g = (a) => {
+      const b = new Float32Array(n);
+      b.set(a);
+      return b;
+    };
+    sX = g(sX);
+    sY = g(sY);
+    sZ = g(sZ);
+    sW = g(sW);
+    const l = new Uint8Array(n);
+    l.set(sL);
+    sL = l;
+    sCap = n;
+  }
   const { beta, cap, phiEnd, foot, rowOff, rowLen, rows, iDisk, cosCut } = lens2;
   const BK = D / K0;
   const footScale = sky2.n0 / 2 / F;
-  const stats = { lensed: 0, disk: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, diskMs: 0, diskY0: 0, diskY1: 0, paintY0: 0, paintY1: 0, incl: 0 };
+  const stats = { lensed: 0, disk: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, diskY0: 0, diskY1: 0, paintY0: 0, paintY1: 0, incl: 0, samples: 0 };
   let gx0 = 0, gx1 = 0, gy0 = 0, gy1 = 0;
   function rowU(i, phi) {
     const len = rowLen[i], off = rowOff[i];
@@ -21862,8 +21884,6 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
       }
     }
     const dx = dv[0], dy = dv[1], dz = dv[2];
-    const M = vf.Mcg;
-    const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
     const Nx = vf.N[0], Ny = vf.N[1], Nz = vf.N[2];
     const Xx = vf.X[0], Xy = vf.X[1], Xz = vf.X[2], Yx = vf.Y[0], Yy = vf.Y[1], Yz = vf.Y[2];
     const A = -(dx * Nx + dy * Ny + dz * Nz);
@@ -21871,16 +21891,20 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
     const Mx = Sy * -dz - Sz * -dy, My = Sz * -dx - Sx * -dz, Mz = Sx * -dy - Sy * -dx;
     const dbPx = BK / F;
     nDisk = 0;
+    let ns = 0;
     let lensed = 0, shadow = 0, hits = 0, gMin = 9, gMax = 0, y0 = H, y1 = 0, x0 = W, x1 = 0;
     for (let p = 0; p < N; p++) {
       const ax = vx[p], ay = vy[p], az = vz[p];
       const c = ax * dx + ay * dy + az * dz;
-      const o3 = p * 3;
+      sOff[p] = ns;
+      if (ns + 8 > sCap) growSamples();
       if (c <= cosCut) {
-        const col = sampleSky(sky2, m0 * ax + m1 * ay + m2 * az, m3 * ax + m4 * ay + m5 * az, m6 * ax + m7 * ay + m8 * az, 0);
-        out[o3] = (col >> 16 & 255) / 255;
-        out[o3 + 1] = (col >> 8 & 255) / 255;
-        out[o3 + 2] = (col & 255) / 255;
+        sX[ns] = ax;
+        sY[ns] = ay;
+        sZ[ns] = az;
+        sW[ns] = 1;
+        sL[ns] = 0;
+        ns++;
         continue;
       }
       lensed++;
@@ -21902,7 +21926,7 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
       let phi0 = Math.atan2(-A, Bq);
       phi0 -= Math.floor(phi0 / Math.PI) * Math.PI;
       const eM = ex * Mx + ey * My + ez * Mz;
-      let br = 0, bg = 0, bb = 0, trSum = 0, nh = 0, accSum = 0;
+      let trSum = 0, nh = 0, accSum = 0;
       for (let sub = 0; sub < nsub; sub++) {
         const b = nsub === 1 ? b0 : b0 + ((sub + 0.5) / nsub - 0.5) * db;
         const fi = lensIndex(lens2, b), i = fi | 0, a = fi - i;
@@ -21941,19 +21965,16 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
         } else if (tr > 5e-3) {
           const be = beta[i] + (beta[i + 1] - beta[i]) * a;
           const cb = Math.cos(be), sb = Math.sin(be);
-          const sx = cb * dx + sb * ex, sy = cb * dy + sb * ey, sz = cb * dz + sb * ez;
           const fo = (foot[i] + (foot[i + 1] - foot[i]) * a) * footScale;
-          const lv = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4;
-          const col = sampleSky(sky2, m0 * sx + m1 * sy + m2 * sz, m3 * sx + m4 * sy + m5 * sz, m6 * sx + m7 * sy + m8 * sz, lv);
-          br += tr * (col >> 16 & 255) / 255;
-          bg += tr * (col >> 8 & 255) / 255;
-          bb += tr * (col & 255) / 255;
+          sX[ns] = cb * dx + sb * ex;
+          sY[ns] = cb * dy + sb * ey;
+          sZ[ns] = cb * dz + sb * ez;
+          sW[ns] = tr / nsub;
+          sL[ns] = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4;
+          ns++;
         }
         trSum += tr;
       }
-      br /= nsub;
-      bg /= nsub;
-      bb /= nsub;
       if (nh > 0) {
         const py = p / W | 0, px = p - py * W;
         if (py < y0) y0 = py;
@@ -21962,16 +21983,11 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
         if (px >= x1) x1 = px + 1;
         dPix[nDisk] = p;
         dCount[nDisk] = nh;
-        dBase[nDisk * 3] = br;
-        dBase[nDisk * 3 + 1] = bg;
-        dBase[nDisk * 3 + 2] = bb;
         nDisk++;
       }
-      out[o3] = br;
-      out[o3 + 1] = bg;
-      out[o3 + 2] = bb;
-      emis[p] = 0;
     }
+    sOff[N] = ns;
+    emis.fill(0);
     const incl = Math.acos(Math.min(1, Math.abs(A))) * 180 / Math.PI;
     Object.assign(stats, { lensed, disk: nDisk, shadow, hits, gMin, gMax, ms: performance.now() - t02, diskY0: y0, diskY1: Math.max(y0, y1), incl });
     gx0 = Math.max(0, x0 - GLOW_M);
@@ -21983,7 +21999,40 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
     }
     stats.paintY0 = gy0;
     stats.paintY1 = gy1;
-    base.set(out);
+    stats.samples = ns;
+    paintSky(vf.Mcg);
+    paintDisk(sec);
+    stats.ms = performance.now() - t02;
+    return stats;
+  }
+  function paintSky(M) {
+    const t02 = performance.now();
+    const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
+    for (let p = 0; p < N; p++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = sOff[p], e = sOff[p + 1]; j < e; j++) {
+        const x = sX[j], y = sY[j], z = sZ[j], w = sW[j] / 255;
+        const col = sampleSky(sky2, m0 * x + m1 * y + m2 * z, m3 * x + m4 * y + m5 * z, m6 * x + m7 * y + m8 * z, sL[j]);
+        r += w * (col >> 16 & 255);
+        g += w * (col >> 8 & 255);
+        b += w * (col & 255);
+      }
+      const o3 = p * 3;
+      base[o3] = r;
+      base[o3 + 1] = g;
+      base[o3 + 2] = b;
+    }
+    out.set(base);
+    for (let k = 0; k < nDisk; k++) {
+      const q2 = dPix[k] * 3;
+      dBase[k * 3] = base[q2];
+      dBase[k * 3 + 1] = base[q2 + 1];
+      dBase[k * 3 + 2] = base[q2 + 2];
+    }
+    stats.skyMs = performance.now() - t02;
+  }
+  function resky(M, sec) {
+    paintSky(M);
     paintDisk(sec);
     return stats;
   }
@@ -22076,7 +22125,7 @@ function createRenderer2({ lens: lens2, sky: sky2, disk: disk2, rays: rays2 }) {
     }
     stats.diskMs = performance.now() - t02;
   }
-  return { out, emis, full, paintDisk, stats, diskPixels: () => nDisk };
+  return { out, emis, full, resky, paintDisk, stats, diskPixels: () => nDisk };
 }
 
 // quant.js
@@ -22370,30 +22419,26 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
       else document.exitFullscreen?.();
     }
   });
-  const where = (x, y) => x < -60 || x > W + 60 || y < -60 || y > H + 60 ? "\uD654\uBA74 \uBC16" : x >= 0 && x < W && y >= 0 && y < H ? "\uD654\uBA74 \uC548" : "\uAC78\uCE68";
   const thetaEpx = lens2.thetaE * F;
   const ROWS = [
     ["\u03C4", `sec / ${T}`, (s) => f3(s.tau), "\uB8E8\uD504 \uC704\uC0C1 (0 \u2192 1, \uC774\uC74C\uB9E4 \uC5C6\uC74C)"],
-    ["bh", `x0 + \u230Atick / ${PATH.hold}\u230B`, (s) => {
-      const b = bhAt(s.tick);
-      return `${String(b.x).padStart(4, " ")},${String(b.y).padStart(4, " ")} ${where(b.x, b.y)}`;
-    }, `\uBE14\uB799\uD640 \uC911\uC2EC (\uB3C4\uD2B8). \uD55C \uBC14\uD034\uC5D0 ${FRAMES / PATH.hold}\uB3C4\uD2B8, ${(60 / PATH.hold).toFixed(1)}\uB3C4\uD2B8/\uCD08\uB85C \uC67C\uCABD \uBC16 \u2192 \uC624\uB978\uCABD \uBC16`],
+    ["sky", `360\xB0\xB7\u230Atick / ${SKY.hold}\u230B / ${STEPS2}`, (s) => `${(skyAt(s.tick).psi * 180 / Math.PI).toFixed(1).padStart(5, " ")}\xB0`, `\uD558\uB298 \uD68C\uC804\uAC01: \uBE14\uB799\uD640\uC740 \uAC00\uC6B4\uB370 \uACE0\uC815, \uC740\uD558\uC218\uAC00 \uC6D0\uBC18 \uCD95 \uB458\uB808\uB85C ${(360 / T).toFixed(1)}\xB0/\uCD08 \uB3CC\uBA70 \uC624\uB978\uCABD \u2192 \uC67C\uCABD\uC73C\uB85C \uD750\uB984`],
     ["shadow", `3\u221A3 M = ${BC.toFixed(3)} M`, () => `${SHADOW_PX}\uB3C4\uD2B8`, "\uADF8\uB9BC\uC790 \uBC18\uC9C0\uB984: \uC774\uBCF4\uB2E4 \uAC00\uAE4C\uC774 \uC9C0\uB098\uB294 \uBE5B\uC740 \uC0AC\uAC74\uC758 \uC9C0\uD3C9\uC120\uC73C\uB85C \uBE68\uB824 \uB4E6"],
     ["\u03B8E", "\u03B2(\u03B8E) = 0", () => `${thetaEpx.toFixed(1)}\uB3C4\uD2B8`, `\uC544\uC778\uC288\uD0C0\uC778 \uACE0\uB9AC \uBC18\uC9C0\uB984 (\uBC14\uB85C \uB4A4 \uBCC4\uC774 \uACE0\uB9AC\uB85C \uBCF4\uC774\uB294 \uC790\uB9AC, \uAD00\uCE21\uC790 \uAC70\uB9AC ${D}M)`],
-    ["lensed", "cos \u03B8 > cos \u03B8cut", () => `${String(R4.stats.lensed).padStart(6, " ")}\uB3C4\uD2B8`, `\uBE5B \uD718\uC5B4\uC9D0\uC744 \uACC4\uC0B0\uD55C \uB3C4\uD2B8 (\u03B8E\uC758 ${lens2.cut1 / lens2.thetaE > 0 ? (lens2.cut1 / lens2.thetaE).toFixed(1) : "\u2013"}\uBC30 \uBC16\uC740 \uD718\uC5B4\uC9D0 0)`],
+    ["lensed", "cos \u03B8 > cos \u03B8cut", () => `${String(R4.stats.lensed).padStart(6, " ")}\uB3C4\uD2B8`, "\uBE5B \uD718\uC5B4\uC9D0\uC744 \uACC4\uC0B0\uD55C \uB3C4\uD2B8 (\uD654\uBA74 \uC804\uCCB4: \uBAA8\uC11C\uB9AC\uC5D0\uC11C\uB3C4 \uC57D 17\uB3C4\uD2B8 \uD728)"],
     ["view", "az, el (\uB4DC\uB798\uADF8)", () => `${deg(view2.az - VIEW0.az)} ${deg(view2.el)}${orbit2.dragging() ? " \u270B" : ""}`, "\uC2DC\uC810: \uAC00\uB85C = \uC6D0\uBC18 \uCD95 \uB458\uB808, \uC138\uB85C = \uC6D0\uBC18 \uC704(+)\xB7\uC544\uB798(\u2212). \uB450 \uBC88 \uB204\uB974\uAE30\xB7R = \uCC98\uC74C \uC2DC\uC810"],
     ["incl", "acos |n\xB7N|", () => `${R4.stats.incl.toFixed(1).padStart(5, " ")}\xB0`, "\uC2DC\uC120\uACFC \uC6D0\uBC18 \uCD95 \uC0AC\uC774 \uAC01 (90\xB0 \uC606\uBAA8\uC2B5 \u2194 0\xB0 \uC704\uC5D0\uC11C \uBCF8 \uACE0\uB9AC)"],
     ["disk", "\u03C6\u2080 + k\u03C0", () => `${String(R4.stats.disk).padStart(5, " ")}\uB3C4\uD2B8 \xB7 ${String(R4.stats.hits).padStart(5, " ")}\uBC88`, `\uC6D0\uBC18\uC744 \uB9CC\uB09C \uB3C4\uD2B8 \xB7 \uB9CC\uB09C \uD69F\uC218 (k 0 \uC55E\uBA74\xB7\uB4B7\uBA74 \uC544\uCE58, 1 \uC544\uB798 \uC0C1, 2+ \uAD11\uC790 \uACE0\uB9AC), \uC6D0\uBC18 ${R_IN}\u2013${R_OUT}M`],
     ["g", "\u221A(1\u22123M/r) / (1 \u2212 \u03A9\xB7Lz)", () => R4.stats.disk ? `${R4.stats.gMin.toFixed(2)} \u2013 ${R4.stats.gMax.toFixed(2)}` : "   \u2013", `\uAD00\uCE21/\uBC29\uCD9C \uC9C4\uB3D9\uC218: 1\uBCF4\uB2E4 \uD06C\uBA74 \uB2E4\uAC00\uC624\uB294 \uCABD(\uBC1D\uACE0 \uD770\uC0C9), \uC791\uC73C\uBA74 \uBA40\uC5B4\uC9C0\uB294 \uCABD. \uBC1D\uAE30 \u221D g^${DOPPLER}`],
     ["spin", `${SPIN.turnsInner}\xB7(${R_IN}/r)^1.5`, () => `${(T / SPIN.turnsInner).toFixed(1)}\uCD08/\uBC14\uD034`, "\uAC00\uC7A5 \uC548\uCABD \uACE0\uB9AC \uD55C \uBC14\uD034 \uC2DC\uAC04 (\uCF00\uD50C\uB7EC \uD68C\uC804, \uBC14\uAE65\uC77C\uC218\uB85D \uB290\uB9BC)"],
-    ["frame", "full \xB7 disk", () => `${String(stat2.full).padStart(5, " ")} \xB7 ${String(stat2.diskOnly).padStart(5, " ")} \xB7 ${stat2.lastMs.toFixed(0).padStart(3, " ")}ms`, "\uC804\uCCB4 \uB2E4\uC2DC \uACC4\uC0B0 \uC218 \xB7 \uC6D0\uBC18\uB9CC \uB2E4\uC2DC \uCE60\uD55C \uC218 \xB7 \uB9C8\uC9C0\uB9C9 \uACC4\uC0B0 \uC2DC\uAC04"],
+    ["frame", "full \xB7 sky \xB7 disk", () => `${String(stat2.full).padStart(4, " ")} \xB7 ${String(stat2.sky).padStart(5, " ")} \xB7 ${String(stat2.diskOnly).padStart(5, " ")} \xB7 ${stat2.lastMs.toFixed(0).padStart(3, " ")}ms`, "\uBE5B \uACBD\uB85C\uBD80\uD130 \uB2E4\uC2DC(\uC2DC\uC810 \uBC14\uB01C) \xB7 \uD558\uB298\uB9CC \uB2E4\uC2DC(\uD55C \uAC78\uC74C) \xB7 \uC6D0\uBC18\uB9CC \uB2E4\uC2DC \xB7 \uB9C8\uC9C0\uB9C9 \uACC4\uC0B0 \uC2DC\uAC04"],
     ["hot", "DISK[14]", () => "SW" + hex(DISK[14]), "\uC6D0\uBC18 \uAC00\uC7A5 \uB728\uAC81\uACE0 \uBC1D\uC740 \uACF3 (\uC548\uCABD\xB7\uB2E4\uAC00\uC624\uB294 \uCABD)"],
     ["amber", "DISK[10]", () => "SW" + hex(DISK[10]), "\uC6D0\uBC18 \uBAB8\uD1B5"],
     ["ember", "DISK[5]", () => "SW" + hex(DISK[5]), "\uC6D0\uBC18 \uBC14\uAE65\xB7\uBA40\uC5B4\uC9C0\uB294 \uCABD"],
     ["core", "ACCENT[1]", () => "SW" + hex(ACCENT[1]), "\uC740\uD558 \uC911\uC2EC \uCABD \uB760"],
     ["nebula", "ACCENT[8]", () => "SW" + hex(ACCENT[8]), "\uBD84\uD64D \uC131\uC6B4 (\uC218\uC18C)"]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "bh", "lensed", "frame", "view", "incl", "disk", "g"]);
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "frame", "view", "incl", "disk", "g"]);
   con.innerHTML = `<span class="c">// blackhole.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 1 (\uBE5B \uAE38 \uACC4\uC0B0 \uACB0\uACFC) \xB7 \uBCC4 ${sky2.stars} \xB7 \uAD7D\uAE30 ${bakeMs2}ms \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD74 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (RGB555) \xB7 \uBE5B \uAE38 \uD45C ${lens2.NB}\uC904 (\uC77C\uBC18\uC0C1\uB300\uB860 \uADA4\uB3C4\uC2DD d\xB2u/d\u03C6\xB2 + u = 3Mu\xB2, ${lens2.ms}ms) \xB7 \uADF8\uB9BC\uC744 \uB04C\uBA74 \uC2DC\uC810\uC774 \uB3CE</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));
@@ -22479,14 +22524,19 @@ function fitCover(rd) {
 }
 var ctl = { sec: 0, speed: 1, hold: false };
 var ui = null;
-var stat = { full: 0, diskOnly: 0, uploads: 0, lastMs: 0, lastRows: 0 };
-function paint(rd, all, bh) {
+var stat = { full: 0, sky: 0, diskOnly: 0, uploads: 0, lastMs: 0, lastRows: 0 };
+function paint(rd, mode, psi) {
   const a = performance.now();
-  if (all) {
-    R3.full(bh, viewFrame(view), ctl.sec);
+  if (mode !== "disk") {
+    if (mode === "full") {
+      R3.full(BH, viewFrame(view, psi), ctl.sec);
+      stat.full++;
+    } else {
+      R3.resky(viewFrame(view, psi).Mcg, ctl.sec);
+      stat.sky++;
+    }
     quant2.apply(R3.out, space.albedo, W, 0, H);
     rd.updateLayerRect("space", 0, 0, W, H);
-    stat.full++;
     stat.lastRows = H;
   } else {
     R3.paintDisk(ctl.sec);
@@ -22508,11 +22558,11 @@ var scene = (app2) => {
       app2.renderer.setEnvironment(ENV2);
       app2.renderer.setPassEnabled("gi", false);
       if (ENV2.palette) app2.renderer.preloadPalette("bh");
-      const bh = bhAt(Math.round(ctl.sec * 60) % FRAMES);
-      R3.full(bh, viewFrame(view), ctl.sec);
+      const sk = skyAt(Math.round(ctl.sec * 60) % FRAMES);
+      R3.full(BH, viewFrame(view, sk.psi), ctl.sec);
       quant2.apply(R3.out, space.albedo, W, 0, H);
       app2.setLayers([space.toLayer("space", 1, [1, 1])]);
-      drawnStep = bh.step;
+      drawnStep = sk.step;
       drawnDisk = Math.round(ctl.sec * 60) >> 1;
       viewDirty = false;
     },
@@ -22529,16 +22579,16 @@ var scene = (app2) => {
       fitCover(app2.renderer);
       orbit.tick(performance.now());
       const tick = Math.round(ctl.sec * 60) % FRAMES;
-      const bh = bhAt(tick);
+      const sk = skyAt(tick);
       const dk = tick >> 1;
-      if (bh.step !== drawnStep || viewDirty) {
-        paint(app2.renderer, true, bh);
-        drawnStep = bh.step;
+      if (viewDirty || sk.step !== drawnStep) {
+        paint(app2.renderer, viewDirty ? "full" : "sky", sk.psi);
+        drawnStep = sk.step;
         drawnDisk = dk;
         viewDirty = false;
         if (ui) ui.painted();
       } else if (dk !== drawnDisk && R3.diskPixels() > 0) {
-        paint(app2.renderer, false, bh);
+        paint(app2.renderer, "disk", sk.psi);
         drawnDisk = dk;
         if (ui) ui.painted();
       }
@@ -22557,7 +22607,7 @@ new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(canvas);
-globalThis.__bh = { ctl, app, view, R: R3, lens, sky, stat, orbit, bhAt, viewFrame, repaint: () => {
+globalThis.__bh = { ctl, app, view, R: R3, lens, sky, stat, orbit, skyAt, viewFrame, repaint: () => {
   viewDirty = true;
   app.loop.step(0);
 } };

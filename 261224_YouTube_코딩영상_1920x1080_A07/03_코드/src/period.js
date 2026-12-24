@@ -1,28 +1,29 @@
 // @ts-check
-// 공통: 그림 크기, 루프 길이, 블랙홀이 지나가는 길, 항상 같은 값이 나오는 난수.
+// 공통: 그림 크기, 루프 길이, 블랙홀 자리와 하늘이 흐르는 빠르기, 항상 같은 값이 나오는 난수.
 // 모든 움직임은 장면 시계(초)의 함수이고, 한 바퀴(T초)에 정수 번 돈다 → 0초와 T초가 같은 그림(이음매 없음).
 export const W = 480, H = 270;                 // 그림 크기(도트). ×4 = 1920×1080 (도트 1개 = 4픽셀)
 export const FPS = 60;                         // 엔진 틱 (1/60초)
-export const T = 120;                          // 그림 한 바퀴 120초 = 블랙홀이 화면을 한 번 가로지름
-export const FRAMES = T * FPS;                 // 7200틱
+export const T = 240;                          // 그림 한 바퀴 240초 = 하늘이 블랙홀 둘레를 한 바퀴(360°) 돈다
+export const FRAMES = T * FPS;                 // 14400틱
 
-// 블랙홀이 지나가는 길: 화면 밖 왼쪽(빛 휘어짐이 화면에 전혀 닿지 않는 곳)에서 들어와 오른쪽 밖으로 나간다.
-// 한 도트씩 옮기며(HOLD틱마다 1도트, 60·30fps 모두 정수 프레임), 한 바퀴에 FRAMES / HOLD = 900도트를 간다.
-// 세로는 가로를 따라 조금씩 내려간다(도트 선처럼 계단). x0 −210 → x1 +690 사이 어디서나 휘어짐이 닿는 범위(CUT_PX)
-// 밖이면 0초 그림 = 휘어짐 없는 은하수 그대로 = T초 그림.
-export const PATH = { hold: 8, x0: -210, y0: 150, slope: -40 / 900 };
-export const STEPS = FRAMES / PATH.hold;       // 900
-if (!Number.isInteger(STEPS)) throw new Error('블랙홀 길: 한 바퀴 걸음 수가 정수가 아님');
+// v1.1(사용자 "블랙홀은 가운데 가만히 있고 배경이 움직이는 형태로"): 블랙홀은 화면 한가운데에 고정(네 도트 사이 = 좌우·위아래 대칭),
+// 대신 하늘(은하수)이 블랙홀 둘레를 돈다 — 블랙홀을 따라가는 카메라로 보면 은하가 오른쪽 → 왼쪽으로 흘러간다(블랙홀이 은하를 가로지름).
+// 원반 축 둘레로 HOLD틱마다 한 걸음(화면 가운데에서 약 1도트, 60·30fps 모두 정수 프레임), 한 바퀴에 STEPS걸음 = 360°.
+// 은하수 띠는 큰 원이라 한 바퀴에 두 번 블랙홀 뒤를 지난다(0초: 밝은 은하 중심 쪽, 약 120초: 반대쪽의 가는 띠).
+export const BH = { x: W / 2 - 0.5, y: H / 2 - 0.5 };
+export const SKY = { hold: 8 };
+export const STEPS = FRAMES / SKY.hold;        // 1800걸음 → 걸음마다 0.2°, 화면 가운데에서 0.98도트
+if (!Number.isInteger(STEPS)) throw new Error('하늘 회전: 한 바퀴 걸음 수가 정수가 아님');
 
-/** 틱 → 블랙홀 중심(화면 도트, 정수). 0틱과 FRAMES틱은 같은 자리 @param {number} tick */
-export function bhAt(tick) {
-  const k = Math.floor((((tick % FRAMES) + FRAMES) % FRAMES) / PATH.hold);
-  return { x: PATH.x0 + k, y: Math.round(PATH.y0 + PATH.slope * k), step: k };
+/** 틱 → 하늘 회전 걸음과 각(라디안). 0틱과 FRAMES틱은 같은 자리 @param {number} tick */
+export function skyAt(tick) {
+  const k = Math.floor((((tick % FRAMES) + FRAMES) % FRAMES) / SKY.hold);
+  return { step: k, psi: (2 * Math.PI * k) / STEPS };
 }
 
 // 강착원반 회전: 안쪽일수록 빠르다(케플러 회전, 각속도 ∝ r^−1.5). 원반을 고리 여러 줄로 나눠 고리마다 한 바퀴(T초)에
 // 정수 번 돌게 한다 → 0초와 T초에 원반 무늬가 같은 자리. 고리 사이 경계는 원반 결(동심 줄무늬) 사이에 숨는다.
-export const SPIN = { turnsInner: 24 };        // 가장 안쪽 고리(ISCO, r = 6M)가 한 바퀴(120초)에 24바퀴 = 5초에 한 바퀴
+export const SPIN = { turnsInner: 48 };        // 가장 안쪽 고리(ISCO, r = 6M)가 한 바퀴(240초)에 48바퀴 = 5초에 한 바퀴 (v1.0과 같은 빠르기)
 
 export const TAU = Math.PI * 2;
 export const fract = (/** @type {number} */ x) => x - Math.floor(x);

@@ -4,7 +4,7 @@
 //   → 블랙홀이 화면 가장자리로 가도 둥근 모양이 거의 그대로다(보통 원근 투영이면 가장자리에서 가로로 늘어남).
 // 세계 좌표 = 원반 좌표: 원반은 XY 평면, 원반 축(회전축)이 +Z. 시점은 블랙홀 둘레 구 위 (방위각 az, 고도 el)에서 블랙홀 쪽을 본다.
 // 드래그는 이 시점을 바꾼다: 가로 = 원반 축 둘레로 돌기(뒤 은하수가 돌아감), 세로 = 원반 위·아래로(옆모습 ↔ 위에서 본 고리).
-// 블랙홀이 화면 어디에 있든 시점은 블랙홀을 중심으로 돈다(카메라가 블랙홀과 함께 돈다고 보면 된다).
+// 블랙홀은 화면 한가운데 고정(v1.1). 하늘의 흐름(viewFrame의 psi)은 시점과 따로 원반 축 둘레로 돈다.
 import { W, H } from './period.js';
 import { F } from './lens.js';
 
@@ -33,9 +33,10 @@ export function makeRays() {
   return { vx, vy, vz };
 }
 
-// 은하수의 자리(세계 좌표에서): 기본 시점에서 띠가 화면을 왼쪽 아래 → 오른쪽 위로 비스듬히 가로지르고, 은하 중심(밝고 두꺼운 곳)이
-// 화면 가운데 조금 오른쪽에 오도록 고른 값. 은하 중심 방향 gc와 은하 북극 gp로 정한다.
-const GAL = { centerYaw: 14 * DEG, centerPitch: 4 * DEG, tilt: 32 * DEG };
+// 은하수의 자리(세계 좌표에서, 하늘 회전 0일 때): 기본 시점에서 띠가 화면을 왼쪽 아래 → 오른쪽 위로 비스듬히 가로지르고, 은하 중심(밝고 두꺼운 곳)이
+// 화면 가운데 조금 오른쪽에 오도록 고른 값. 은하 중심 방향 gc와 은하 북극 gp로 정한다. 기울기 tilt는 v1.1에서 32° → 20°: 하늘이 한 바퀴 도는 동안
+// 띠가 블랙홀에서 가장 멀어져도(약 24°) 화면 위·아래 끝 안에 남게(32°면 약 35°까지 멀어져 60초 넘게 별만 보임).
+const GAL = { centerYaw: 14 * DEG, centerPitch: 4 * DEG, tilt: 20 * DEG };
 
 /** 시점 (az, el, roll) → 카메라 축(세계 좌표) @param {{az: number, el: number, roll: number}} v */
 export function cameraBasis(v) {
@@ -67,9 +68,13 @@ const GALAXY = (() => {
 /**
  * 한 시점에서 쓰는 모든 축: 카메라 → 은하 좌표 행렬(9개 수), 원반 축·원반 기준 방향(카메라 좌표)
  * @param {{az: number, el: number, roll: number}} v
+ * @param {number} [psi] 하늘 회전각(라디안): 은하 좌표 축을 원반 축(세계 +Z) 둘레로 돌린다. 늘면 기본 시점에서 하늘이 왼쪽으로 흐름.
+ *   원반·빛 경로는 하늘 회전과 무관 → 바뀌는 것은 Mcg뿐(render.js는 하늘만 다시 칠함)
  */
-export function viewFrame(v) {
-  const c = cameraBasis(v), G = GALAXY;
+export function viewFrame(v, psi = 0) {
+  const c = cameraBasis(v), cp = Math.cos(psi), sp = Math.sin(psi);
+  const rz = (/** @type {number[]} */ a) => [a[0] * cp - a[1] * sp, a[0] * sp + a[1] * cp, a[2]];
+  const G = { X: rz(GALAXY.X), Y: rz(GALAXY.Y), Z: rz(GALAXY.Z) };
   const dot = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   // 카메라 좌표 (x, y, z) → 세계 = x·R + y·U + z·F → 은하 = (·X, ·Y, ·Z)
   const Mcg = new Float64Array([

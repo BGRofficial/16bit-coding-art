@@ -20,9 +20,10 @@ export const SHADOW_PX = 18;                      // 그림자 반지름(도트)
 export const SHADOW_ANG = Math.asin(BC * K0 / D); // 그림자 반지름(라디안)
 export const F = SHADOW_PX / SHADOW_ANG;          // 도트/라디안 (등거리 투영: 화면 가운데서 ρ도트 = ρ/F 라디안)
 export const THETA_E_WEAK = Math.sqrt(4 / D);     // 아인슈타인 반지름 어림값 (약한 휘어짐 식) — 실제 값은 표에서 다시 잰다
-// 루프를 위한 연출: 실제 휘어짐은 아무리 멀어도 조금(4M/b) 남지만, 블랙홀이 화면 밖으로 나가면 은하수가 제자리로 돌아오도록
-// 아인슈타인 반지름의 CUT0배부터 CUT1배 사이에서 휘어짐을 0으로 부드럽게 줄인다. 그 안쪽은 계산 그대로.
-export const CUT0 = 1.9, CUT1 = 3.0;
+// 휘어짐을 줄이는 곳: 아인슈타인 반지름의 CUT0배부터 CUT1배 사이에서 0으로. v1.0은 블랙홀이 화면 밖으로 나갈 때 은하수가
+// 제자리로 돌아와야 루프가 맞아서 1.9–3배(화면 안)로 줄였다. v1.1부터 블랙홀이 가운데 고정이라 줄일 까닭이 없어
+// 6–8배(1.45 rad 밖 = 화면 모서리 0.98 rad보다 바깥)로 밀어냄 → 화면 어디서나 계산 그대로(모서리에서도 약 17도트 휨).
+export const CUT0 = 6, CUT1 = 8;
 
 const NB = 4096;                                  // 표의 b 개수 (임계값 둘레를 촘촘히: b = BC + WB·sinh(x), x 고르게)
 const WB = 0.05;
@@ -95,7 +96,7 @@ export function buildLens() {
     const th = thetaOf(b[i]);
     if (cap[i]) { beta[i] = 0; foot[i] = 1; continue; }
     const raw = Math.PI - phiInf[i];
-    const w = 1 - sstep(cut0, cut1, th);                  // 루프용 연출: 멀리서는 휘어짐을 0으로
+    const w = 1 - sstep(cut0, cut1, th);                  // 아주 멀리서는 휘어짐을 0으로 (v1.1부터는 화면 밖)
     beta[i] = th - (th - raw) * w;
     // 한 도트가 하늘에서 덮는 넓이(배): 지름 방향 |dβ/dθ|, 둘레 방향 |sin β / sin θ| 중 큰 것 → 하늘 무늬를 얼마나 흐리게 읽을지
     const j0 = Math.max(0, i - 1), j1 = Math.min(NB - 1, i + 1);

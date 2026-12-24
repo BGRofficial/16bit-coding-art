@@ -4,7 +4,7 @@
 //   2) 빛의 평면 = (d, v)가 이루는 평면. 그 안에서 원반 평면을 지나는 각 φ₀ + kπ마다 표의 r(φ)이 원반 안이면 원반 빛을 더한다
 //      (앞에 있는 것부터, 덮인 만큼 뒤는 가려짐)
 //   3) 끝까지 남은 빛: 빨려 들면 검정(그림자), 빠져나가면 휘어 들어온 방향 s의 은하수 색
-// 바뀌는 것이 원반 무늬뿐일 때(블랙홀·시점 그대로)는 원반 도트만 다시 칠한다(disk()).
+// 단계: full() = 빛 경로(시점이 바뀔 때만) → paintSky() = 하늘 색(하늘이 한 걸음 돌 때, 빛 경로는 그대로라 빠름) → paintDisk() = 원반 무늬·번짐(2틱마다).
 import { W, H } from './period.js';
 import { D, K0, BC, R_IN, R_OUT, F, lensIndex, DPHI } from './lens.js';
 import { sampleSky } from './sky.js';
@@ -32,10 +32,21 @@ export function createRenderer({ lens, sky, disk, rays }) {
   const dPix = new Int32Array(N), dBase = new Float32Array(N * 3), dCount = new Uint8Array(N);
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
   let nDisk = 0;
+  // 하늘 표본: 도트 p의 표본은 sOff[p] … sOff[p+1]−1. 휘어져 빠져나간 방향(카메라 좌표)·무게(남은 빛 ÷ 나눠 본 수)·밉 단계.
+  // 시점이 그대로면 하늘이 돌아도 이 값은 같다(하늘 회전은 카메라 → 은하 행렬 Mcg에만 들어감)
+  const sOff = new Int32Array(N + 1);
+  let sCap = N + 65536;
+  let sX = new Float32Array(sCap), sY = new Float32Array(sCap), sZ = new Float32Array(sCap), sW = new Float32Array(sCap), sL = new Uint8Array(sCap);
+  function growSamples() {
+    const n = sCap * 2;
+    const g = (/** @type {Float32Array} */ a) => { const b = new Float32Array(n); b.set(a); return b; };
+    sX = g(sX); sY = g(sY); sZ = g(sZ); sW = g(sW);
+    const l = new Uint8Array(n); l.set(sL); sL = l; sCap = n;
+  }
   const { beta, cap, phiEnd, foot, rowOff, rowLen, rows, iDisk, cosCut } = lens;
   const BK = D / K0;
   const footScale = (sky.n0 / 2) / F;                 // 하늘 텍셀/도트 (화면 가운데 근처)
-  const stats = { lensed: 0, disk: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, diskMs: 0, diskY0: 0, diskY1: 0, paintY0: 0, paintY1: 0, incl: 0 };
+  const stats = { lensed: 0, disk: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, diskY0: 0, diskY1: 0, paintY0: 0, paintY1: 0, incl: 0, samples: 0 };
   let gx0 = 0, gx1 = 0, gy0 = 0, gy1 = 0;
 
   /** 표 줄 i에서 φ 자리의 u (줄 끝을 넘으면 끝 값: 0 = 멀어짐, 0.5 = 빨려 듦) @param {number} i @param {number} phi */
@@ -48,8 +59,8 @@ export function createRenderer({ lens, sky, disk, rays }) {
   }
 
   /**
-   * 화면 전체를 다시 계산
-   * @param {{ x: number, y: number }} bh 블랙홀 중심(화면 도트)
+   * 화면 전체를 다시 계산 (빛 경로 → 하늘 → 원반)
+   * @param {{ x: number, y: number }} bh 블랙홀 중심(화면 도트, 도트 가운데 = +0.5)
    * @param {ReturnType<typeof import('./view.js').viewFrame>} vf 시점
    * @param {number} sec 장면 초 (원반 무늬)
    */
@@ -63,8 +74,6 @@ export function createRenderer({ lens, sky, disk, rays }) {
       else { const th = rho / F, s = Math.sin(th) / rho; dv[0] = ddx * s; dv[1] = ddy * s; dv[2] = Math.cos(th); }
     }
     const dx = dv[0], dy = dv[1], dz = dv[2];
-    const M = vf.Mcg;
-    const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
     const Nx = vf.N[0], Ny = vf.N[1], Nz = vf.N[2];
     const Xx = vf.X[0], Xy = vf.X[1], Xz = vf.X[2], Yx = vf.Y[0], Yy = vf.Y[1], Yz = vf.Y[2];
     const A = -(dx * Nx + dy * Ny + dz * Nz);         // n_o·N (n_o = 블랙홀에서 관측자 쪽 = −d)
@@ -73,14 +82,15 @@ export function createRenderer({ lens, sky, disk, rays }) {
     const Mx = Sy * -dz - Sz * -dy, My = Sz * -dx - Sx * -dz, Mz = Sx * -dy - Sy * -dx;
     const dbPx = BK / F;                              // 한 도트 안쪽 ↔ 바깥쪽의 b 차이 (화면 가운데 근처, ×cosθ)
     nDisk = 0;
+    let ns = 0;
     let lensed = 0, shadow = 0, hits = 0, gMin = 9, gMax = 0, y0 = H, y1 = 0, x0 = W, x1 = 0;
     for (let p = 0; p < N; p++) {
       const ax = vx[p], ay = vy[p], az = vz[p];
       const c = ax * dx + ay * dy + az * dz;
-      const o3 = p * 3;
+      sOff[p] = ns;
+      if (ns + 8 > sCap) growSamples();
       if (c <= cosCut) {                              // 휘어짐이 닿지 않는 곳: 은하수 그대로
-        const col = sampleSky(sky, m0 * ax + m1 * ay + m2 * az, m3 * ax + m4 * ay + m5 * az, m6 * ax + m7 * ay + m8 * az, 0);
-        out[o3] = ((col >> 16) & 255) / 255; out[o3 + 1] = ((col >> 8) & 255) / 255; out[o3 + 2] = (col & 255) / 255;
+        sX[ns] = ax; sY[ns] = ay; sZ[ns] = az; sW[ns] = 1; sL[ns] = 0; ns++;
         continue;
       }
       lensed++;
@@ -97,7 +107,7 @@ export function createRenderer({ lens, sky, disk, rays }) {
       let phi0 = Math.atan2(-A, Bq);
       phi0 -= Math.floor(phi0 / Math.PI) * Math.PI;   // 원반 평면을 처음 지나는 각 [0, π)
       const eM = ex * Mx + ey * My + ez * Mz;
-      let br = 0, bg = 0, bb = 0, trSum = 0, nh = 0, accSum = 0;
+      let trSum = 0, nh = 0, accSum = 0;
       for (let sub = 0; sub < nsub; sub++) {
         const b = nsub === 1 ? b0 : b0 + ((sub + 0.5) / nsub - 0.5) * db;
         const fi = lensIndex(lens, b), i = fi | 0, a = fi - i;
@@ -134,36 +144,56 @@ export function createRenderer({ lens, sky, disk, rays }) {
         else if (tr > 0.005) {
           const be = beta[i] + (beta[i + 1] - beta[i]) * a;
           const cb = Math.cos(be), sb = Math.sin(be);
-          const sx = cb * dx + sb * ex, sy = cb * dy + sb * ey, sz = cb * dz + sb * ez;
           const fo = (foot[i] + (foot[i + 1] - foot[i]) * a) * footScale;
-          const lv = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4;
-          const col = sampleSky(sky, m0 * sx + m1 * sy + m2 * sz, m3 * sx + m4 * sy + m5 * sz, m6 * sx + m7 * sy + m8 * sz, lv);
-          br += tr * ((col >> 16) & 255) / 255; bg += tr * ((col >> 8) & 255) / 255; bb += tr * (col & 255) / 255;
+          sX[ns] = cb * dx + sb * ex; sY[ns] = cb * dy + sb * ey; sZ[ns] = cb * dz + sb * ez;
+          sW[ns] = tr / nsub; sL[ns] = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4; ns++;
         }
         trSum += tr;
       }
-      br /= nsub; bg /= nsub; bb /= nsub;
       if (nh > 0) {
         const py = (p / W) | 0, px = p - py * W;
         if (py < y0) y0 = py; if (py >= y1) y1 = py + 1;
         if (px < x0) x0 = px; if (px >= x1) x1 = px + 1;
         dPix[nDisk] = p; dCount[nDisk] = nh;
-        dBase[nDisk * 3] = br; dBase[nDisk * 3 + 1] = bg; dBase[nDisk * 3 + 2] = bb;
         nDisk++;
       }
-      out[o3] = br; out[o3 + 1] = bg; out[o3 + 2] = bb; emis[p] = 0;
     }
+    sOff[N] = ns;
+    emis.fill(0);
     // 원반 기울기: 시선(블랙홀 쪽)과 원반 축 사이 각 (90° = 옆모습, 0° = 위에서 본 고리)
     const incl = Math.acos(Math.min(1, Math.abs(A))) * 180 / Math.PI;
     Object.assign(stats, { lensed, disk: nDisk, shadow, hits, gMin, gMax, ms: performance.now() - t0, diskY0: y0, diskY1: Math.max(y0, y1), incl });
     // 번짐이 닿는 범위 (원반 둘레 GLOW_M도트)
     gx0 = Math.max(0, x0 - GLOW_M); gx1 = Math.min(W, x1 + GLOW_M); gy0 = Math.max(0, y0 - GLOW_M); gy1 = Math.min(H, y1 + GLOW_M);
     if (x1 <= x0) { gx0 = gx1 = gy0 = gy1 = 0; }
-    stats.paintY0 = gy0; stats.paintY1 = gy1;
-    base.set(out);
+    stats.paintY0 = gy0; stats.paintY1 = gy1; stats.samples = ns;
+    paintSky(vf.Mcg);
     paintDisk(sec);
+    stats.ms = performance.now() - t0;
     return stats;
   }
+
+  /** 하늘만 다시 칠함 (빛 경로는 그대로, 하늘이 돌았을 때) → base·out, 원반 도트의 바탕(dBase) @param {Float64Array} M 카메라 → 은하 행렬 */
+  function paintSky(M) {
+    const t0 = performance.now();
+    const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
+    for (let p = 0; p < N; p++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = sOff[p], e = sOff[p + 1]; j < e; j++) {
+        const x = sX[j], y = sY[j], z = sZ[j], w = sW[j] / 255;
+        const col = sampleSky(sky, m0 * x + m1 * y + m2 * z, m3 * x + m4 * y + m5 * z, m6 * x + m7 * y + m8 * z, sL[j]);
+        r += w * ((col >> 16) & 255); g += w * ((col >> 8) & 255); b += w * (col & 255);
+      }
+      const o3 = p * 3;
+      base[o3] = r; base[o3 + 1] = g; base[o3 + 2] = b;
+    }
+    out.set(base);
+    for (let k = 0; k < nDisk; k++) { const q = dPix[k] * 3; dBase[k * 3] = base[q]; dBase[k * 3 + 1] = base[q + 1]; dBase[k * 3 + 2] = base[q + 2]; }
+    stats.skyMs = performance.now() - t0;
+  }
+
+  /** 하늘이 한 걸음 돌았을 때: 하늘 + 원반(번짐 포함) @param {Float64Array} M @param {number} sec */
+  function resky(M, sec) { paintSky(M); paintDisk(sec); return stats; }
 
   /** 원반 도트만 다시 칠함 (무늬가 돌았을 때) + 번짐. 바뀌는 줄은 stats.paintY0 … paintY1 @param {number} sec */
   function paintDisk(sec) {
@@ -222,5 +252,5 @@ export function createRenderer({ lens, sky, disk, rays }) {
     stats.diskMs = performance.now() - t0;
   }
 
-  return { out, emis, full, paintDisk, stats, diskPixels: () => nDisk };
+  return { out, emis, full, resky, paintDisk, stats, diskPixels: () => nDisk };
 }

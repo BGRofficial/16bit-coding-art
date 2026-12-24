@@ -6,11 +6,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const esb = process.env.ESBUILD || 'esbuild';
-const SEARCH = '은하수 띠와 별이 가득한 하늘 앞을 블랙홀이 천천히 가로지르는 16비트풍 도트 애니메이션입니다. '
-  + '블랙홀 둘레에서 뒤쪽 별빛이 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 블랙홀이 지나가면 제자리로 돌아오고, '
+const SEARCH = '화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 별이 오른쪽에서 왼쪽으로 흘러가는 16비트풍 도트 애니메이션입니다. '
+  + '블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, '
   + '검은 그림자 둘레에 가는 광자 고리와 주황빛 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)이 돕니다. '
   + '그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 480x270 도트를 4배로 키운 1920x1080 화면이 '
-  + '120초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.';
+  + '240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.';
 const bundle = execFileSync(esb, ['main.js', '--bundle', '--format=esm', '--target=es2022', '--legal-comments=none'], { maxBuffer: 64 << 20 }).toString();
 const MIT = readFileSync('engine/LICENSE', 'utf8').trim();
 let s = readFileSync('index.html', 'utf8');
