@@ -27,6 +27,7 @@
 // v-1.21 (사용자가 휴대폰 아래 장면 화면에 빨간·파란 삼각형을 그려 줌, "[우선 편집] 붉은색 삼각형 영역엔 밝은 솔잎을 더 듬성듬성 추가(전체 비율 +70%),
 //   왼쪽에 밝은 솔잎은 살짝만 줄여서 듬성듬성(-30%), 파란 삼각형 영역에는 밝은 솔잎(+40%) 조금 더"): ACCENT·paintAccents·thinLeft.
 //   빨간·파란 = 작은 앞 가지를 가장 성긴 자리부터 하나씩 더해 몫을 ×1.7·×1.4까지(90 %가 끝), 왼쪽 위 = 앞 가지를 통째로 어두운 가지로 바꿔 ×0.7
+// v-1.26 (사용자 "헤링본 바닥이 너무 촘촘한거 같아. 좀 크게 해서 비율 조정해줘."): 헤링본 널 너비 ×1.75(HB), 나뭇결 굵기는 그대로(GRAIN)
 // 빛·그늘은 칠하지 않고(면 방향 + 가림 ao만) 엔진이 계산한다(마루에 번진 따뜻한 빛 점 조명은 card_hi.js가 넣음)
 import { PixelBuf } from './engine/pixelcore.js';
 import { W, H, PORT, clamp, hash, rng, mix, sstep } from './period.js';
@@ -402,7 +403,10 @@ const edgeAt = (th) => 0.72 + 0.05 * Math.sin(th * 13 + 1) + 0.03 * Math.sin(th 
 
 /** 헤링본: 널(너비 HB.w 도트, 길이 HB.n배)을 45°로 엇갈려 깐 마루. 화면 (x, y) → 널 번호 · 널 길이 방향 0…1 · 너비 방향 0…1.
  * 칸 격자(45° 돌린 좌표)에서 가로 널 = 칸 (k, 0), 세로 널 = 칸 (n, 1−n+k), 둘 다 격자 (1,1)·(n,−n)마다 되풀이 (모든 칸이 꼭 한 널에 듦, 노드로 확인) */
-const HB = { w: PORT ? 11 : 12, n: 4 };
+// v-1.26(사용자 "헤링본 바닥이 너무 촘촘한거 같아. 좀 크게 해서 비율 조정해줘."): 널 너비 12 → 21도트(세로 11 → 19), ×1.75. 길이:너비 4:1은 그대로.
+//   상자 너비(가로 154도트)에 널 약 7장(전엔 13장) → 상자 대비 널 비율이 실제 마루(상자 35 cm에 널 7~9 cm면 4~5장)에 가까워짐
+//   나뭇결 줄 간격은 도트 기준 그대로 두려고 결 줄 수·물결 빈도를 같은 배율로 늘림(GRAIN)
+const HB = { w: PORT ? 19 : 21, n: 4 }, GRAIN = HB.w / (PORT ? 11 : 12);
 /** @param {number} x @param {number} y */
 function herring(x, y) {
   const s = Math.SQRT1_2 / HB.w, yy = y * 1.12;                                    // 비스듬히 내려다봐 세로가 조금 줄어 보임 → 마루 좌표로 늘림
@@ -430,7 +434,7 @@ function paintFloor(pb) {
     const dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / ry, e = dx * dx + dy * dy, edge = edgeAt(Math.atan2(dy, dx));
     if (e < edge) continue;                                                          // 트리 속
     const h = herring(x, y), base = OAK[Math.floor(hash(h.id & 0xffff, 13) * OAK.length)];
-    const g = hash(h.id & 0xffff, Math.floor(h.across * 7) + 3), wob = Math.sin(h.along * 9 + g * 6) * 0.5 + 0.5;   // 나뭇결: 널 따라 가는 가는 줄
+    const g = hash(h.id & 0xffff, Math.floor(h.across * 7 * GRAIN) + 3), wob = Math.sin(h.along * 9 * GRAIN + g * 6) * 0.5 + 0.5;   // 나뭇결: 널 따라 가는 가는 줄 (v-1.26: 널이 커져도 결 굵기는 그대로)
     const gapX = h.across * HB.w, gapY = h.along * HB.w * HB.n;
     const c = gapX < 0.9 || gapY < 0.9 ? OAK_GAP : g > 0.82 && wob > 0.4 ? mix(base, OAK_DARK, 0.3) : g < 0.12 ? mix(base, OAK_LIT, 0.25) : base;
     pb.brush({ nx: 0, ny: (hash(h.id & 0xffff, 5) - 0.5) * 0.12 });
