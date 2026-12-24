@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>블랙홀 v1.0</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+  /* 그림을 터치하고 끌면 블랙홀 둘레를 돌며 다른 각도에서 본다(orbit.js). 두 번 누르거나 ↺ 버튼 = 처음 시점.
+     위: 그림 칸(검은 여백 없이 꽉 채움, A05 v1.1·A06과 같음). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
+     칸이 줄고 그림은 칸을 덮도록 키워 위아래를 조금 자른다(main.js fitCover). 아래: 조작 막대와 콘솔은 남는 높이를 채운다.
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
+         font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
+  #stage { position: relative; flex: 0 1 calc(100vw * 9 / 16); min-height: 96px; overflow: hidden; background: #000; }
+  body.bare #stage { flex: 1 1 auto; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none;
+           image-rendering: pixelated; image-rendering: crisp-edges; }
+  #view { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #view:active { cursor: grabbing; }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+         background: #17151c; border-top: 2px solid #2f2b38; border-bottom: 2px solid #2f2b38;
+         white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #bar button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 8px 3px; min-height: 32px; }
+  #bar button.on { color: #ffd76a; }
+  #bar button:focus-visible { outline: 2px solid #ffd76a; }
+  #clock { min-width: 40px; text-align: center; color: #ffd76a; }
+  #scrub { flex: 1 1 auto; min-width: 50px; accent-color: #ffd76a; }
+  .speeds { display: flex; gap: 1px; }
+  #con { flex: 1 1 0; min-height: 132px; overflow: auto; margin: 0;
+         padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+         background: #0e0d12; color: #9fd49a; font: inherit; line-height: 16px; white-space: pre; box-sizing: border-box; }
+  #con .grid { display: grid; grid-template-columns: max-content max-content max-content max-content 1fr; column-gap: 1ch; }
+  #con .c { color: #6c6676; }          /* 주석 */
+  #con .k { color: #e6e2ea; }          /* 변수 이름 */
+  #con .v { color: #ffd76a; }          /* 계산 결과 */
+  #con .sw { display: inline-block; width: 1.4em; height: 1em; vertical-align: -2px; }
+  @media (max-width: 560px) { #con .rc { display: none; } #con .grid { grid-template-columns: max-content max-content max-content max-content; } }
+  #con .chg { animation: flash .5s steps(2) 1; }
+  @keyframes flash { 0% { background: #ffd76a; color: #0e0d12; } 100% { background: transparent; } }
+  body.bare #bar, body.bare #con { display: none; }
+  @media (min-width: 1100px) and (min-height: 850px) {
+    body { font-size: 22px; } #con { line-height: 28px; min-height: 200px; } #bar button { padding: 8px 6px; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) { #con { display: none; } }   /* 가로 휴대폰: 콘솔은 접고 그림 칸을 먼저 (세로로 돌리면 보임) */
+  @media (prefers-reduced-motion: reduce) { #con .chg { animation: none; } }
+  #err { position: fixed; left: 8px; top: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+  /* 저작권 띠: 그림과 조작 막대 사이 검은 띠 (credit_band.js가 도트로 그림, ?ui=0에선 숨김) */
+  #credit { flex: none; display: block; position: static; transform: none; width: 100%; height: var(--crh, 13px);
+            background: #000; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: auto; }
+  body.bare #credit { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 별과 은하수 띠 앞을 블랙홀이 가로지르며 지나가고, 뒤의 별빛이 블랙홀 둘레로 휘어 고리처럼 늘어났다가 제자리로 돌아온다. 블랙홀은 검은 그림자와 가는 빛의 고리, 주황빛 강착원반으로 보이고, 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
+<canvas id="credit" role="img" aria-label="© server_7095"></canvas>
+<div id="bar">
+  <button id="play" aria-label="재생/정지">❚❚</button>
+  <button id="reset" aria-label="처음 시점으로 (두 번 누르기·R 키와 같음)" title="처음 시점으로">↺</button>
+  <span id="clock">00:00</span>
+  <input id="scrub" type="range" min="0" max="1000" step="1" aria-label="루프 위치">
+  <div class="speeds" aria-label="재생 속도">
+    <button data-s="0.25">¼배</button><button data-s="0.5">½배</button><button data-s="1" class="on">1배</button><button data-s="2">2배</button><button data-s="4">4배</button><button data-s="8">8배</button><button data-s="16">16배</button>
+  </div>
+</div>
+<div id="con" aria-live="off"></div>
+<pre id="err"></pre>
+<script>
+  // WebGL2가 없거나 시작하다 오류가 나면 검은 화면 대신 그 이유를 화면에 적는다
+  addEventListener('error', (e) => { document.getElementById('err').textContent = String(e.message || e); });
+  addEventListener('unhandledrejection', (e) => { document.getElementById('err').textContent = String(e.reason && e.reason.stack || e.reason); });
+  if (new URLSearchParams(location.search).get('ui') === '0') document.body.classList.add('bare');
+</script>
+<script type="module" src="main.js"></script>
+<script>
+// 저작권 띠: 그림과 조작 막대 사이의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로
+// 멈추지 않고 일정한 속도로 왼쪽으로 흐른다. 글자는 직접 그린 5×7 도트 글꼴(외부 글꼴 없음).
+// ?ui=0(그림만)에서는 숨긴다. 움직임 줄이기 설정이면 멈춘 채로 둔다.
+(() => {
+  const cv = document.getElementById('credit');
+  if (!cv) return;
+  const root = document.documentElement;
+  if (new URLSearchParams(location.search).get('ui') === '0') {
+    cv.style.display = 'none'; root.style.setProperty('--crh', '0px'); return;
+  }
+  const GLYPH = {             // 8줄: 0–6 글자, 7 밑줄 자리
+    s: ['.....', '.....', '.####', '#....', '.###.', '....#', '####.', '.....'],
+    e: ['.....', '.....', '.###.', '#...#', '#####', '#....', '.###.', '.....'],
+    r: ['.....', '.....', '#.##.', '##..#', '#....', '#....', '#....', '.....'],
+    v: ['.....', '.....', '#...#', '#...#', '#...#', '.#.#.', '..#..', '.....'],
+    _: ['.....', '.....', '.....', '.....', '.....', '.....', '.....', '#####'],
+    7: ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...', '.....'],
+    0: ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.', '.....'],
+    9: ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..', '.....'],
+    5: ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.', '.....'],
+  };
+  const COPY = ['..###..', '.#...#.', '#.###.#', '#.#...#', '#.###.#', '.#...#.', '..###..'];
+  const TEXT = 'server_7095';
+  const H = 13, TOP = 2, GAP = 20;                       // 띠 높이(도트), 글자 위 여백, 한 덩어리 뒤 빈칸
+  const STEP = 1280;                                     // 반응형: 띠 너비 1280px마다 글씨 1배씩 (반올림, 최소 1배)
+                                                         // → 1920px 미만 1배(도트 1개 = 1px, 띠 13px), 1920–3199px 2배, 3200px 이상 3배
+  const C_TEXT = '#e9e4da', C_COPY = '#8a909a', C_SHADOW = '#262a31';
+  const textW = TEXT.length * 6 - 1, copyW = COPY[0].length;
+  const ITEM = copyW + 5 + textW + GAP;                  // 한 칸 = © + 사이 + 글자 + 빈칸 (도트)
+
+  // 한 칸을 작은 캔버스에 도트로 한 번만 그려 둔다 (그림자 1도트 → 글자)
+  const item = document.createElement('canvas');
+  item.width = ITEM; item.height = H;
+  const ic = item.getContext('2d');
+  const plot = (rows, x0, y0, color) => {
+    ic.fillStyle = color;
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') ic.fillRect(x0 + x, y0 + y, 1, 1); });
+  };
+  const paint = (dx, dy, cText, cCopy) => {
+    plot(COPY, dx, TOP + dy, cCopy);
+    for (let i = 0; i < TEXT.length; i++) plot(GLYPH[TEXT[i]], dx + copyW + 5 + i * 6, TOP + dy, cText);
+  };
+  paint(1, 1, C_SHADOW, C_SHADOW);
+  paint(0, 0, C_TEXT, C_COPY);
+
+  const PERIOD = 4;                                     // 한 칸(97도트)이 4초에 지나감 = 초당 24.25도트, 멈춤 없음
+  const SPEED = ITEM / PERIOD;                          // 도트/초 (배율이 커지면 화면 속도도 같은 비율로 커짐)
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const ctx = cv.getContext('2d');
+  let k = 1, last = -1;
+
+  function size() {                                       // 도트 1개 = 기기 픽셀 k개 (정수) → 어느 화면에서도 또렷
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(1, Math.round(cv.clientWidth / STEP));   // 글씨는 가장 작게, 아주 넓은 화면에서만 키움
+    k = Math.max(1, Math.round(scale * dpr));
+    const cssH = (H * k / dpr) + 'px';
+    if (cv.style.height !== cssH) { cv.style.height = cssH; root.style.setProperty('--crh', cssH); }
+    const w = Math.max(1, Math.round(cv.clientWidth * dpr));
+    if (cv.width !== w || cv.height !== H * k) { cv.width = w; cv.height = H * k; }
+    last = -1;
+  }
+  function draw(off) {                                    // off: 밀린 양(기기 픽셀, 0..ITEM*k-1)
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    const step = ITEM * k;
+    for (let x = -off; x < cv.width; x += step) ctx.drawImage(item, 0, 0, ITEM, H, x, 0, step, H * k);
+  }
+  function offsetAt(sec) {                                // 기기 픽셀 단위로 움직여 고해상도 화면에서도 부드럽게.
+    const n = ITEM * k;                                   // 한 칸만큼 가면 처음과 똑같은 그림 → 이음매 없이 반복
+    return Math.round(((sec % PERIOD) / PERIOD) * n) % n;
+  }
+  let raf = 0;
+  function frame(now) {
+    const off = reduce.matches ? 0 : offsetAt(now / 1000);
+    if (off !== last) { draw(off); last = off; }
+    raf = reduce.matches ? 0 : requestAnimationFrame(frame);
+  }
+  function restart() { size(); if (!raf) raf = requestAnimationFrame(frame); }
+  new ResizeObserver(restart).observe(cv);
+  addEventListener('resize', restart);
+  reduce.addEventListener?.('change', restart);
+  restart();
+  window.__credit = { ITEM, H, PERIOD, SPEED, offsetAt, scale: () => k / (window.devicePixelRatio || 1), draw: (o) => { draw(o); last = o; } };   // 시험용 훅
+})();
+</script>
+</body>
+</html>
