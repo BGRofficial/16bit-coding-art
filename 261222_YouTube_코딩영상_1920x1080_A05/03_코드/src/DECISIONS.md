@@ -372,6 +372,14 @@
     original (`05_에셋/카드_마지막사진_산타.jpg`, JPEG q86 of the 2496×1664 PNG). `tools/make-app.mjs` points the app
     page at `end_photo_v1.jpg` (uploaded next to it) and `dist/card.html` at `../../../05_에셋/`.
   - Signature glyphs regenerated (`-`, 레 added; F r o m dropped): 377 characters.
+- **Card v-1.26 (bigger herringbone planks):** the user said the herringbone floor looked too dense and asked to make it
+  bigger and adjust the proportion. Read "proportion" as plank size relative to the box/screen, not the plank's
+  length:width shape (kept at 4:1): `HB.w` 12 → 21 dots landscape, 11 → 19 portrait (×1.75), so the 154-dot box spans
+  about 7 planks instead of 13 — closer to a real parquet under a 30–40 cm box (7–9 cm planks, 4–5 across). Compared
+  ×1.5 / ×1.75 / ×2 in both layouts and took the middle (my call: ×1.5 still read as dense; ×2 is nearer the real ratio but the
+  floor pattern starts to pull the eye away from the box). Scaling the
+  plank alone made the wide planks look flat, so the grain hash and wobble frequency are multiplied by
+  `GRAIN = HB.w / old w` to keep the grain line spacing in dots unchanged. Nothing else in the scene changed.
 - **v1.6 (base page ornament fireworks):** the user asked, before uploading, for the card's "flick a ball and the
   ornaments burst out like fireworks" motion on the Christmas tree itself. Reused `card_burst.js` unchanged: `main.js`
   creates it only when `body.card` is absent (the card keeps creating its own in `card.js`, so card behaviour and its

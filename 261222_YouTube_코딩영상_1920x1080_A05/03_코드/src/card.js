@@ -62,6 +62,7 @@ X.swing.onFlick((/** @type {{ i: number, D: number }} */ f) => { if (done && f.i
 // v-1.23: 아래 장면 선물 상자를 누르면 위가 터지며 장식·종이 카드(무작위 응원 메시지)가 나옴. 카드가 앞에 떠 있는 10초 동안 누름·키는 막음
 // v-1.24: 응원 카드 위아래 여백을 늘리고 응원글 아래에 서명 "From. 벌그래한 산타로부터"(card_gift.js CARD_PAD, card_msgs.js SIGN)
 // v-1.25(최종안): 기본 화면이 열리고 1분 뒤 사용자가 준 사진이 1초 나온 뒤 인트로(첫 화면)로 돌아감(아래 "마지막 사진"). 제목 "크리스마스 카드"
+// v-1.26: 아래 장면 헤링본 마루 널을 크게(card_below.js HB, 사용자 "헤링본 바닥이 너무 촘촘한거 같아. 좀 크게 해서 비율 조정해줘.")
 const gift = createGift({ app: X.app, view, reduce, hi });
 hi.setGift(gift);
 X.extras.push(santa, burst, hi, gift);
