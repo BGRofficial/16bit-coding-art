@@ -52,15 +52,27 @@ export function bakeFore() {
     }
   };
   /** 전선: 두 점 사이 늘어진 줄(현수선 비슷한 포물선), 1도트, 빈틈 없이 */
+  /**
+   * 전선 (늘어진 줄, 두께 1도트 고정): 줄을 촘촘히 따라가며 도트를 모은 뒤, 계단 모서리에 생기는 군더더기 도트(ㄴ자 꺾임의 가운데)를
+   * 빼서 어디서나 한 도트 두께로 이어지게 한다(픽셀 퍼펙트 선). 같은 이유로 줄에 매듭·덧칠 도트를 달지 않는다.
+   */
   const wire = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ sag, c = FORE[0]) => {
     const n = Math.ceil(Math.abs(x1 - x0) * 2 + Math.abs(y1 - y0) * 2 + 4);
-    let px = -9, py = -9;
+    /** @type {[number, number][]} */ const pts = [];
     for (let i = 0; i <= n; i++) {
-      const t = i / n, x = lerp(x0, x1, t), y = lerp(y0, y1, t) + sag * 4 * t * (1 - t);
-      const rx = Math.round(x), ry = Math.round(y);
-      if (rx === px && ry === py) continue;
-      dot(rx, ry, c, 0, 0, Z_WIRE); px = rx; py = ry;
+      const t = i / n, rx = Math.round(lerp(x0, x1, t)), ry = Math.round(lerp(y0, y1, t) + sag * 4 * t * (1 - t));
+      const q = pts[pts.length - 1];
+      if (q && q[0] === rx && q[1] === ry) continue;
+      pts.push([rx, ry]);
     }
+    /** @type {[number, number][]} */ const keep = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = keep[keep.length - 1], b = pts[i], d = pts[i + 1];
+      // a와 d가 대각선으로 붙어 있고 b가 둘 모두와 옆으로 붙어 있으면 b는 꺾임의 군더더기 → 뺀다
+      if (a && d && Math.abs(a[0] - d[0]) === 1 && Math.abs(a[1] - d[1]) === 1 && (b[0] === a[0] || b[1] === a[1]) && (b[0] === d[0] || b[1] === d[1])) continue;
+      keep.push(b);
+    }
+    for (const [x, y] of keep) dot(x, y, c, 0, 0, Z_WIRE);
   };
 
   // ---- 아래: 낮은 건물 (나무 뒤) ----
@@ -82,7 +94,7 @@ export function bakeFore() {
   // 가로대 (왼쪽 기둥 → 오른쪽 끝, 오른쪽으로 갈수록 살짝 가늘어짐) + 버팀대 + 위 당김줄
   for (let x = 92; x < W; x++) { const th = lerp(6, 4, (x - 92) / (W - 92)); for (let y = 0; y < th; y++) dot(x, 12 + y, FORE[4], 0, (y / (th - 1)) * 1.8 - 0.9); }
   bar(98, 46, 168, 17, 3, FORE[4]);
-  bar(96, 4, 250, 13, 1.5, FORE[3]);
+  wire(96, 4, 250, 13, 0, FORE[3]);                            // 가로대 위 당김줄 (전선처럼 한 도트 두께)
   // 가로대에 매단 신호등 (꺼짐, 가로 3구)
   for (const bx of [294, 338]) bar(bx, 17, bx, 21, 2, FORE[3]);
   box(284, 20, 64, 15, FORE[3]);
@@ -133,12 +145,10 @@ export function bakeFore() {
   wire(160, 86, -2, 102, 6); wire(165, 82, -2, 74, 4);
   wire(238, 86, 482, 100, 12); wire(232, 82, 412, 70, 8); wire(412, 70, 482, 66, 2);
   wire(178, 113, -2, 152, 6); wire(220, 113, 412, 156, 14); wire(412, 156, 482, 162, 3);
-  wire(99, 58, 412, 132, 20);                                   // 왼쪽 기둥에서 구름 앞을 비스듬히 건너가는 긴 줄
-  wire(99, 66, 196, 96, 5);
+  wire(99, 50, 412, 132, 20);                                   // 왼쪽 기둥에서 구름 앞을 비스듬히 건너가는 긴 줄 (옆 줄과 겹쳐 굵어 보이지 않게 띄움)
+  wire(99, 66, 178, 113, 6);
   wire(214, 108, 300, 200, 10);                                 // 늘어진 인입선
   wire(420, 112, 482, 132, 3);
-  // 전선 위 작은 매듭(스페이서)
-  for (const t of [0.22, 0.47, 0.71]) { const x = Math.round(lerp(220, 412, t)), y = Math.round(lerp(113, 156, t) + 14 * 4 * t * (1 - t)); dot(x, y + 1, FORE[0], 0, 0, Z_WIRE); dot(x, y + 2, FORE[0], 0, 0, Z_WIRE); }
 
   // ---- 나무 ----
   /**

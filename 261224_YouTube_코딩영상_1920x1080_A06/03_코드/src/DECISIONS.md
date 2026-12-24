@@ -40,6 +40,9 @@
 - **Palette:** 62 colours, all RGB555 (multiples of 8). Accent: the amber lens (one 11-dot disc, ~0.1 % of the frame).
 - **Sound:** none yet (the user usually brings a song; add like A05 `tools/bgm`).
 - **Anchor:** none
+- **Wires (v1.1):** every wire is a pixel-perfect 1-dot line (`wire()` drops the middle dot of each L-shaped step);
+  nothing hangs on a wire (the v1.0 spacer knobs read as dots sticking out below). Two wires from the left pole that ran
+  1 dot apart (reading as one 2-dot wire) were moved apart.
 - **Regions to check:** tower cloud (peach core left of centre, rose rim, dark-rose dissolving bottom, no hard dither
   line); signal box (amber lens, warm spill on box and arm, off lenses dark); poles (near-black, a faint warm left edge);
   top rows (sky colour to y 0 — v1.0 fixed a NaN that left the top row black); tree band (near-black, scalloped top).

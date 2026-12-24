@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-도화운 v1.0 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+도화운 v1.1 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>도화운 v1.0</title>
+<title>도화운 v1.1</title>
 <meta name="claude:search" content="해가 진 직후 어두운 청회색 하늘을, 안에서 빛나는 듯한 살구빛·산호빛·장밋빛 뭉게구름이 천천히 흘러가는 16비트풍 도트 애니메이션입니다. 높은 새털구름, 큰 뭉게구름, 낮은 조각구름이 서로 다른 빠르기로 오른쪽으로 가고, 앞에는 신호등 기둥과 전봇대, 전선, 나무가 거의 검은 실루엣으로 서 있으며 오른쪽 노란 신호등 하나가 1초마다 깜빡이며 상자에 빛을 비춥니다. 480x270 도트를 4배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
@@ -21873,15 +21873,20 @@ function bakeFore() {
   };
   const wire = (x0, y0, x1, y1, sag, c = FORE[0]) => {
     const n = Math.ceil(Math.abs(x1 - x0) * 2 + Math.abs(y1 - y0) * 2 + 4);
-    let px = -9, py = -9;
+    const pts = [];
     for (let i = 0; i <= n; i++) {
-      const t = i / n, x = lerp2(x0, x1, t), y = lerp2(y0, y1, t) + sag * 4 * t * (1 - t);
-      const rx = Math.round(x), ry = Math.round(y);
-      if (rx === px && ry === py) continue;
-      dot(rx, ry, c, 0, 0, Z_WIRE);
-      px = rx;
-      py = ry;
+      const t = i / n, rx = Math.round(lerp2(x0, x1, t)), ry = Math.round(lerp2(y0, y1, t) + sag * 4 * t * (1 - t));
+      const q2 = pts[pts.length - 1];
+      if (q2 && q2[0] === rx && q2[1] === ry) continue;
+      pts.push([rx, ry]);
     }
+    const keep = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = keep[keep.length - 1], b = pts[i], d = pts[i + 1];
+      if (a && d && Math.abs(a[0] - d[0]) === 1 && Math.abs(a[1] - d[1]) === 1 && (b[0] === a[0] || b[1] === a[1]) && (b[0] === d[0] || b[1] === d[1])) continue;
+      keep.push(b);
+    }
+    for (const [x, y] of keep) dot(x, y, c, 0, 0, Z_WIRE);
   };
   box(108, 178, 56, 92, FORE[2], Z_BLDG);
   for (let x = 108; x < 164; x += 4) dot(x, 176, FORE[2], 0, -0.5, Z_BLDG), dot(x, 177, FORE[2], 0, 0, Z_BLDG);
@@ -21901,7 +21906,7 @@ function bakeFore() {
     for (let y = 0; y < th; y++) dot(x, 12 + y, FORE[4], 0, y / (th - 1) * 1.8 - 0.9);
   }
   bar2(98, 46, 168, 17, 3, FORE[4]);
-  bar2(96, 4, 250, 13, 1.5, FORE[3]);
+  wire(96, 4, 250, 13, 0, FORE[3]);
   for (const bx of [294, 338]) bar2(bx, 17, bx, 21, 2, FORE[3]);
   box(284, 20, 64, 15, FORE[3]);
   for (let k = 0; k < 3; k++) {
@@ -21967,15 +21972,10 @@ function bakeFore() {
   wire(178, 113, -2, 152, 6);
   wire(220, 113, 412, 156, 14);
   wire(412, 156, 482, 162, 3);
-  wire(99, 58, 412, 132, 20);
-  wire(99, 66, 196, 96, 5);
+  wire(99, 50, 412, 132, 20);
+  wire(99, 66, 178, 113, 6);
   wire(214, 108, 300, 200, 10);
   wire(420, 112, 482, 132, 3);
-  for (const t of [0.22, 0.47, 0.71]) {
-    const x = Math.round(lerp2(220, 412, t)), y = Math.round(lerp2(113, 156, t) + 14 * 4 * t * (1 - t));
-    dot(x, y + 1, FORE[0], 0, 0, Z_WIRE);
-    dot(x, y + 2, FORE[0], 0, 0, Z_WIRE);
-  }
   const crown = (inside, bx, seed, z) => {
     const Rr = rng(seed);
     const [x0, y0, x1, y1] = bx;
