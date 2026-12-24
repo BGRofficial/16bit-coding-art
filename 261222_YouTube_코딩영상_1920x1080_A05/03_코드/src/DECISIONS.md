@@ -372,3 +372,10 @@
     original (`05_에셋/카드_마지막사진_산타.jpg`, JPEG q86 of the 2496×1664 PNG). `tools/make-app.mjs` points the app
     page at `end_photo_v1.jpg` (uploaded next to it) and `dist/card.html` at `../../../05_에셋/`.
   - Signature glyphs regenerated (`-`, 레 added; F r o m dropped): 377 characters.
+- **v1.6 (base page ornament fireworks):** the user asked, before uploading, for the card's "flick a ball and the
+  ornaments burst out like fireworks" motion on the Christmas tree itself. Reused `card_burst.js` unchanged: `main.js`
+  creates it only when `body.card` is absent (the card keeps creating its own in `card.js`, so card behaviour and its
+  v- number stay as they are), hooks `swing.onFlick`, and pushes it into `extras` (the base page now has one extra).
+  Before any flick the frame is pixel-identical to v1.5. Reduced motion: no burst (same as the card). The console gets a
+  `burst` row (live bursts · pieces) and `?burstt=<s>&ball=<0-3>` freezes a burst for captures. Santa, speech bubbles and
+  the below scene were not requested and were not carried over.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.6 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.5</title>
-<meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+<title>크리스마스 트리 v1.6</title>
+<meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 장식 볼을 끌었다 놓으면 볼과 걸린 가지가 튕기며 볼 뒤에서 작은 장식들과 금빛 불꽃이 폭죽처럼 흩어집니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -81,7 +81,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕긴다)"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕기며 볼 뒤에서 작은 장식들이 폭죽처럼 흩어진다)"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -3156,7 +3156,7 @@ function createGBufferPass(gl, caps, size) {
     return h & 1073741823;
   }
   function updateClasses(camF) {
-    const camX = camF[0], camY = camF[1];
+    const camX = camF[0], camY2 = camF[1];
     for (let i = 0; i < cls.count; i++) {
       const k = cls.kind[i];
       if (k === 2) {
@@ -3168,7 +3168,7 @@ function createGBufferPass(gl, caps, size) {
         cls.scroll[i * 2 + 1] = -PAD;
         continue;
       }
-      const fx = camX * cls.px[i], fy = camY * cls.py[i];
+      const fx = camX * cls.px[i], fy = camY2 * cls.py[i];
       const ix = Math.floor(fx), iy = Math.floor(fy);
       cls.frac[i * 2] = Math.round((fx - ix) * 4096) / 4096;
       cls.frac[i * 2 + 1] = Math.round((fy - iy) * 4096) / 4096;
@@ -3178,14 +3178,14 @@ function createGBufferPass(gl, caps, size) {
       cls.anchor[i * 2 + 1] = mod4(cls.scroll[i * 2 + 1]);
     }
   }
-  function drawLayers(camX, camY, bw, bh, g) {
+  function drawLayers(camX, camY2, bw, bh, g) {
     if (!layers.length) return 0;
     let draws = 0;
     gl.useProgram(layerProg.program);
     gl.uniform2f(layerProg.loc.u_bufSize, bw, bh);
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i];
-      const ox = l.x - Math.floor(camX * l.px) + PAD + g, oy = l.y - Math.floor(camY * l.py) + PAD + g;
+      const ox = l.x - Math.floor(camX * l.px) + PAD + g, oy = l.y - Math.floor(camY2 * l.py) + PAD + g;
       for (let j = 0; j < l.chunks.length; j++) {
         const c = l.chunks[j];
         if (!c.tex) continue;
@@ -3207,7 +3207,7 @@ function createGBufferPass(gl, caps, size) {
     return draws;
   }
   function render(E2, batch) {
-    const camX = E2.camF[0], camY = E2.camF[1];
+    const camX = E2.camF[0], camY2 = E2.camF[1];
     let draws = 0;
     updateClasses(E2.camF);
     target.bind();
@@ -3243,8 +3243,8 @@ function createGBufferPass(gl, caps, size) {
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     draws++;
-    draws += drawLayers(camX, camY, W2, H2, 0);
-    if (batch && batch.flush(Math.floor(camX) - PAD, Math.floor(camY) - PAD, W2, H2) > 0) draws++;
+    draws += drawLayers(camX, camY2, W2, H2, 0);
+    if (batch && batch.flush(Math.floor(camX) - PAD, Math.floor(camY2) - PAD, W2, H2) > 0) draws++;
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     return draws;
@@ -3255,7 +3255,7 @@ function createGBufferPass(gl, caps, size) {
       wide = createTarget(gl, { width: W2 + 2 * g, height: H2 + 2 * g, depth: true, attachments: [{}, {}] });
       wideGuard = g;
     }
-    const camX = E2.camF[0], camY = E2.camF[1], bw = W2 + 2 * g, bh = H2 + 2 * g;
+    const camX = E2.camF[0], camY2 = E2.camF[1], bw = W2 + 2 * g, bh = H2 + 2 * g;
     wide.bind();
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -3265,8 +3265,8 @@ function createGBufferPass(gl, caps, size) {
     gl.clearBufferfv(gl.COLOR, 1, CLEAR_AUX);
     gl.clearBufferfv(gl.DEPTH, 0, CLEAR_DEPTH);
     gl.bindVertexArray(null);
-    let draws = drawLayers(camX, camY, bw, bh, g);
-    if (batch && batch.redraw(Math.floor(camX) - PAD - g, Math.floor(camY) - PAD - g, bw, bh) > 0) draws++;
+    let draws = drawLayers(camX, camY2, bw, bh, g);
+    if (batch && batch.redraw(Math.floor(camX) - PAD - g, Math.floor(camY2) - PAD - g, bw, bh) > 0) draws++;
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
     return draws;
@@ -4371,7 +4371,7 @@ function createCompositePass(gl, caps, size) {
     if (!lights || !ctx.scene || pt[0] <= 0) return 0;
     const fall = pt[1], cut = pt[2];
     const bAmp = E2.ptBreath[0], bT = E2.ptBreath[1];
-    const camX = E2.camI[0], camY = E2.camI[1];
+    const camX = E2.camI[0], camY2 = E2.camI[1];
     const pool = E2.pool, tint = E2.ptTint;
     const budget = pt[3] >= 1 ? Math.min(MAX_POINTS, pt[3]) : POINT_BUDGET;
     const tNow = E2.time[0], dtk = tNow > trTime ? (tNow - trTime) * 60 : tNow === trTime ? 0 : 1e6;
@@ -4385,7 +4385,7 @@ function createCompositePass(gl, caps, size) {
     trTime = tNow;
     for (let i = 0; i < lights.length; i++) {
       const l = lights[i];
-      if (l.kind === 1 && l.intensity > 0 && l.radius > 0) arrive(l.x + camX, l.y + camY, aStep, true);
+      if (l.kind === 1 && l.intensity > 0 && l.radius > 0) arrive(l.x + camX, l.y + camY2, aStep, true);
     }
     ctx.pointRampFrame = ctx.frame;
     let nc = 0, over = 0;
@@ -4395,10 +4395,10 @@ function createCompositePass(gl, caps, size) {
       if (l.kind !== 1 && l.kind !== 2 && l.kind !== 3 && !(pool[0] > 0 && l.intensity >= pool[2] && l.radius >= 24)) continue;
       let gain = l.intensity, rad = l.radius, mark = 1;
       if (l.kind === 1) {
-        const a = arrive(l.x + camX, l.y + camY, aStep, false), ar = a * a * (3 - 2 * a);
+        const a = arrive(l.x + camX, l.y + camY2, aStep, false), ar = a * a * (3 - 2 * a);
         l.ramp = ar;
         gain *= ar;
-        if (bAmp > 0) gain *= 1 + bAmp * Math.sin(bT + (l.x + camX) * 0.731 + (l.y + camY) * 0.377);
+        if (bAmp > 0) gain *= 1 + bAmp * Math.sin(bT + (l.x + camX) * 0.731 + (l.y + camY2) * 0.377);
       }
       if (l.kind === 2) {
         const sp = E2.spark;
@@ -7939,7 +7939,7 @@ float solidAt(ivec2 q, ivec2 hi) {
   else q = clamp(q, ivec2(0), hi);
   float z = texelFetch(u_gAux, q, 0).r, a = texelFetch(u_gAlbedo, q, 0).a;
   if (!(${SOLID_Z} && a >= 0.5)) return 0.0;
-  if (u_mapRect.z >= 0 && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
+  if (u_mapRect.z >= 0 && q.y + u_mapRect.y <= u_mapRect.w && texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).g > 0.5) return 0.0;
   return a;
 }
 void main() {
@@ -8033,6 +8033,13 @@ float cloudCookie(vec2 lp, vec2 par, bool behind, int c) {
   return 1.0 - u_cookie.y * (1.0 - lv);
 }
 
+// A tap BELOW the caster map's last row is outside the scene's own play layer: no caster there. (Clamped, the map's
+// last row would be read again for every row under it: a camera that goes below the play layer \u2014 a second scene
+// stacked under it in world space \u2014 got that row's depth as vertical streaks of shadow down the whole view.
+// [A05 \uCE74\uB4DC\uD310 v-1.16] The other three edges keep the clamp: a scene above or beside the map never reads past it
+// downward, and the last row of a play layer holds no solid in practice.)
+bool belowMap(ivec2 q) { return q.y + u_mapRect.y > u_mapRect.w; }
+
 // One caster of the depth-offset shadow: depth zo at t px toward the light \u2192 0..1 (far-end ramp included).
 float occl(float zo, float z, float t, bool solid) {
   float gap = z - max(zo, u_clampZ);                       // front decoration casts like an actor would
@@ -8060,7 +8067,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
     ivec2 q = ip + ivec2(floor(u_toLight * t + 0.5));
     if (hasMap) {
       // the scene's own casters, at the tap's world position (the same at every camera) \u2026
-      float zm = texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+      float zm = belowMap(q) ? 0.0 : texelFetch(u_map, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
       sh = max(sh, occl(zm, z, t, solid));
       // \u2026 and whatever the frame drew there (actors, moving props); nothing outside the buffer. A px that is not the
       // play layer's own is a MOVER: it shades no farther than u_actor px
@@ -8077,7 +8084,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
 // own from the world mask (exists outside the view too), the frame's from u_occ (inside the buffer only).
 vec2 occAt(ivec2 q, ivec2 hi) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).rg;
-  vec2 o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
+  vec2 o = belowMap(q) ? vec2(0.0) : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).rg;
   if (q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).rg);
   return o;
 }
@@ -8085,7 +8092,7 @@ vec2 occAt(ivec2 q, ivec2 hi) {
 // only within u_actor px.
 float casterAt(ivec2 q, ivec2 hi, float d) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).r;
-  float o = texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
+  float o = belowMap(q) ? 0.0 : texelFetch(u_mapOcc, clamp(q + u_mapRect.xy, ivec2(0), u_mapRect.zw), 0).r;
   if (d <= u_actor && q.x >= 0 && q.y >= 0 && q.x <= hi.x && q.y <= hi.y) o = max(o, texelFetch(u_occ, q, 0).r);
   return o;
 }
@@ -8218,7 +8225,7 @@ void main() {
   // a slab's own face: a solid the frame drew, or the scene's solid when this pixel IS the scene's pixel (an actor
   // standing in front of a solid is a free receiver)
   bool solid = castOn && texelFetch(u_occ, ip, 0).g > 0.5;
-  if (castOn && !solid && u_mapRect.z >= 0) {
+  if (castOn && !solid && u_mapRect.z >= 0 && !belowMap(ip)) {
     ivec2 rq = clamp(ip + u_mapRect.xy, ivec2(0), u_mapRect.zw);
     float rz = texelFetch(u_map, rq, 0).r;
     // (an object-owned solid is stamped with its own z byte: whatever the frame drew there is that object's face)
@@ -10410,9 +10417,9 @@ function createSkyMap(gl, caps, size, opts = {}) {
      * @param {number} camX @param {number} camY  integer camera of that view (world px of view px 0, 0)
      * @param {number} rx @param {number} ry  ramp width per axis in px (the stretch shared with the next view)
      */
-    add(tex, dir, camX, camY, rx, ry) {
+    add(tex, dir, camX, camY2, rx, ry) {
       if (!building2 || !acc || !pAdd) return;
-      const ox = camX - info.x, oy = camY - info.y;
+      const ox = camX - info.x, oy = camY2 - info.y;
       const x0 = Math.max(rect[0], ox), y0 = Math.max(rect[1], oy);
       const x1 = Math.min(rect[0] + rect[2], ox + VW), y1 = Math.min(rect[1] + rect[3], oy + VH);
       if (x1 <= x0 || y1 <= y0) return;
@@ -21378,6 +21385,7 @@ var BACK = [790282, 1119501, 1514512, 1975059, 2566679, 3355163, 4341025, 558954
 var SWATCH = { needle: NEEDLE[4], back: BACK[3] };
 var KEEP = null;
 var OY = 0;
+var SEAM = { clip: Infinity, fade: 1 };
 var PAD4 = { top: 64, bottom: 48 };
 function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   /** @type {number|undefined} */
@@ -21387,6 +21395,7 @@ function dot(pb, x, y, c, nx = 0, ny = 0, z = (
   y = Math.round(y);
   const by = y + OY;
   if (x < 0 || by < 0 || x >= W || by >= pb.h) return;
+  if (by >= SEAM.clip - SEAM.fade && (by >= SEAM.clip || hash(x, by) < (by - SEAM.clip + SEAM.fade) / SEAM.fade)) return;
   const b = (
     /** @type {any} */
     { nx: clamp2(nx, -1, 1), ny: clamp2(ny, -1, 1) }
@@ -21729,8 +21738,10 @@ function paintWires(pb) {
   return bulbs;
 }
 var FILL = { target: 0.87, cell: 20 };
+var FILLED = [];
 function fillBranches(mid, play, more) {
   const C = FILL.cell, cw = Math.ceil(W / C), ch = Math.ceil(H / C), R2 = rng(8700);
+  FILLED.length = 0;
   const empty = (i) => !mid.aux[i * 4] && !play.aux[i * 4] && !more[i];
   const cover = () => {
     let n = 0;
@@ -21755,8 +21766,12 @@ function fillBranches(mid, play, more) {
       const f4 = k / 3 - 0.5, b = bend2 * (1 - 4 * f4 * f4);
       pts.push([mx + dx * L * f4 - dy * b, my + dy * L * f4 + dx * b]);
     }
-    const front = added % 5 === 4;
-    paintBranch(front ? play : mid, { pts, seed: 100 + added, len: 0.8 + 0.35 * R2(), layer: front ? "play" : "mid" });
+    const front = added % 5 === 4, br = (
+      /** @type {Branch} */
+      { pts, seed: 100 + added, len: 0.8 + 0.35 * R2(), layer: front ? "play" : "mid" }
+    );
+    paintBranch(front ? play : mid, br);
+    FILLED.push(br);
     added++;
     cov = cover();
   }
@@ -21775,12 +21790,12 @@ var FLAKES_PORT = [
 var FLAKES = PORT ? FLAKES_PORT : FLAKES_LAND;
 var FLAKE_C = { body: 14081250, edge: 11187390, tip: 15791093, thread: 10660530 };
 var MAT_FLAKE = { receive: 0.95, gloss: 0.3 };
-function paintFlake(pb, f4, bulbs, out) {
+function paintFlake(pb, f4, bulbs, out, keep = KEEP) {
   const done = /* @__PURE__ */ new Set();
   const put = (x, y, c, nx, ny) => {
     x = Math.round(x);
     y = Math.round(y);
-    if (x < 0 || y < 0 || x >= W || y >= H || KEEP && KEEP[y * W + x]) return;
+    if (x < 0 || y < 0 || x >= W || y >= H || keep && keep[y * W + x]) return;
     done.add(y * W + x);
     dot(pb, x, y, c, nx, ny, ZB.flake);
   };
@@ -21850,16 +21865,16 @@ function backField(x, y) {
   const c = 0.35 * Math.exp(-(((x - cx) / 140) ** 2 + ((y - cy) / 90) ** 2));
   return clamp2(0.06 + 0.8 * a + b * 0.6 + c * 0.5 + 0.05 * Math.sin(x * 0.02 + y * 0.013));
 }
-function paintBack() {
-  const pb = new PixelBuf(W, H);
+function paintBack(pb = new PixelBuf(W, H), oy = 0) {
   pb.brush({ z: ZB.back, occ: 0, ztest: false, emis: 0 });
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let by = 0; by < pb.h; by++) for (let x = 0; x < W; x++) {
+    const y = by + oy;
     const v = backField(x, y) * (BACK.length - 1) + 0.18 * Math.sin(x * 0.035 + y * 0.025) + 0.12 * Math.sin(y * 0.05 - x * 0.02);
     const q2 = clamp2(Math.floor(v * 2) / 2, 0, BACK.length - 1), i = Math.floor(q2);
     let c = q2 > i ? mix(BACK[i], BACK[i + 1], 0.5) : BACK[i];
     const g = Math.sin(x * 0.031 + 1.3 * Math.sin(y * 0.02)) + Math.sin(y * 0.027 + 0.9 * Math.sin(x * 0.017));
     if (g > 1.1) c = mix(c, 1450266, 0.5);
-    pb.put(x, y, c);
+    pb.put(x, by, c);
   }
   {
     const R2 = rng(777);
@@ -21869,8 +21884,8 @@ function paintBack() {
       for (let j = 0; j < m; j++) {
         const a = j / m * TAU26 + (R2() - 0.5) * 0.3, dx = Math.cos(a), dy = Math.sin(a), len = rr * (0.6 + 0.4 * R2());
         for (let s = 2; s < len; s++) {
-          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s);
-          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const x = Math.round(cx + dx * s), y = Math.round(cy + dy * s) - oy;
+          if (x < 0 || y < 0 || x >= W || y >= pb.h) continue;
           pb.put(x, y, mix(pb.colorAt(x, y), 2044448, s / len < 0.7 ? 0.5 : 0.25));
         }
       }
@@ -22321,6 +22336,7 @@ function createSwing({ app: app2, baked: baked2, view: view2, layer }) {
   let dirtyShade = null;
   const join = (a, b) => a ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : { ...b };
   let last = -1;
+  const flicks = [];
   const toFrame = (e) => {
     const r = view2.getBoundingClientRect(), L = app2.renderer.layout;
     const cx = (e.clientX - r.left) * (view2.width / r.width), cy = (e.clientY - r.top) * (view2.height / r.height);
@@ -22368,6 +22384,7 @@ function createSwing({ app: app2, baked: baked2, view: view2, layer }) {
     const still = e.timeStamp - h1[0] > 60;
     V2[g.i] = dt > 8e-3 && !still ? Math.max(-SPRING2.vmax, Math.min(SPRING2.vmax, (h1[1] - h0[1]) / dt)) : 0;
     view2.style.cursor = grab.size ? "grabbing" : "";
+    for (const cb of flicks) cb({ i: g.i, D: D[g.i], V: V2[g.i] });
   };
   view2.addEventListener("pointerup", release2);
   view2.addEventListener("pointercancel", release2);
@@ -22442,7 +22459,157 @@ function createSwing({ app: app2, baked: baked2, view: view2, layer }) {
       }
       return Math.max(0, (dmin - 1) / 3);
     },
-    state: () => ({ D: Array.from(D), held: grab.size, moving: Array.from(D).filter((d, i) => d !== 0 || V2[i] !== 0).length })
+    state: () => ({ D: Array.from(D), held: grab.size, moving: Array.from(D).filter((d, i) => d !== 0 || V2[i] !== 0).length }),
+    /** 볼을 놓을 때마다 cb({ i: 볼 번호, D: 그때 내려간 도트, V: 놓는 속도 }) @param {(f: { i: number, D: number, V: number }) => void} cb */
+    onFlick(cb) {
+      flicks.push(cb);
+    }
+  };
+}
+
+// card_burst.js
+var BURST = { pull: 6, pieces: 36, sparks: 28, vmin: 230, vmax: 430, k: 1.9, g: 230, life: [1.6, 2.3], blink: 0.4, max: 4 };
+var BALL_COL = [11439176, 9194018, 11837576, 10245156];
+var FLAKE = 14081250;
+var FLAKE_TIP = 15791093;
+var CONE = [3809553, 7226147, 9198126];
+var CAP = 11049064;
+var SPARK = 16767082;
+var ZB2 = 0.434;
+var S_ROUND = makeStyle({ z: ZB2, occ: 0, emis: 0, emisGI: null, outline: null, shade: "round" });
+var S_FLAT = makeStyle({ z: ZB2, occ: 0, emis: 0, emisGI: null, outline: null, shade: "flat" });
+var S_SPARK = makeStyle({ z: ZB2, occ: 0, emis: 255, emisGI: null, outline: null, shade: "flat" });
+var CANE = [[0, 6], [0, 5], [0, 4], [0, 3], [0, 2], [0, 1], [0, 0], [0, -1], [0, -2], [0, -3], [1, -4], [2, -5], [3, -5], [4, -4], [4, -3]];
+function createBurst({ swing: swing3, reduce }) {
+  const bursts = [];
+  const pending = [];
+  let seed = 7, fixed = -1;
+  const NF = 9;
+  function onFlick(f4) {
+    if (reduce || f4.D < BURST.pull) return;
+    pending.push({ i: f4.i, at: performance.now(), pull: f4.D });
+  }
+  function emit(i, pull, now, D) {
+    const b = BALLS[i], R2 = rng(seed++ * 7919 + i), p = Math.min(1, Math.max(0.45, pull / 24));
+    const nP = Math.round(BURST.pieces * p), nS = Math.round(BURST.sparks * p), n = nP + nS;
+    const P = new Float64Array(n * NF);
+    for (let j = 0; j < n; j++) {
+      const spark = j >= nP, o = j * NF;
+      const a = j / n * Math.PI * 2 + (R2() - 0.5) * 0.9;
+      const rr = b.r * 0.45 * Math.sqrt(R2()), v = (BURST.vmin + (BURST.vmax - BURST.vmin) * R2()) * (0.75 + 0.25 * p) * (spark ? 1.15 : 1);
+      const kind = spark ? 4 : Math.floor(R2() * 4);
+      P[o] = kind;
+      P[o + 1] = kind === 0 ? Math.floor(R2() * 4) : Math.floor(R2() * 2);
+      P[o + 2] = b.x + Math.cos(a) * rr;
+      P[o + 3] = b.y + D + Math.sin(a) * rr;
+      P[o + 4] = Math.cos(a) * v;
+      P[o + 5] = Math.sin(a) * v - 40;
+      P[o + 6] = spark ? 1 + 0.5 * R2() : BURST.life[0] + (BURST.life[1] - BURST.life[0]) * R2();
+      P[o + 7] = (R2() < 0.5 ? -1 : 1) * (4 + 6 * R2());
+      P[o + 8] = R2() * Math.PI * 2;
+    }
+    bursts.push({ t0: now, x: b.x, y: b.y + D, P, n, seed });
+    while (bursts.length > BURST.max) bursts.shift();
+  }
+  const at = (x0, v0, g, k, t) => {
+    const e = (1 - Math.exp(-k * t)) / k;
+    return x0 + g / k * t + (v0 - g / k) * e;
+  };
+  const px = (b, x, y, c) => b.pixel(x, y, c);
+  return {
+    onFlick,
+    /** 캡처용: 마지막 터짐을 τ초 장면에 고정 (−1 = 풀기) @param {number} t */
+    fix(t) {
+      fixed = t;
+    },
+    /** 시험·캡처용: 볼 i를 바로 터뜨림 @param {number} i @param {number} [pull] */
+    pop(i, pull = 30) {
+      emit(i, pull, performance.now(), 0);
+    },
+    /** 모두 지움 (인트로로 돌아갈 때) */
+    clear() {
+      bursts.length = 0;
+      pending.length = 0;
+    },
+    /** @param {any} r @param {number} now */
+    render(r, now) {
+      if (pending.length) {
+        const D = swing3.state().D;
+        for (let q2 = pending.length - 1; q2 >= 0; q2--) {
+          const f4 = pending[q2];
+          if (D[f4.i] <= 0.5 || now - f4.at > 200) {
+            emit(f4.i, f4.pull, now, D[f4.i]);
+            pending.splice(q2, 1);
+          }
+        }
+      }
+      if (!bursts.length) return;
+      const B = r.batch;
+      for (let q2 = bursts.length - 1; q2 >= 0; q2--) {
+        const bu = bursts[q2], tau = fixed >= 0 && q2 === bursts.length - 1 ? fixed : (now - bu.t0) / 1e3;
+        let alive = 0;
+        for (let j = 0; j < bu.n; j++) {
+          const o = j * NF, life = bu.P[o + 6];
+          if (tau >= life) continue;
+          alive++;
+          if (tau > life - BURST.blink && (Math.floor(tau * 16) + j) % 2) continue;
+          const kind = bu.P[o], spark = kind === 4;
+          const k = spark ? 3.6 : BURST.k, g = spark ? 120 : BURST.g;
+          const x = Math.round(at(bu.P[o + 2], bu.P[o + 4], 0, k, tau)), y = Math.round(at(bu.P[o + 3], bu.P[o + 5], g, k, tau));
+          const ang = bu.P[o + 8] + bu.P[o + 7] * tau, var_ = bu.P[o + 1];
+          if (kind === 0) {
+            B.style(S_ROUND);
+            const rad = 4 + j % 2;
+            B.circle(x, y, rad, BALL_COL[var_]);
+            B.style(S_FLAT);
+            B.rect(x - 1, y - rad - 1, 3, 1, CAP);
+          } else if (kind === 1) {
+            B.style(S_FLAT);
+            for (let m = 0; m < 3; m++) {
+              const c = Math.cos(ang + m * Math.PI / 3), s = Math.sin(ang + m * Math.PI / 3);
+              for (let d = 1; d <= 5; d++) {
+                const col = d >= 4 ? FLAKE_TIP : FLAKE;
+                px(B, x + Math.round(c * d), y + Math.round(s * d), col);
+                px(B, x - Math.round(c * d), y - Math.round(s * d), col);
+              }
+            }
+            px(B, x, y, FLAKE_TIP);
+          } else if (kind === 2) {
+            B.style(S_ROUND);
+            B.ellipse(x, y, 3, 4.6, ang, CONE[1]);
+            B.style(S_FLAT);
+            const c = Math.cos(ang), s = Math.sin(ang);
+            for (const d of [-2, 0, 2]) {
+              px(B, x + Math.round(-s * d - c), y + Math.round(c * d - s), CONE[0]);
+              px(B, x + Math.round(-s * d + c), y + Math.round(c * d + s), CONE[2]);
+            }
+          } else if (kind === 3) {
+            B.style(S_FLAT);
+            const rot = (Math.round(ang / Math.PI * 2) % 4 + 4) % 4, flip = var_ ? -1 : 1;
+            for (let m = 0; m < CANE.length; m++) {
+              let cx = CANE[m][0] * flip, cy = CANE[m][1];
+              for (let rr = 0; rr < rot; rr++) {
+                const t = cx;
+                cx = -cy;
+                cy = t;
+              }
+              const col = (m >> 1) % 2 ? CANE_C.white : CANE_C.red;
+              px(B, x + cx, y + cy, col);
+              px(B, x + cx + (rot % 2 ? 0 : 1), y + cy + (rot % 2 ? 1 : 0), col);
+            }
+          } else {
+            B.style(S_SPARK);
+            B.rect(x, y, 2, 2, SPARK);
+            for (const dt of [0.025, 0.05]) {
+              const xb = Math.round(at(bu.P[o + 2], bu.P[o + 4], 0, k, Math.max(0, tau - dt))), yb = Math.round(at(bu.P[o + 3], bu.P[o + 5], g, k, Math.max(0, tau - dt)));
+              if (xb !== x || yb !== y) px(B, xb, yb, SPARK);
+            }
+          }
+        }
+        if (!alive && fixed < 0) bursts.splice(q2, 1);
+      }
+    },
+    state: () => ({ bursts: bursts.length, pending: pending.length, pieces: bursts.reduce((s, b) => s + b.n, 0) })
   };
 }
 
@@ -22482,7 +22649,7 @@ var esc = (x) => String(x).replace(/[&<>"']/g, (ch) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
 ));
 var wrapHalf = (x) => x - Math.round(x);
-function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: swing3, mode = "full" }) {
+function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: swing3, burst: burst2 = null, mode = "full" }) {
   const card = mode === "card";
   const $ = (id) => (
     /** @type {HTMLElement} */
@@ -22645,6 +22812,10 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: 
     ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774 (\uBCFC\uC774 \uC6C0\uC9C1\uC774\uBA74 \uAC19\uC774 \uB530\uB77C\uAC10)"],
     ["lamps", `${lights}\uC810 \xD7 0.55\xB7k`, (s) => `A ${(0.55 * s.a).toFixed(2)} \xB7 B ${(0.55 * (1 - s.a)).toFixed(2)}`, "\uC904\uB9C8\uB2E4 \uC810 \uC870\uBA85 3\uAC1C: \uBCFC\xB7\uC194\uC78E\uC5D0 \uB178\uB780 \uBE5B (\uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
     ["swing", `D\u2033 = \u2212\u03C9\xB2D \u2212 2\u03B6\u03C9D\u2032`, () => swing3.state().D.map((d) => String(Math.round(d) || 0).padStart(3, " ")).join(""), `\uBCFC 4\uAC1C\uAC00 \uB0B4\uB824\uAC04 \uB3C4\uD2B8 (\uAE08\xB7\uAD6C\uB9AC\xB7\uC0F4\uD398\uC778\xB7\uC8FC\uD669). \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 ${SPRING2.hz}Hz\xB7\u03B6 ${SPRING2.zeta}\uB85C \uD295\uAE40, \uAC78\uB9B0 \uAC00\uC9C0\uB3C4 \uAC19\uC774 \uD728`],
+    ["burst", `\uB193\uC744 \uB54C D \u2265 ${BURST.pull}`, () => {
+      const b = burst2 ? burst2.state() : null;
+      return b && b.bursts ? `${b.bursts}\uBC88 \xB7 ${String(b.pieces).padStart(3, " ")}\uC870\uAC01` : "\u2013";
+    }, `\uBCFC\uC744 ${BURST.pull}\uB3C4\uD2B8 \uB118\uAC8C \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 \uADF8 \uBCFC \uB4A4\uC5D0\uC11C \uC7A5\uC2DD \uC791\uC740 \uD310 ${BURST.pieces} + \uAE08\uBE5B \uBD88\uAF43 ${BURST.sparks}\uC774 \uC0AC\uBC29\uC73C\uB85C (\uACF5\uAE30 \uC800\uD56D k ${BURST.k}\xB7\uC911\uB825 ${BURST.g}\uC758 \uB2EB\uD78C \uC2DD, ${BURST.life[0]}~${BURST.life[1]}\uCD08 \uB4A4 \uBC18\uC9DD\uC774\uBA70 \uC0AC\uB77C\uC9D0)`],
     ["deco", `rng(${DECO.seed}) \u2192 \uC55E \uAC00\uC9C0 \uC704 \uD55C \uC810`, () => `\uC194\uBC29\uC6B8 ${baked2.deco.filter((d) => d.kind === "cone").length} \xB7 \uCE94\uB514\uCF00\uC778 ${baked2.deco.filter((d) => d.kind === "cane").length}`, `\uC904\uAE30\uC5D0 \uBB34\uC791\uC704\uB85C \uAC78\uAE30 (\uC528\uC557 \uACE0\uC815\uC774\uB77C \uB9E4\uBC88 \uAC19\uC740 \uC790\uB9AC, \uBCFC\uC774 \uAC78\uB9B0 \uAC00\uC9C0\uC758 ${baked2.deco.filter((d) => d.swing).length}\uAC1C\uB294 \uBCFC\uC744 \uB04C\uBA74 \uAC19\uC774 \uC6C0\uC9C1\uC784)`],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`],
     ["bulb", "BULB.body", () => "SW" + hex(BULB.body), `\uB178\uB780 \uC804\uAD6C (\uC18D ${hex(BULB.core)}, \uBE5B ${BULB.emisBody}\u2013${BULB.emisCore}/255)`],
@@ -23013,19 +23184,33 @@ for (let i = 0; i < TIERS2; i++) {
   }
 }
 var ctl = { sec: 0, speed: 1, hold: false };
+var extras = [];
+function camY() {
+  let y = 0;
+  for (const e of extras) if (e.camY) y = Math.max(y, e.camY());
+  return y;
+}
+var ownLayers = [];
+function addLayers(more) {
+  app.setLayers([...ownLayers, ...more]);
+}
 var ui = null;
 var scene = (app2) => {
   let bulbSw = null, glintSw = null;
   let drawn = -1;
   const lv = new Float32Array(TIERS2);
   return {
-    camera: { x: 0, y: 0 },
+    // 카메라(그림 왼쪽 위, 세계 도트): 기본은 0. 카드판이 아래 장면으로 내려갈 때 extras의 camY()가 y를 준다(v-1.14)
+    camera: { x: 0, get y() {
+      return camY();
+    } },
     enter() {
       app2.renderer.setEnvironment(ENV2);
       app2.renderer.setPassEnabled("gi", false);
       if (ENV2.palette) app2.renderer.preloadPalette("xmas");
       const layers = [baked.back.toLayer("back", 0.93, [1, 1]), baked.mid.toLayer("mid", 0.565, [1, 1]), baked.play.toLayer("play", 0.45, [1, 1]), baked.orn.toLayer("orn", 0.45, [1, 1])];
       app2.setLayers(layers);
+      ownLayers = layers;
       bulbSw = createEmitterSwitch(app2.renderer, layers[2], baked.bulbs, { steps: 6, off: 6969900, start: 1 });
       glintSw = createEmitterSwitch(app2.renderer, layers[2], baked.glintsStill, { steps: 6, start: 1 });
     },
@@ -23052,10 +23237,20 @@ var scene = (app2) => {
         swing2.levels(lv);
         swing2.tick(performance.now());
       }
+      const cy = camY();
       for (const l of LIGHTS) {
+        if (cy > 0 && (l.y < cy - 40 || l.y > cy + H + 40)) continue;
         const k = lv[l.tier] * (swing2 ? swing2.lit(l.x, l.y) : 1);
         if (k > 0.01) r.addLight({ x: l.x, y: l.y, color: LAMP, intensity: 0.55 * k, radius: 64, kind: "point", gi: 0.3, name: l.name });
       }
+      if (extras.length) {
+        const now = performance.now();
+        for (const e of extras) if (e.render) e.render(r, now);
+      }
+    },
+    /** @param {any} ui */
+    drawUi(ui2) {
+      for (const e of extras) if (e.drawUi) e.drawUi(ui2);
     },
     inspect: () => ({ warnings: [], loop: T, sec: ctl.sec, bulbs: baked.bulbs.length, lights: LIGHTS.length }),
     boxes: () => []
@@ -23068,16 +23263,27 @@ var app = await createApp({ canvas: (
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main", clock });
 swing2 = createSwing({ app, baked, view, layer: "orn" });
+var burst = null;
+if (!CARD) {
+  burst = createBurst({ swing: swing2, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches });
+  swing2.onFlick(burst.onFlick);
+  extras.push(burst);
+  if (q.has("burstt")) {
+    burst.pop(Math.max(0, Math.min(3, Math.floor(Number(q.get("ball")) || 0))));
+    burst.fix(Math.max(0, Number(q.get("burstt")) || 0));
+  }
+}
 if (CARD) app.loop.pause(true);
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, mode: CARD ? "card" : "full" });
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, burst, mode: CARD ? "card" : "full" });
 new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
-globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, ui };
+globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, burst, ui, extras, addLayers };
 if (!CARD) app.start();
 export {
-  ctl
+  ctl,
+  extras
 };
 </script>
 <script>
