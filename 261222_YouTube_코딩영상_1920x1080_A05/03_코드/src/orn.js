@@ -27,7 +27,7 @@ export function createSwing({ app, baked, view, layer }) {
   /** @type {{x0:number,y0:number,x1:number,y1:number}|null} */ let dirtyShade = null;
   const join = (/** @type {any} */ a, /** @type {{x0:number,y0:number,x1:number,y1:number}} */ b) => (a ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : { ...b });
   let last = -1;
-  /** 볼을 놓은 순간 알림 받을 곳 (카드판 v-1.12 장식 폭죽, card_burst.js). 기본 판은 없음 @type {((f: { i: number, D: number, V: number }) => void)[]} */ const flicks = [];
+  /** 볼을 놓은 순간 알림 받을 곳 (장식 폭죽 card_burst.js: 카드판 v-1.12, 기본 판 v1.6) @type {((f: { i: number, D: number, V: number }) => void)[]} */ const flicks = [];
 
   // ---- 손 → 그림 도트 ----
   const toFrame = (/** @type {PointerEvent} */ e) => {

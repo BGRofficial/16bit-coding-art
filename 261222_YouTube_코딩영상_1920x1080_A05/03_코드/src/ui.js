@@ -10,6 +10,7 @@
 import { T, BGM_SAMPLES, BGM_LOOPS, BLINKS, FADE, fract, chanA, tierLevel } from './period.js';
 import { TIERS, BALLS, BULB, GLINT, SWATCH, DECO, CANE_C } from './tree.js';
 import { SPRING } from './orn.js';
+import { BURST } from './card_burst.js';
 import { LAMP_COLOR } from './light.js';
 
 const BGM_SECONDS = BGM_SAMPLES / 44100;
@@ -24,11 +25,11 @@ const esc = (/** @type {any} */ x) => String(x).replace(/[&<>"']/g, (ch) => /** 
 const wrapHalf = (/** @type {number} */ x) => x - Math.round(x);   // -0.5 ~ 0.5
 
 /**
- * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number, swing: any, mode?: 'full' | 'card' }} o
- *   ctl: 장면의 시계 (sec 0 … T초) · speed 배속 · hold 막대를 끄는 동안 멈춤 · swing: 끌어서 튕기는 볼 (orn.js)
+ * @param {{ app: any, ctl: { sec: number, speed: number, hold: boolean }, baked: any, lights: number, colors: number, swing: any, burst?: any, mode?: 'full' | 'card' }} o
+ *   ctl: 장면의 시계 (sec 0 … T초) · speed 배속 · hold 막대를 끄는 동안 멈춤 · swing: 끌어서 튕기는 볼 (orn.js) · burst: 볼을 튕기면 장식 폭죽 (v1.6, card_burst.js, 기본 판만)
  *   mode: 'full' 막대·콘솔·배경음 (index.html) · 'card' 배경음 음표 아이콘만 (card.html)
  */
-export function createUI({ app, ctl, baked, lights, colors, swing, mode = 'full' }) {
+export function createUI({ app, ctl, baked, lights, colors, swing, burst = null, mode = 'full' }) {
   const card = mode === 'card';
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
   const playBtn = $('play'), clock = $('clock'), scrub = /** @type {HTMLInputElement} */ ($('scrub')), con = $('con');
@@ -149,6 +150,7 @@ export function createUI({ app, ctl, baked, lights, colors, swing, mode = 'full'
     ['glint',  `볼 반사 ${baked.glints.length - baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length} + 눈송이 ${baked.glints.filter((/** @type {any} */ g) => g.kind === 'flake').length}점`, (s) => `${baked.glints.filter((/** @type {any} */ g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked.glints.length}`, '유광 볼에 비친 전구와 눈송이 팔 끝 반짝임, 가까운 줄과 같이 (볼이 움직이면 같이 따라감)'],
     ['lamps',  `${lights}점 × 0.55·k`,                  (s) => `A ${(0.55 * s.a).toFixed(2)} · B ${(0.55 * (1 - s.a)).toFixed(2)}`, '줄마다 점 조명 3개: 볼·솔잎에 노란 빛 (엔진이 계산)'],
     ['swing',  `D″ = −ω²D − 2ζωD′`,                     () => swing.state().D.map((/** @type {number} */ d) => String(Math.round(d) || 0).padStart(3, ' ')).join(''), `볼 4개가 내려간 도트 (금·구리·샴페인·주황). 끌었다 놓으면 ${SPRING.hz}Hz·ζ ${SPRING.zeta}로 튕김, 걸린 가지도 같이 휨`],
+    ['burst',  `놓을 때 D ≥ ${BURST.pull}`, () => { const b = burst ? burst.state() : null; return b && b.bursts ? `${b.bursts}번 · ${String(b.pieces).padStart(3, ' ')}조각` : '–'; }, `볼을 ${BURST.pull}도트 넘게 끌었다 놓으면 그 볼 뒤에서 장식 작은 판 ${BURST.pieces} + 금빛 불꽃 ${BURST.sparks}이 사방으로 (공기 저항 k ${BURST.k}·중력 ${BURST.g}의 닫힌 식, ${BURST.life[0]}~${BURST.life[1]}초 뒤 반짝이며 사라짐)`],
     ['deco',   `rng(${DECO.seed}) → 앞 가지 위 한 점`,  () => `솔방울 ${baked.deco.filter((/** @type {any} */ d) => d.kind === 'cone').length} · 캔디케인 ${baked.deco.filter((/** @type {any} */ d) => d.kind === 'cane').length}`, `줄기에 무작위로 걸기 (씨앗 고정이라 매번 같은 자리, 볼이 걸린 가지의 ${baked.deco.filter((/** @type {any} */ d) => d.swing).length}개는 볼을 끌면 같이 움직임)`],
     ['sound',  `t mod ${BGM_SECONDS.toFixed(2)}`,       () => (bgmMissing ? '없음' : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`), `곡 한 바퀴 = 그림 ${BGM_LOOPS}바퀴 (1배속에서 그림이 소리를 따라감)`],
     ['bulb',   'BULB.body',                             () => 'SW' + hex(BULB.body),                                            `노란 전구 (속 ${hex(BULB.core)}, 빛 ${BULB.emisBody}–${BULB.emisCore}/255)`],

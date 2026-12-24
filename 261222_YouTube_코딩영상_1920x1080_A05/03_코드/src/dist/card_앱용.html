@@ -25733,7 +25733,7 @@ var esc = (x) => String(x).replace(/[&<>"']/g, (ch) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
 ));
 var wrapHalf = (x) => x - Math.round(x);
-function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: swing3, mode = "full" }) {
+function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: swing3, burst: burst3 = null, mode = "full" }) {
   const card = mode === "card";
   const $ = (id) => (
     /** @type {HTMLElement} */
@@ -25896,6 +25896,10 @@ function createUI({ app: app2, ctl: ctl2, baked: baked2, lights, colors, swing: 
     ["glint", `\uBCFC \uBC18\uC0AC ${baked2.glints.length - baked2.glints.filter((g) => g.kind === "flake").length} + \uB208\uC1A1\uC774 ${baked2.glints.filter((g) => g.kind === "flake").length}\uC810`, (s) => `${baked2.glints.filter((g) => tierLevel(g.tier, s.tau) > 0.5).length}/${baked2.glints.length}`, "\uC720\uAD11 \uBCFC\uC5D0 \uBE44\uCE5C \uC804\uAD6C\uC640 \uB208\uC1A1\uC774 \uD314 \uB05D \uBC18\uC9DD\uC784, \uAC00\uAE4C\uC6B4 \uC904\uACFC \uAC19\uC774 (\uBCFC\uC774 \uC6C0\uC9C1\uC774\uBA74 \uAC19\uC774 \uB530\uB77C\uAC10)"],
     ["lamps", `${lights}\uC810 \xD7 0.55\xB7k`, (s) => `A ${(0.55 * s.a).toFixed(2)} \xB7 B ${(0.55 * (1 - s.a)).toFixed(2)}`, "\uC904\uB9C8\uB2E4 \uC810 \uC870\uBA85 3\uAC1C: \uBCFC\xB7\uC194\uC78E\uC5D0 \uB178\uB780 \uBE5B (\uC5D4\uC9C4\uC774 \uACC4\uC0B0)"],
     ["swing", `D\u2033 = \u2212\u03C9\xB2D \u2212 2\u03B6\u03C9D\u2032`, () => swing3.state().D.map((d) => String(Math.round(d) || 0).padStart(3, " ")).join(""), `\uBCFC 4\uAC1C\uAC00 \uB0B4\uB824\uAC04 \uB3C4\uD2B8 (\uAE08\xB7\uAD6C\uB9AC\xB7\uC0F4\uD398\uC778\xB7\uC8FC\uD669). \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 ${SPRING2.hz}Hz\xB7\u03B6 ${SPRING2.zeta}\uB85C \uD295\uAE40, \uAC78\uB9B0 \uAC00\uC9C0\uB3C4 \uAC19\uC774 \uD728`],
+    ["burst", `\uB193\uC744 \uB54C D \u2265 ${BURST.pull}`, () => {
+      const b = burst3 ? burst3.state() : null;
+      return b && b.bursts ? `${b.bursts}\uBC88 \xB7 ${String(b.pieces).padStart(3, " ")}\uC870\uAC01` : "\u2013";
+    }, `\uBCFC\uC744 ${BURST.pull}\uB3C4\uD2B8 \uB118\uAC8C \uB04C\uC5C8\uB2E4 \uB193\uC73C\uBA74 \uADF8 \uBCFC \uB4A4\uC5D0\uC11C \uC7A5\uC2DD \uC791\uC740 \uD310 ${BURST.pieces} + \uAE08\uBE5B \uBD88\uAF43 ${BURST.sparks}\uC774 \uC0AC\uBC29\uC73C\uB85C (\uACF5\uAE30 \uC800\uD56D k ${BURST.k}\xB7\uC911\uB825 ${BURST.g}\uC758 \uB2EB\uD78C \uC2DD, ${BURST.life[0]}~${BURST.life[1]}\uCD08 \uB4A4 \uBC18\uC9DD\uC774\uBA70 \uC0AC\uB77C\uC9D0)`],
     ["deco", `rng(${DECO.seed}) \u2192 \uC55E \uAC00\uC9C0 \uC704 \uD55C \uC810`, () => `\uC194\uBC29\uC6B8 ${baked2.deco.filter((d) => d.kind === "cone").length} \xB7 \uCE94\uB514\uCF00\uC778 ${baked2.deco.filter((d) => d.kind === "cane").length}`, `\uC904\uAE30\uC5D0 \uBB34\uC791\uC704\uB85C \uAC78\uAE30 (\uC528\uC557 \uACE0\uC815\uC774\uB77C \uB9E4\uBC88 \uAC19\uC740 \uC790\uB9AC, \uBCFC\uC774 \uAC78\uB9B0 \uAC00\uC9C0\uC758 ${baked2.deco.filter((d) => d.swing).length}\uAC1C\uB294 \uBCFC\uC744 \uB04C\uBA74 \uAC19\uC774 \uC6C0\uC9C1\uC784)`],
     ["sound", `t mod ${BGM_SECONDS.toFixed(2)}`, () => bgmMissing ? "\uC5C6\uC74C" : `${mmss1(bgm.currentTime || 0)} / ${mmss(BGM_SECONDS)}`, `\uACE1 \uD55C \uBC14\uD034 = \uADF8\uB9BC ${BGM_LOOPS}\uBC14\uD034 (1\uBC30\uC18D\uC5D0\uC11C \uADF8\uB9BC\uC774 \uC18C\uB9AC\uB97C \uB530\uB77C\uAC10)`],
     ["bulb", "BULB.body", () => "SW" + hex(BULB.body), `\uB178\uB780 \uC804\uAD6C (\uC18D ${hex(BULB.core)}, \uBE5B ${BULB.emisBody}\u2013${BULB.emisCore}/255)`],
@@ -26083,13 +26087,23 @@ var app = await createApp({ canvas: (
   document.getElementById("view")
 ), width: W, height: H, seed: 1, scenes: { main: scene }, initial: "main", clock });
 swing2 = createSwing({ app, baked, view, layer: "orn" });
+var burst = null;
+if (!CARD2) {
+  burst = createBurst({ swing: swing2, reduce: matchMedia("(prefers-reduced-motion: reduce)").matches });
+  swing2.onFlick(burst.onFlick);
+  extras.push(burst);
+  if (q.has("burstt")) {
+    burst.pop(Math.max(0, Math.min(3, Math.floor(Number(q.get("ball")) || 0))));
+    burst.fix(Math.max(0, Number(q.get("burstt")) || 0));
+  }
+}
 if (CARD2) app.loop.pause(true);
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, mode: CARD2 ? "card" : "full" });
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing: swing2, burst, mode: CARD2 ? "card" : "full" });
 new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
-globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, ui, extras, addLayers };
+globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, burst, ui, extras, addLayers };
 if (!CARD2) app.start();
 
 // card.js
@@ -26117,17 +26131,17 @@ var X = (
 X.card = { version: CARD_VERSION };
 var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 var santa = createSanta({ app: X.app, view: view2, reduce });
-var burst = createBurst({ swing: X.swing, reduce });
-X.swing.onFlick(burst.onFlick);
+var burst2 = createBurst({ swing: X.swing, reduce });
+X.swing.onFlick(burst2.onFlick);
 var hi = createHi({ app: X.app, view: view2, reduce, ctl: X.ctl, addLayers: X.addLayers, swing: X.swing, baked: X.baked });
 X.swing.onFlick((f4) => {
   if (done && f4.i === 2 && f4.D >= BURST.pull && hi.trigger(performance.now())) santa.stop();
 });
 var gift = createGift({ app: X.app, view: view2, reduce, hi });
 hi.setGift(gift);
-X.extras.push(santa, burst, hi, gift);
+X.extras.push(santa, burst2, hi, gift);
 X.card.santa = santa;
-X.card.burst = burst;
+X.card.burst = burst2;
 X.card.hi = hi;
 X.card.gift = gift;
 for (const type of ["pointerdown", "pointermove"]) stage.addEventListener(type, (ev) => {
@@ -26362,7 +26376,7 @@ function back(instant = false) {
   backT0 = instant ? t - FADE2 : t;
   document.body.classList.remove("opened");
   santa.stop();
-  burst.clear();
+  burst2.clear();
   gift.reset();
   hi.reset();
   view2.style.cursor = "";
@@ -26490,8 +26504,8 @@ if (skip) {
   finish2();
   if (q2.has("santat")) santa.fix(Number(q2.get("santat")) || 0);
   if (q2.has("burstt")) {
-    burst.pop(Math.max(0, Math.min(3, Number(q2.get("ball")) || 0)));
-    burst.fix(Number(q2.get("burstt")) || 0);
+    burst2.pop(Math.max(0, Math.min(3, Number(q2.get("ball")) || 0)));
+    burst2.fix(Number(q2.get("burstt")) || 0);
   }
   if (!q2.has("hit")) setTimeout(() => hi.prepare(), 600);
   if (q2.has("hit") && !q2.has("box")) {
@@ -26499,8 +26513,8 @@ if (skip) {
     santa.stop();
     hi.fix(s);
     if (s < 3) {
-      burst.pop(2);
-      burst.fix(s);
+      burst2.pop(2);
+      burst2.fix(s);
     }
   }
   if (q2.has("box")) {
@@ -26522,7 +26536,7 @@ if (skip) {
   }
   cv.focus({ preventScroll: true });
 }
-X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst.state(), guide: guide.state(), hi: hi.state(), end: { after: endAfter, armed: !!endTimer, left: endTimer ? +((endDue - performance.now()) / 1e3).toFixed(2) : -1, ending, photo: endImg.naturalWidth > 0 } });
+X.card.state = () => ({ t, enter, ff, done, full, covered, k, lw: P ? P.lw : 0, lh: P ? P.lh : 0, tree: P ? P.treeBox : null, base: !!snap, zEnd: P ? P.zEnd : 0, santa: santa.state(), burst: burst2.state(), guide: guide.state(), hi: hi.state(), end: { after: endAfter, armed: !!endTimer, left: endTimer ? +((endDue - performance.now()) / 1e3).toFixed(2) : -1, ending, photo: endImg.naturalWidth > 0 } });
 </script>
 <script>
 // 저작권 띠: 그림 아래의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로

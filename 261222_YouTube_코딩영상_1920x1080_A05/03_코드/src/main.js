@@ -4,13 +4,16 @@
 // 그림은 처음에 한 번 굽고, 매 틱엔 전구의 빛 세기(emissive)만 바꾼다(createEmitterSwitch). 전구 빛이 볼·솔잎에 비치는 것은 엔진이 계산한다.
 // v1.4: 볼을 끌었다 놓으면 볼과 걸린 가지가 튕긴다(orn.js). 볼·걸린 가지·그 가지의 눈송이는 따로 'orn' 층에 있고 움직일 때만 다시 찍는다.
 // v1.5: 솔방울 4개·캔디케인 5개를 앞 가지에 무작위(씨앗 고정)로 건다(tree.js placeDeco). 볼이 걸린 가지에 걸린 것은 볼과 같이 움직인다.
+// v1.6: 볼을 끌었다 놓아 튕기면 그 볼 뒤에서 장식들의 작은 판(볼·눈송이·솔방울·캔디케인)과 금빛 불꽃이 폭죽처럼 사방으로 흩어진다
+//       (카드판 v-1.12에서 만든 card_burst.js를 그대로 씀, 아래 createBurst). 카드판은 card.js가 같은 것을 따로 만들어 넣으므로 여기선 기본 판에서만.
 // 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
-// 카드판 v-1.12: 카드만 더 그리는 것(산타·말풍선, 볼을 튕기면 장식 폭죽)은 card.js가 extras에 넣는다. 기본 판(index.html)은 비어 있어 그림이 그대로.
+// 카드판 v-1.12: 카드만 더 그리는 것(산타·말풍선, 볼을 튕기면 장식 폭죽)은 card.js가 extras에 넣는다. 기본 판(index.html)은 v1.6부터 장식 폭죽 하나만 넣는다(튕기기 전 그림은 그대로).
 // 카드판 v-1.14: 그림 아래에 붙는 층(addLayers)과 화면을 아래로 옮기는 카메라(extras의 camY)도 카드만 쓴다. 기본 판은 카메라 늘 0, 층 4개 그대로.
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
 import { W, H, PORT, T, fract, tierLevel } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
 import { createSwing } from './orn.js';
+import { createBurst } from './card_burst.js';
 import { ENV as BASE, LAMP_COLOR } from './light.js';
 import { createUI } from './ui.js';
 import { COLORS } from './palette.js';
@@ -55,7 +58,7 @@ for (let i = 0; i < TIERS; i++) {
 
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다. 배경음이 1배속으로 재생 중이면 소리 시각을 따라간다(ui.js)
 export const ctl = { sec: 0, speed: 1, hold: false };
-/** 카드판만 더 그리는 것 (v-1.12, card.js가 넣음): render(r, now) · drawUi(ui) · camY() = 카메라 y (v-1.14, 세계 도트)
+/** 그림 위에 더 그리는 것: 카드판(v-1.12, card.js가 넣음) · 기본 판의 장식 폭죽(v1.6): render(r, now) · drawUi(ui) · camY() = 카메라 y (v-1.14, 세계 도트)
  * @type {{ render?: (r: any, now: number) => void, drawUi?: (ui: any) => void, camY?: () => number }[]} */
 export const extras = [];
 /** 지금 카메라 y: extras 중 가장 큰 값 (기본 판 0) */
@@ -121,8 +124,17 @@ const clock = q.has('cap') ? { raf: (/** @type {(t: number) => void} */ f) => se
 /** @type {any} */ let swing = null;
 const app = await createApp({ canvas: /** @type {HTMLCanvasElement} */ (document.getElementById('view')), width: W, height: H, seed: 1, scenes: { main: scene }, initial: 'main', clock });
 swing = createSwing({ app, baked, view, layer: 'orn' });
+// v1.6 기본 판: 볼을 튕기면 장식 폭죽 (카드판과 같은 card_burst.js, 움직임 줄이기 설정이면 터지지 않음).
+// ?burstt=<초>&ball=<0~3> 그 볼을 바로 터뜨리고 터진 뒤 그 시각에 멈춰 보여 줌 (캡처용: 0.15 막 터짐 · 0.5 퍼짐 · 1.2 떨어지는 중)
+/** @type {any} */ let burst = null;
+if (!CARD) {
+  burst = createBurst({ swing, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  swing.onFlick(burst.onFlick);
+  extras.push(burst);
+  if (q.has('burstt')) { burst.pop(Math.max(0, Math.min(3, Math.floor(Number(q.get('ball')) || 0)))); burst.fix(Math.max(0, Number(q.get('burstt')) || 0)); }
+}
 if (CARD) app.loop.pause(true);   // 카드판: 인트로 동안 멈춤 (createUI가 배경음을 바로 틀지 않게 그 전에). 트리를 누르면 card.js가 ui.setPlaying(true) + app.start()
-ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, mode: CARD ? 'card' : 'full' });
+ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, burst, mode: CARD ? 'card' : 'full' });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, ui, extras, addLayers };
+/** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, burst, ui, extras, addLayers };
 if (!CARD) app.start();
