@@ -14999,7 +14999,7 @@ var COLORS = [
 ];
 
 // card_intro.js
-var CARD_VERSION = "v-1.25";
+var CARD_VERSION = "v-1.26";
 var TREE_ROWS = [
   "................**................",
   "................**................",
@@ -24141,7 +24141,8 @@ var tone2 = (ramp, L, x, y) => {
   return ramp[Math.min(ramp.length - 1, i + (f4 - i > BAYER3[(y & 3) * 4 + (x & 3)] ? 1 : 0))];
 };
 var edgeAt = (th) => 0.72 + 0.05 * Math.sin(th * 13 + 1) + 0.03 * Math.sin(th * 29);
-var HB = { w: PORT ? 11 : 12, n: 4 };
+var HB = { w: PORT ? 19 : 21, n: 4 };
+var GRAIN = HB.w / (PORT ? 11 : 12);
 function herring(x, y) {
   const s = Math.SQRT1_2 / HB.w, yy = y * 1.12;
   const u = (x + yy) * s + 0.37, v = (x - yy) * s + 0.21, i = Math.floor(u), j = Math.floor(v), n = HB.n;
@@ -24167,7 +24168,7 @@ function paintFloor(pb) {
     const dx = (x - S.cx) / S.rx, dy = (y - S.trunkY) / ry, e = dx * dx + dy * dy, edge = edgeAt(Math.atan2(dy, dx));
     if (e < edge) continue;
     const h = herring(x, y), base = OAK[Math.floor(hash(h.id & 65535, 13) * OAK.length)];
-    const g = hash(h.id & 65535, Math.floor(h.across * 7) + 3), wob = Math.sin(h.along * 9 + g * 6) * 0.5 + 0.5;
+    const g = hash(h.id & 65535, Math.floor(h.across * 7 * GRAIN) + 3), wob = Math.sin(h.along * 9 * GRAIN + g * 6) * 0.5 + 0.5;
     const gapX = h.across * HB.w, gapY = h.along * HB.w * HB.n;
     const c = gapX < 0.9 || gapY < 0.9 ? OAK_GAP : g > 0.82 && wob > 0.4 ? mix(base, OAK_DARK, 0.3) : g < 0.12 ? mix(base, OAK_LIT, 0.25) : base;
     pb.brush({ nx: 0, ny: (hash(h.id & 65535, 5) - 0.5) * 0.12 });
