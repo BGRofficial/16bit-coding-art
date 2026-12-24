@@ -31,11 +31,11 @@ export function bakeSky() {
 export function bakeClouds() {
   /** @type {{ band: 'far'|'mid'|'near', x0: number, y: number, sprite: import('./clouds.js').Sprite }[]} */
   const list = [];
-  // 높은 새털구름 (far, 480 = 화면 너비라 화면 전체에 이어 붙음)
+  // 높은 새털구름 (far, 띠 너비 600: 화면 480 + 비는 하늘 조금)
   const wisps = [
     { x0: 20, y: 18, w: 150, rows: 3, seed: 11 }, { x0: 215, y: 34, w: 110, rows: 2, seed: 12 },
     { x0: 330, y: 12, w: 170, rows: 3, seed: 13 }, { x0: 120, y: 58, w: 90, rows: 2, seed: 14 },
-    { x0: 400, y: 70, w: 120, rows: 2, seed: 15 },
+    { x0: 400, y: 70, w: 120, rows: 2, seed: 15 }, { x0: 520, y: 28, w: 76, rows: 2, seed: 16 },
   ];
   for (const s of wisps) list.push({ band: 'far', x0: s.x0, y: s.y, sprite: wisp({ name: `wisp${s.seed}`, w: s.w, h: 9, seed: s.seed, rows: s.rows }) });
   // 큰 뭉게구름 2개 (mid): 주인공 탑 + 낮고 넓은 둘째

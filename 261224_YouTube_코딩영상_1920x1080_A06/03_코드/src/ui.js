@@ -65,9 +65,9 @@ export function createUI({ app, ctl, clouds, shiftNow, level, colors, bakeMs, st
   /** @type {[string, string, (s: S) => string, string][]} */
   const ROWS = [
     ['τ',      `sec / ${T}`,                              (s) => f3(s.tau),                                                     '루프 위상 (0 → 1, 이음매 없음)'],
-    ['far',    `⌊tick / ${BANDS.far.hold}⌋ mod ${BANDS.far.wrap}`,   () => String(shiftNow().far % BANDS.far.wrap).padStart(4, ' '),   `높은 새털구름 띠: ${(60 / BANDS.far.hold).toFixed(2)}도트/초, 한 바퀴에 ${BANDS.far.wrap}도트`],
-    ['mid',    `⌊tick / ${BANDS.mid.hold}⌋ mod ${BANDS.mid.wrap}`,   () => String(shiftNow().mid % BANDS.mid.wrap).padStart(4, ' '),   `뭉게구름 띠: ${(60 / BANDS.mid.hold).toFixed(2)}도트/초, 한 바퀴에 ${BANDS.mid.wrap}도트`],
-    ['near',   `⌊tick / ${BANDS.near.hold}⌋ mod ${BANDS.near.wrap}`, () => String(shiftNow().near % BANDS.near.wrap).padStart(4, ' '), `낮은 조각구름 띠: ${(60 / BANDS.near.hold).toFixed(2)}도트/초, 한 바퀴에 ${BANDS.near.wrap}도트`],
+    ['far',    `⌊tick / ${BANDS.far.hold}⌋ mod ${BANDS.far.wrap}`,   () => String(shiftNow().far % BANDS.far.wrap).padStart(4, ' '),   `높은 새털구름 띠: ${(60 / BANDS.far.hold).toFixed(0)}도트/초, 띠 너비 ${BANDS.far.wrap}도트`],
+    ['mid',    `⌊tick / ${BANDS.mid.hold}⌋ mod ${BANDS.mid.wrap}`,   () => String(shiftNow().mid % BANDS.mid.wrap).padStart(4, ' '),   `뭉게구름 띠: ${(60 / BANDS.mid.hold).toFixed(0)}도트/초, 띠 너비 ${BANDS.mid.wrap}도트`],
+    ['near',   `⌊tick / ${BANDS.near.hold}⌋ mod ${BANDS.near.wrap}`, () => String(shiftNow().near % BANDS.near.wrap).padStart(4, ' '), `낮은 조각구름 띠: ${(60 / BANDS.near.hold).toFixed(0)}도트/초, 띠 너비 ${BANDS.near.wrap}도트`],
     ['tower',  'x0 + mid',                                () => { const x = cloudX('tower'); return `${String(x).padStart(4, ' ')} ${where(x, tower.sprite.w)}`; }, `큰 뭉게구름 (공 ${tower.sprite.stats.balls}개, ${tower.sprite.w}×${tower.sprite.h}도트)`],
     ['puff',   'x0 + mid',                                () => { const x = cloudX('puff'); return `${String(x).padStart(4, ' ')} ${where(x, puff.sprite.w)}`; }, `작은 송이구름 (공 ${puff.sprite.stats.balls}개), 셋이 300도트 간격`],
     ['mound',  'x0 + mid',                                () => { const x = cloudX('mound'); return `${String(x).padStart(4, ' ')} ${where(x, mound.sprite.w)}`; }, `낮고 넓은 뭉게구름 (공 ${mound.sprite.stats.balls}개)`],

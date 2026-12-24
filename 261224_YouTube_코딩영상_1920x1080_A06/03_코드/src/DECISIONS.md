@@ -33,8 +33,10 @@
   = the authored near-black ÷ fill × 0.5 (light.js), so faces that get only the fill read near-black and the engine adds
   the rest: a weak warm key from left-front (az 165, el 22, [1, .62, .52] × .42) on left edges, and the amber signal as a
   point light (r 34, ×.9) on its box, arm and pole. Bloom only on the lens (threshold .82, ×2.6, r 12; sky 0).
-- **Motion:** sky → whole-dot shift → scene tick → held steps: far 1 dot / 30 ticks (wrap 480), mid 1 / 16 (wrap 900),
-  near 1 / 10 (wrap 1440); each wrap ÷ 14400 ticks is an integer → 0 s = 240 s exactly. The sky layer is repainted only
+- **Motion:** sky → whole-dot shift → scene tick → held steps. v1.2 (user: "make 8× the default speed"): far 1 dot / 4 ticks
+  (15 dots/s, wrap 600), mid 1 / 2 (30, wrap 900), near 1 / 1 (60, wrap 1440) — 8× of v1.0–v1.1 (2 · 3.75 · 6) rounded to
+  integer holds so every band steps evenly at 60 and 30 fps; 14400 / hold is a whole multiple of each wrap → 0 s = 240 s
+  exactly (checked at load in period.js). The signal keeps its 1 s blink. The sky layer is repainted only
   in the rows of a band that moved (`updateLayerRect`). Signal → emissive switch (4 steps) + point light → 1 s period
   (on 0.5 s, 0.08 s fades), 240 per loop; t = 0 shows it on. Foreground still (no sway in v1.0).
 - **Palette:** 62 colours, all RGB555 (multiples of 8). Accent: the amber lens (one 11-dot disc, ~0.1 % of the frame).

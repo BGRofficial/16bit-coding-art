@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-도화운 v1.1 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+도화운 v1.2 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>도화운 v1.1</title>
+<title>도화운 v1.2</title>
 <meta name="claude:search" content="해가 진 직후 어두운 청회색 하늘을, 안에서 빛나는 듯한 살구빛·산호빛·장밋빛 뭉게구름이 천천히 흘러가는 16비트풍 도트 애니메이션입니다. 높은 새털구름, 큰 뭉게구름, 낮은 조각구름이 서로 다른 빠르기로 오른쪽으로 가고, 앞에는 신호등 기둥과 전봇대, 전선, 나무가 거의 검은 실루엣으로 서 있으며 오른쪽 노란 신호등 하나가 1초마다 깜빡이며 상자에 빛을 비춥니다. 480x270 도트를 4배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
@@ -21318,13 +21318,16 @@ var FPS = 60;
 var T = 240;
 var FRAMES = T * FPS;
 var BANDS = {
-  far: { hold: 30, wrap: FRAMES / 30 },
-  // 높은 새털구름: 2도트/초, 480 (화면 너비와 같아 띠가 이어 붙음)
-  mid: { hold: 16, wrap: FRAMES / 16 },
-  // 큰 뭉게구름 2개: 3.75도트/초, 900
-  near: { hold: 10, wrap: FRAMES / 10 }
-  // 낮은 조각구름: 6도트/초, 1440
+  far: { hold: 4, wrap: 600 },
+  // 높은 새털구름: 15도트/초 (한 바퀴 3600도트 = 600 × 6)
+  mid: { hold: 2, wrap: 900 },
+  // 뭉게구름 3개(300 간격): 30도트/초 (7200 = 900 × 8)
+  near: { hold: 1, wrap: 1440 }
+  // 낮은 조각구름: 60도트/초 = 한 틱에 한 도트 (14400 = 1440 × 10)
 };
+for (const [k, b] of Object.entries(BANDS)) {
+  if (!Number.isInteger(b.hold) || FRAMES / b.hold % b.wrap !== 0 || b.wrap < W) throw new Error(`\uAD6C\uB984 \uB760 ${k}: \uD55C \uBC14\uD034 \uAC70\uB9AC\uAC00 \uB760 \uB108\uBE44\uC758 \uC815\uC218 \uBC30\uAC00 \uC544\uB2D8`);
+}
 var SIGNAL = { period: 1, on: 0.5, fade: 0.08 };
 var TAU26 = Math.PI * 2;
 var fract = (x) => x - Math.floor(x);
@@ -21690,7 +21693,8 @@ function bakeClouds() {
     { x0: 215, y: 34, w: 110, rows: 2, seed: 12 },
     { x0: 330, y: 12, w: 170, rows: 3, seed: 13 },
     { x0: 120, y: 58, w: 90, rows: 2, seed: 14 },
-    { x0: 400, y: 70, w: 120, rows: 2, seed: 15 }
+    { x0: 400, y: 70, w: 120, rows: 2, seed: 15 },
+    { x0: 520, y: 28, w: 76, rows: 2, seed: 16 }
   ];
   for (const s of wisps) list.push({ band: "far", x0: s.x0, y: s.y, sprite: wisp({ name: `wisp${s.seed}`, w: s.w, h: 9, seed: s.seed, rows: s.rows }) });
   list.push({ band: "mid", x0: 150, y: 44, sprite: cumulus({
@@ -22118,9 +22122,9 @@ function createUI({ app: app2, ctl: ctl2, clouds: clouds2, shiftNow, level, colo
   const tower = clouds2.find((k) => k.sprite.name === "tower"), puff = clouds2.find((k) => k.sprite.name === "puff"), mound = clouds2.find((k) => k.sprite.name === "mound");
   const ROWS = [
     ["\u03C4", `sec / ${T}`, (s) => f3(s.tau), "\uB8E8\uD504 \uC704\uC0C1 (0 \u2192 1, \uC774\uC74C\uB9E4 \uC5C6\uC74C)"],
-    ["far", `\u230Atick / ${BANDS.far.hold}\u230B mod ${BANDS.far.wrap}`, () => String(shiftNow().far % BANDS.far.wrap).padStart(4, " "), `\uB192\uC740 \uC0C8\uD138\uAD6C\uB984 \uB760: ${(60 / BANDS.far.hold).toFixed(2)}\uB3C4\uD2B8/\uCD08, \uD55C \uBC14\uD034\uC5D0 ${BANDS.far.wrap}\uB3C4\uD2B8`],
-    ["mid", `\u230Atick / ${BANDS.mid.hold}\u230B mod ${BANDS.mid.wrap}`, () => String(shiftNow().mid % BANDS.mid.wrap).padStart(4, " "), `\uBB49\uAC8C\uAD6C\uB984 \uB760: ${(60 / BANDS.mid.hold).toFixed(2)}\uB3C4\uD2B8/\uCD08, \uD55C \uBC14\uD034\uC5D0 ${BANDS.mid.wrap}\uB3C4\uD2B8`],
-    ["near", `\u230Atick / ${BANDS.near.hold}\u230B mod ${BANDS.near.wrap}`, () => String(shiftNow().near % BANDS.near.wrap).padStart(4, " "), `\uB0AE\uC740 \uC870\uAC01\uAD6C\uB984 \uB760: ${(60 / BANDS.near.hold).toFixed(2)}\uB3C4\uD2B8/\uCD08, \uD55C \uBC14\uD034\uC5D0 ${BANDS.near.wrap}\uB3C4\uD2B8`],
+    ["far", `\u230Atick / ${BANDS.far.hold}\u230B mod ${BANDS.far.wrap}`, () => String(shiftNow().far % BANDS.far.wrap).padStart(4, " "), `\uB192\uC740 \uC0C8\uD138\uAD6C\uB984 \uB760: ${(60 / BANDS.far.hold).toFixed(0)}\uB3C4\uD2B8/\uCD08, \uB760 \uB108\uBE44 ${BANDS.far.wrap}\uB3C4\uD2B8`],
+    ["mid", `\u230Atick / ${BANDS.mid.hold}\u230B mod ${BANDS.mid.wrap}`, () => String(shiftNow().mid % BANDS.mid.wrap).padStart(4, " "), `\uBB49\uAC8C\uAD6C\uB984 \uB760: ${(60 / BANDS.mid.hold).toFixed(0)}\uB3C4\uD2B8/\uCD08, \uB760 \uB108\uBE44 ${BANDS.mid.wrap}\uB3C4\uD2B8`],
+    ["near", `\u230Atick / ${BANDS.near.hold}\u230B mod ${BANDS.near.wrap}`, () => String(shiftNow().near % BANDS.near.wrap).padStart(4, " "), `\uB0AE\uC740 \uC870\uAC01\uAD6C\uB984 \uB760: ${(60 / BANDS.near.hold).toFixed(0)}\uB3C4\uD2B8/\uCD08, \uB760 \uB108\uBE44 ${BANDS.near.wrap}\uB3C4\uD2B8`],
     ["tower", "x0 + mid", () => {
       const x = cloudX("tower");
       return `${String(x).padStart(4, " ")} ${where(x, tower.sprite.w)}`;
