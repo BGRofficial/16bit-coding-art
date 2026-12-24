@@ -9,7 +9,7 @@
 import './frame.js';
 import { createApp, withUrlEnv, registerPalette, PixelBuf } from './engine/pixelcore.js';
 import { W, H, T, FRAMES, BH, skyAt } from './period.js';
-import { buildLens } from './lens.js';
+import { buildLens, buildInverse } from './lens.js';
 import { bakeSky } from './sky.js';
 import { bakeDisk } from './disk.js';
 import { makeRays, viewFrame, VIEW0, DEG } from './view.js';
@@ -26,8 +26,8 @@ const ENV = withUrlEnv({ ...BASE, palette: q.has('nosnap') ? null : 'bh' });
 
 // ---- 굽기 (처음 한 번) ----
 const t0 = performance.now();
-const lens = buildLens(), sky = bakeSky(), disk = bakeDisk(), rays = makeRays(), quant = createQuant(COLORS);
-const R = createRenderer({ lens, sky, disk, rays });
+const lens = buildLens(), inv = buildInverse(lens), sky = bakeSky(), disk = bakeDisk(), rays = makeRays(), quant = createQuant(COLORS);
+const R = createRenderer({ lens, inv, sky, disk, rays });
 const space = new PixelBuf(W, H);
 space.brush({ z: 1, occ: 0 }).rect(0, 0, W, H, 0);                 // z 1 = 하늘 층(빛 계산·안개 없음). 색은 아래에서 칠함
 const bakeMs = Math.round(performance.now() - t0);
@@ -63,14 +63,14 @@ function paint(rd, mode, psi) {
   if (mode !== 'disk') {
     if (mode === 'full') { R.full(BH, viewFrame(view, psi), ctl.sec); stat.full++; }
     else { R.resky(viewFrame(view, psi).Mcg, ctl.sec); stat.sky++; }
-    quant.apply(R.out, space.albedo, W, 0, H);
+    quant.apply(R.out, space.albedo, W, 0, H, R.flat);
     rd.updateLayerRect('space', 0, 0, W, H);
     stat.lastRows = H;
   } else {
     R.paintDisk(ctl.sec);
     const y0 = R.stats.paintY0, y1 = R.stats.paintY1;
     if (y1 <= y0) return;
-    quant.apply(R.out, space.albedo, W, y0, y1);
+    quant.apply(R.out, space.albedo, W, y0, y1, R.flat);
     rd.updateLayerRect('space', 0, y0, W, y1 - y0);
     stat.diskOnly++; stat.lastRows = y1 - y0;
   }
@@ -89,7 +89,7 @@ const scene = (app) => {
       // 처음 한 장을 칠해 둔 뒤 층으로 넘긴다
       const sk = skyAt(Math.round(ctl.sec * 60) % FRAMES);
       R.full(BH, viewFrame(view, sk.psi), ctl.sec);
-      quant.apply(R.out, space.albedo, W, 0, H);
+      quant.apply(R.out, space.albedo, W, 0, H, R.flat);
       app.setLayers([space.toLayer('space', 1, [1, 1])]);
       drawnStep = sk.step; drawnDisk = Math.round(ctl.sec * 60) >> 1; viewDirty = false;
     },

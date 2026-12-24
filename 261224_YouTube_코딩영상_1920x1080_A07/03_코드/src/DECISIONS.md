@@ -6,9 +6,13 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
-- **Frame:** 480×270 at ×4 = 1920×1080. Page: the A05 v1.1 layout (stage = width × 9/16, `fitCover`), bottom bar +
-  console, `?ui=0` = picture only, credit band `© server_7095`. Equidistant camera projection, F = 280.5 dots/rad
-  (half-FOV ≈ 49°), so the hole stays round near the edges.
+- **v1.2 (user: "좀더 32bit 도트이미지스럽게" + "블랙홀은 색을 너무 많이 쓰지 말고 형태적인 입체감만"):** 640×360 at ×3
+  (A05's "32-bit" reading); sky dither only at colour borders; stars drawn as screen sprites; disk + photon ring in 5 orange
+  tones with form cues (radial falloff, Doppler, far-face images −0.9 tone, 1-dot occlusion line, 1-dot photon ring); glow removed.
+  v1.1 kept in `03_코드/98_history/index_v1.1_블랙홀_27c59ad.html`.
+- **Frame:** 640×360 at ×3 = 1920×1080 (v1.0–v1.1: 480×270 at ×4, F = 280.5). Page: the A05 v1.1 layout (stage = width × 9/16, `fitCover`), bottom bar +
+  console, `?ui=0` = picture only, credit band `© server_7095`. Equidistant camera projection, F = 374.0 dots/rad
+  (shadow radius 24 dots, half-FOV ≈ 49°, same field of view as v1.1), so the hole stays round near the edges.
 - **Input:** two user references (a still: blue starfield, black hole with a white/peach ring; a GIF: near edge-on
   orange-red disk, back disk arching over the shadow, lower image, left side ~1.5× brighter). Kept OFF the public repo.
   Disk colour = the GIF's orange-red ramp, the hottest approaching inner part rises to the still's white-peach.
@@ -16,34 +20,51 @@
   (NB 4096, asinh grid dense at b_c = 3√3); disk crossings at φ = φ0 + kπ (k 0 front/back, 1 lower image, ≥2 photon ring,
   up to 8, photon ring supersampled 4× radially); redshift g = √(1−3/r) / (1 − r^−1.5·Lz) for Keplerian orbits;
   emission x³(1−√x), x = 6/r (Newtonian thin disk, inner edge at ISCO 6M); shadow edge 18.00 dots.
-- **Motion (v1.1):** the hole sits between the four centre dots (239.5, 134.5). The sky rotates about the disk axis
-  (world +Z): the galactic axes are turned by ψ = 2π·step/1800, one step per 8 ticks (0.2°, ≈ 0.98 dot at the centre,
-  ≈ v1.0's 7.5 dots/s) → ψ(240 s) = 2π, frame 0 = frame T exactly. Band tilt 32° → 20° so the band never leaves the frame
+- **Motion (v1.1, v1.2 steps):** the hole sits between the four centre dots (319.5, 179.5). The sky rotates about the disk axis
+  (world +Z): the galactic axes are turned by ψ = 2π·step/2400, one step per 6 ticks (0.15°, ≈ 0.98 dot at the centre;
+  v1.1: 1800 steps per 8 ticks at 480×270) → ψ(240 s) = 2π, frame 0 = frame T exactly. Band tilt 32° → 20° so the band never leaves the frame
   (max ≈ 24° from the hole vs ≈ 35° at 32°); it passes behind the hole twice per loop (0 s bulge, ≈ 150 s anticentre).
   Disk: inner 48 turns / 240 s (same 5 s per turn).
 - **Artistic (not physics):** brightness ∝ g² (real g³–g⁴); the sky turning around the hole (a real moving hole leaves
   distant stars in place; the flow is a camera that turns to follow it); disk ring streak texture with integer turns
   per loop; colour ramp, not blackbody; procedural sky (galactic band with bulge, dust lane, nebula tints, 30 000
   stars). v1.0 tapered the deflection to 0 between 1.9 θE and 3 θE for its loop seam; v1.1 moved the taper to 6–8 θE
-  (1.45 rad, beyond the frame corner at 0.98 rad) → the whole frame is lensed as computed (≈ 17 dots at the corners).
-- **Sky:** cube map 512²×6 + 4 mips (2×2 box), mip chosen from the lens footprint (radial |dβ/dθ| vs tangential
-  |sinβ/sinθ|); bake ≈ 0.55 s in V8.
-- **Colour:** 78 colours, RGB555: 46 sky (k-means in Oklab over 7 test shots, `tools/make-palette.mjs`) + 18 accents +
-  15 disk ramp. CPU quantiser: 4×4 Bayer offset (±0.055) → RGB555 LUT → nearest palette colour in Oklab (same metric as
-  the engine snap) → written to the layer albedo; engine palette snap stays on and changes nothing.
-- **Glow:** engine bloom OFF — with emissive-only bloom its quantised flat levels snapped to grey slabs inside the
-  shadow. Own glow in render.js: hot disk light (q > 8) gathered on a ¼ grid, separable [1 2 3 4 3 2 1]/16 blur,
-  screen-added (×5) within 16 dots of the disk, then quantised with everything else.
-- **Layer / passes:** one PixelBuf `space` at z 1 (sky = unlit; composite c = albedo). `full()` = geometry (per dot:
-  escape directions in camera space with weight and mip level, disk hits) + sky + disk, ≈ 19 ms V8, only when the view
-  changes. `resky()` = sky lookups through the rotated camera→galactic matrix + disk, ≈ 4–5 ms, every sky step (the
+  (1.45 rad, beyond the frame corner at 0.98 rad) → the whole frame is lensed as computed (corner shift 0.049 rad ≈ 18 dots at
+  640×360; the v1.1 note "≈ 17 dots" was wrong, it was ≈ 14 dots at 480×270).
+- **Sky:** cube map 640²×6 + 4 mips (2×2 box, v1.1: 512), mip chosen from the lens footprint (radial |dβ/dθ| vs tangential
+  |sinβ/sinθ|); bake ≈ 0.55–0.8 s in V8. v1.2: cloud mask sstep 0.45–0.63 (was 0.38–0.72), dust 0.43–0.57, star-cloud grain
+  quantised to three values (×0.82 / 1 / ×1.22) → readable colour clusters instead of airbrush.
+- **Stars (v1.2):** no longer baked into the cube map (a texel ≈ 1.2 dots flickered 1↔2 dots as the sky turned). 30 000
+  stars (galactic directions, L, 4 colour families) are projected each sky step: γ = angle to the hole, inverse lens tables
+  (`buildInverse`: β(b) = +γ primary, −γ secondary, round-trip error < 0.002 dot) give θ1/θ2 and magnification
+  μ = (sinθ/sinγ)|dθ/dγ|; L·μ picks dim dot (adds to the sky, quantised) / dot / plus / big star (exact palette colours);
+  drawn only where ≥ ½ of the dot sees sky. Secondary images only if L·μ2 ≥ 0.18, capped at plus. ≈ 2–3 ms per step.
+- **Disk (v1.2):** 5 tones #401408 #903010 #D8601C #FFA848 #FFF0C8. tone = (log₂ I + 2.4)·1.25, I = emission·band·tex·g^1.5;
+  far-face images (odd crossing k) −0.9; bands of 3 rings (0.9 M) share brightness and a 3-level arc texture (rings still
+  spin at their own Keplerian rate → streaks shear); coverage is binary (r 6–17.5 M, 17.5–18 M checkerboard); tone borders
+  get a checkerboard only within ±7 % of .5. Occlusion line: a far-face/other-image dot next to a near-half k = 0 dot (or a
+  k = 0 dot whose r differs by > 2 M) is drawn 2 tones darker. Photon ring: the dot row where |b − 3√3| < ½ dot, tone from
+  g at r = 8, b = 3√3, +0.4. Glow removed.
+- **Colour (v1.2):** ≈ 65 colours, RGB555: 35 sky (k-means 64 → 35 unique, 8 shots over sky time and views, star/disk dots
+  excluded) + 13 accents + 5 disk + 13 star tones. CPU quantiser: checkerboard offset ±0.008 (v1.1: 4×4 Bayer ±0.028) on
+  sky dots only, `flat` mask skips disk/star dots → LUT on the palette's own 8-step grid (palette colours map to
+  themselves) → nearest palette colour in Oklab (same metric as the engine snap); engine palette snap changes nothing.
+- **Glow:** engine bloom OFF (its emissive-only bloom snapped to grey slabs inside the shadow). v1.0–v1.1 had an own
+  ¼-grid glow; v1.2 removed it (it produced many in-between colours, against the "few colours" request).
+- **Layer / passes:** one PixelBuf `space` at z 1 (sky = unlit; composite c = albedo). v1.2: the hole is always at the
+  centre and the lens is symmetric about its direction, so per-dot escape directions / mip / capture are view-independent →
+  `buildGeometry()` once (≈ 0.1 s); `full()` (view change) only redoes disk crossings for dots with b ≤ 1.6·R_OUT (≈ 135-dot
+  radius) and zeroes the sky weights they cover, then sky + stars + disk: ≈ 12.5 ms V8 at 640×360 (v1.1 full ≈ 19 ms at
+  480×270; before this split v1.2 took ≈ 41 ms). `resky()` = sky lookups through the rotated camera→galactic matrix + stars + disk, ≈ 8 ms at 640×360 (v1.1 ≈ 4–5 ms at 480×270), every sky step (the
   geometry does not depend on ψ; checked: resky image = full image, max diff 0). Disk band only every 2 ticks
   (≈ 0.7–1.6 ms). Each upload via `updateLayerRect`.
 - **Orbit:** pointer events (mouse + touch), az −= dx·π/width, el += dy·π/width (clamped ±90°), inertia ×0.9/frame,
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.1 source / dist / app identical at t 0 and 150 (pixel diff 0); frame 0 = frame 14400 (diff 0);
+- **Checks:** v1.2 source / dist / app identical at t 0 and 150 (pixel diff 0), browser = Node render (diff 0), frame 0 =
+  frame 14400, resky = full (incl. flat mask), drag numbers identical to v1.1;
+  v1.1 source / dist / app identical at t 0 and 150 (pixel diff 0); frame 0 = frame 14400 (diff 0);
   v1.0: identical at t 0 and 60, lensed dots = 0 at ticks 0, 7199, 7200;
   drag, inertia, double tap, ↺ in Playwright (mouse + CDP touch); iPhone 13 portrait / landscape and 1440×900 layouts.
   Not measured: real-device fps.

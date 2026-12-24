@@ -2,10 +2,10 @@
 // 은하수 하늘: 아주 먼 별과 은하수 띠를 '하늘 구'(큐브맵, 면 6개)에 한 번 그려 둔다. 블랙홀이 휘게 한 빛이 어느 방향에서
 // 왔는지만 알면 그 방향의 색을 읽는다 → 시점을 돌려도, 빛이 블랙홀을 한 바퀴 돌아 뒤쪽 하늘을 보여 줘도 같은 하늘이다.
 // 좌표: 은하 좌표(은하 중심 +X, 은하 북극 +Z). 띠는 은하 적도(위도 0)를 따라가고 중심(경도 0) 쪽이 두껍고 따뜻한 색이다.
-// 밉맵(면 512 → 256 → 128 → 64 → 32): 빛이 심하게 눌린 곳(그림자 둘레)은 한 도트가 하늘 넓은 곳을 덮으므로 흐린 판을 읽는다.
+// 밉맵(면 640 → 320 → 160 → 80 → 40): 빛이 심하게 눌린 곳(그림자 둘레)은 한 도트가 하늘 넓은 곳을 덮으므로 흐린 판을 읽는다.
 import { fbm3, sstep, clamp, lerp, rng } from './period.js';
 
-export const N0 = 512;                     // 가장 고운 면 크기 (화면 가운데에서 하늘 1텍셀 ≈ 화면 1.1도트)
+export const N0 = 640;                     // 가장 고운 면 크기 (화면 가운데에서 하늘 1텍셀 ≈ 화면 1.17도트, v1.2: 640×360에 맞춰 512 → 640)
 export const LEVELS = 5;
 
 /** 면 f, 면 좌표 u,v(−1…1) → 방향 (GL 큐브맵 규칙) @param {number} f @param {number} u @param {number} v @param {Float64Array} o */
@@ -49,11 +49,11 @@ export function bakeSky(seed = 7) {
     const [x, y, z] = d;
     const B = bandField(x, y, z);
     const clouds = fbm3(x * 4 + 3, y * 4, z * 4, seed + 11, 5);
-    const c = sstep(0.38, 0.72, clouds);
+    const c = sstep(0.45, 0.63, clouds);              // v1.2: 0.38–0.72 → 0.45–0.63 (구름 가장자리를 또렷하게 → 색 덩어리로 읽힘)
     // 먼지 띠: 중심선 조금 위를 따라가는 어두운 줄 + 띠 안의 얼룩
     const d1 = fbm3(x * 7, y * 7 + 5, z * 7, seed + 31, 5);
     const lane = (B.bl - B.bc - 0.012) / (0.028 + 0.03 * B.bulge);
-    let dust = Math.exp(-lane * lane) * sstep(0.36, 0.62, d1);
+    let dust = Math.exp(-lane * lane) * sstep(0.43, 0.57, d1);
     dust += 0.75 * B.prof * sstep(0.55, 0.78, fbm3(x * 11 + 2, y * 11, z * 11 - 4, seed + 41, 4));
     dust = clamp(dust);
     let bright = B.prof * (0.3 + 0.7 * c) + 0.35 * B.bulge * Math.exp(-((B.bl / (B.sigma * 1.7)) ** 2));
@@ -87,7 +87,7 @@ export function bakeSky(seed = 7) {
   for (let f = 0; f < 6; f++) for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) {
     faceDir(f, (i + 0.5) / NF * 2 - 1, (j + 0.5) / NF * 2 - 1, d);
     const gr = fbm3(d[0] * 40, d[1] * 40, d[2] * 40, seed + 71, 2);
-    const m = 0.7 + 0.6 * gr;
+    const m = gr > 0.57 ? 1.22 : gr < 0.41 ? 0.82 : 1;  // v1.2: 고르게 흔들던 결 → 세 값(밝은 알갱이·보통·어두운 틈)으로 끊어 작은 별 구름 덩어리처럼
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
       const o = (f * n0 * n0 + (j * 2 + dy) * n0 + (i * 2 + dx)) * 3;
       const lum = lv0[o] + lv0[o + 1] + lv0[o + 2];
@@ -95,22 +95,19 @@ export function bakeSky(seed = 7) {
       for (let ch = 0; ch < 3; ch++) lv0[o + ch] *= lerp(1, m, w);
     }
   }
-  // ---- 3) 별 ----
+  // ---- 3) 별: v1.2부터 하늘 그림에 찍지 않고 목록으로 돌려준다 → render.js가 화면에 도트(점·십자·큰 별)로 직접 찍는다 ----
+  // (하늘 그림에 찍으면 텍셀 1개가 화면 1~2도트로 읽혀 하늘이 돌 때 별이 1↔2도트로 깜빡이고, 휘어진 곳에서는 뭉개진다)
   const R = rng(seed + 99);
   const STARS = 30000;
   const dir2tex = makeDir2Tex(n0);
-  const COLS = [[0.74, 0.84, 1.0], [0.92, 0.95, 1.0], [1.0, 0.94, 0.78], [1.0, 0.78, 0.56]];
-  const CW = [0.3, 0.42, 0.2, 0.08];
+  const sx = new Float32Array(STARS), sy = new Float32Array(STARS), sz = new Float32Array(STARS), sL = new Float32Array(STARS), sC = new Uint8Array(STARS);
+  const CW = [0.3, 0.42, 0.2, 0.08];                   // 별 색 비율: 푸른색, 푸른 흰색, 따뜻한 흰색, 주황
   let placed = 0, bright = 0;
-  const add = (/** @type {number} */ idx, /** @type {number[]} */ c, /** @type {number} */ k) => {
-    const o = idx * 3; lv0[o] += c[0] * k; lv0[o + 1] += c[1] * k; lv0[o + 2] += c[2] * k;
-  };
   for (let tries = 0; placed < STARS && tries < STARS * 6; tries++) {
     const zz = R() * 2 - 1, ph = R() * Math.PI * 2, rr = Math.sqrt(1 - zz * zz);
     const x = rr * Math.cos(ph), y = rr * Math.sin(ph), z = zz;
     const B = bandField(x, y, z);
     if (R() > 0.22 + 0.78 * Math.max(B.prof, 0.6 * B.bulge * Math.exp(-((B.bl / (B.sigma * 2)) ** 2)))) continue;
-    placed++;
     const u = R();
     let L = 0.14 + 0.9 * Math.pow(u, 14);
     // 먼지 띠 뒤의 별은 흐리게 (흐린 바탕의 먼지 값)
@@ -119,20 +116,9 @@ export function bakeSky(seed = 7) {
     L *= 1 - 0.7 * dustLow[lf * NL * NL + lj * NL + li];
     let pick = R(), ci = 0;
     while (ci < 3 && pick > CW[ci]) { pick -= CW[ci]; ci++; }
-    const col = COLS[ci];
-    const idx = lf * n0 * n0 + t.j * n0 + t.i;
-    add(idx, col, L);
-    if (L > 0.66) {                                    // 밝은 별(약 2 %): 십자 모양
-      bright++;
-      const arm = L > 0.92 ? 2 : 1;
-      for (let a = 1; a <= arm; a++) {
-        const k = (a === 1 ? 0.42 : 0.16) * L;
-        if (t.i - a >= 0) add(idx - a, col, k);
-        if (t.i + a < n0) add(idx + a, col, k);
-        if (t.j - a >= 0) add(idx - a * n0, col, k);
-        if (t.j + a < n0) add(idx + a * n0, col, k);
-      }
-    }
+    sx[placed] = x; sy[placed] = y; sz[placed] = z; sL[placed] = L; sC[placed] = ci;
+    if (L > 0.66) bright++;
+    placed++;
   }
   // ---- 4) 0xRRGGBB로 묶고 밉맵 ----
   /** @type {Uint32Array[]} */ const mips = [];
@@ -152,7 +138,7 @@ export function bakeSky(seed = 7) {
     cur = nxt; n = m;
   }
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  return { mips, n0, levels: LEVELS, stars: placed, brightStars: bright, ms: Math.round(t1 - t0) };
+  return { mips, n0, levels: LEVELS, stars: placed, brightStars: bright, star: { x: sx, y: sy, z: sz, L: sL, c: sC, n: placed }, ms: Math.round(t1 - t0) };
 }
 
 /** 방향 → (면, 텍셀) 함수 (면 크기 n) @param {number} n */

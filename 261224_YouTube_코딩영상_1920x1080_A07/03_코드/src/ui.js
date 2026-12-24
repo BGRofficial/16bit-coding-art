@@ -5,7 +5,7 @@
 import { T, FRAMES, W, H, SKY, STEPS, SPIN, skyAt } from './period.js';
 import { D, BC, R_IN, R_OUT, F, SHADOW_PX } from './lens.js';
 import { DISK, ACCENT } from './palette.js';
-import { DOPPLER } from './disk.js';
+import { DOPPLER, NT } from './disk.js';
 import { VIEW0, DEG } from './view.js';
 
 const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -65,25 +65,26 @@ export function createUI({ app, ctl, view, orbit, R, lens, sky, colors, bakeMs, 
     ['sky',     `360°·⌊tick / ${SKY.hold}⌋ / ${STEPS}`, (s) => `${(skyAt(s.tick).psi * 180 / Math.PI).toFixed(1).padStart(5, ' ')}°`, `하늘 회전각: 블랙홀은 가운데 고정, 은하수가 원반 축 둘레로 ${(360 / T).toFixed(1)}°/초 돌며 오른쪽 → 왼쪽으로 흐름`],
     ['shadow',  `3√3 M = ${BC.toFixed(3)} M`,          () => `${SHADOW_PX}도트`,                                                  '그림자 반지름: 이보다 가까이 지나는 빛은 사건의 지평선으로 빨려 듦'],
     ['θE',      'β(θE) = 0',                           () => `${thetaEpx.toFixed(1)}도트`,                                         `아인슈타인 고리 반지름 (바로 뒤 별이 고리로 보이는 자리, 관측자 거리 ${D}M)`],
-    ['lensed',  'cos θ > cos θcut',                    () => `${String(R.stats.lensed).padStart(6, ' ')}도트`,                     '빛 휘어짐을 계산한 도트 (화면 전체: 모서리에서도 약 17도트 휨)'],
+    ['lensed',  'cos θ > cos θcut',                    () => `${String(R.stats.lensed).padStart(6, ' ')}도트`,                     '빛 휘어짐을 계산한 도트 (화면 전체: 모서리에서도 약 18도트 휨)'],
+    ['stars',   'β(θ) = ±γ',                           () => `${String(R.stats.stars).padStart(4, ' ')} · 큰 별 ${String(R.stats.bigStars).padStart(2, ' ')} · 둘째 상 ${String(R.stats.secondStars).padStart(3, ' ')}`, '별 도트: 블랙홀 방향에서 γ 떨어진 별의 첫째 상(별 쪽)·둘째 상(반대쪽, 블랙홀 뒤를 지날 때). 밝기 × 렌즈 배율 μ로 점·십자·큰 별'],
     ['view',    'az, el (드래그)',                     () => `${deg(view.az - VIEW0.az)} ${deg(view.el)}${orbit.dragging() ? ' ✋' : ''}`, '시점: 가로 = 원반 축 둘레, 세로 = 원반 위(+)·아래(−). 두 번 누르기·R = 처음 시점'],
     ['incl',    'acos |n·N|',                          () => `${R.stats.incl.toFixed(1).padStart(5, ' ')}°`,                         '시선과 원반 축 사이 각 (90° 옆모습 ↔ 0° 위에서 본 고리)'],
-    ['disk',    'φ₀ + kπ',                             () => `${String(R.stats.disk).padStart(5, ' ')}도트 · ${String(R.stats.hits).padStart(5, ' ')}번`, `원반을 만난 도트 · 만난 횟수 (k 0 앞면·뒷면 아치, 1 아래 상, 2+ 광자 고리), 원반 ${R_IN}–${R_OUT}M`],
-    ['g',       '√(1−3M/r) / (1 − Ω·Lz)',              () => R.stats.disk ? `${R.stats.gMin.toFixed(2)} – ${R.stats.gMax.toFixed(2)}` : '   –',   `관측/방출 진동수: 1보다 크면 다가오는 쪽(밝고 흰색), 작으면 멀어지는 쪽. 밝기 ∝ g^${DOPPLER}`],
+    ['disk',    'φ₀ + kπ',                             () => `${String(R.stats.disk).padStart(5, ' ')}도트 · 고리 ${String(R.stats.ring).padStart(3, ' ')} · 가림 선 ${String(R.stats.edges).padStart(3, ' ')}`, `원반·광자 고리 도트 · 1도트 광자 고리 · 가까운 면이 뒤를 가리는 선, 원반 ${R_IN}–${R_OUT}M`],
+    ['g',       '√(1−3M/r) / (1 − Ω·Lz)',              () => R.stats.disk ? `${R.stats.gMin.toFixed(2)} – ${R.stats.gMax.toFixed(2)}` : '   –',   `관측/방출 진동수: 1보다 크면 다가오는 쪽(밝음), 작으면 멀어지는 쪽. 밝기 ∝ g^${DOPPLER} → 주황 ${NT}단계`],
     ['spin',    `${SPIN.turnsInner}·(${R_IN}/r)^1.5`,  () => `${(T / SPIN.turnsInner).toFixed(1)}초/바퀴`,                         '가장 안쪽 고리 한 바퀴 시간 (케플러 회전, 바깥일수록 느림)'],
     ['frame',   'full · sky · disk',                   () => `${String(stat.full).padStart(4, ' ')} · ${String(stat.sky).padStart(5, ' ')} · ${String(stat.diskOnly).padStart(5, ' ')} · ${stat.lastMs.toFixed(0).padStart(3, ' ')}ms`, '빛 경로부터 다시(시점 바뀜) · 하늘만 다시(한 걸음) · 원반만 다시 · 마지막 계산 시간'],
-    ['hot',     'DISK[14]',                            () => 'SW' + hex(DISK[14]),                                                  '원반 가장 뜨겁고 밝은 곳 (안쪽·다가오는 쪽)'],
-    ['amber',   'DISK[10]',                            () => 'SW' + hex(DISK[10]),                                                  '원반 몸통'],
-    ['ember',   'DISK[5]',                             () => 'SW' + hex(DISK[5]),                                                   '원반 바깥·멀어지는 쪽'],
+    ['hot',     'DISK[4]',                             () => 'SW' + hex(DISK[4]),                                                   '원반 가장 밝은 단계 (안쪽·다가오는 쪽 몇 도트만)'],
+    ['amber',   'DISK[2]',                             () => 'SW' + hex(DISK[2]),                                                   '원반 몸통'],
+    ['ember',   'DISK[0]',                             () => 'SW' + hex(DISK[0]),                                                   '원반 바깥 끝·가림 선'],
     ['core',    'ACCENT[1]',                           () => 'SW' + hex(ACCENT[1]),                                                 '은하 중심 쪽 띠'],
     ['nebula',  'ACCENT[8]',                           () => 'SW' + hex(ACCENT[8]),                                                 '분홍 성운 (수소)'],
   ];
-  const NO_FLASH = new Set(['τ', 'sky', 'lensed', 'frame', 'view', 'incl', 'disk', 'g']);
+  const NO_FLASH = new Set(['τ', 'sky', 'lensed', 'stars', 'frame', 'view', 'incl', 'disk', 'g']);
   con.innerHTML =
     `<span class="c">// blackhole.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 1 (빛 길 계산 결과) · 별 ${sky.stars} · 굽기 ${bakeMs}ms · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
-    `</div><span class="c">// 출력: ${W}×${H} 도트 ×4 → 1920×1080 · ${colors}색 팔레트 (RGB555) · 빛 길 표 ${lens.NB}줄 (일반상대론 궤도식 d²u/dφ² + u = 3Mu², ${lens.ms}ms) · 그림을 끌면 시점이 돎</span>`;
+    `</div><span class="c">// 출력: ${W}×${H} 도트 ×3 → 1920×1080 · ${colors}색 팔레트 (RGB555, 원반 ${NT}색) · 빛 길 표 ${lens.NB}줄 (일반상대론 궤도식 d²u/dφ² + u = 3Mu², ${lens.ms}ms) · 그림을 끌면 시점이 돎</span>`;
   const valEls = ROWS.map((_, i) => $('v' + i));
   const cntEl = $('cnt'), ctimeEl = $('ctime'), fpsEl = $('cfps');
   /** @type {string[]} */ const prev = [];

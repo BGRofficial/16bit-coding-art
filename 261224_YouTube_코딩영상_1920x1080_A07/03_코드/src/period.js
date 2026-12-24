@@ -1,7 +1,7 @@
 // @ts-check
 // 공통: 그림 크기, 루프 길이, 블랙홀 자리와 하늘이 흐르는 빠르기, 항상 같은 값이 나오는 난수.
 // 모든 움직임은 장면 시계(초)의 함수이고, 한 바퀴(T초)에 정수 번 돈다 → 0초와 T초가 같은 그림(이음매 없음).
-export const W = 480, H = 270;                 // 그림 크기(도트). ×4 = 1920×1080 (도트 1개 = 4픽셀)
+export const W = 640, H = 360;                 // 그림 크기(도트). ×3 = 1920×1080 (도트 1개 = 3픽셀). v1.2: 32비트 게임기 시절 밀도(v1.1까지 480×270 ×4)
 export const FPS = 60;                         // 엔진 틱 (1/60초)
 export const T = 240;                          // 그림 한 바퀴 240초 = 하늘이 블랙홀 둘레를 한 바퀴(360°) 돈다
 export const FRAMES = T * FPS;                 // 14400틱
@@ -11,8 +11,8 @@ export const FRAMES = T * FPS;                 // 14400틱
 // 원반 축 둘레로 HOLD틱마다 한 걸음(화면 가운데에서 약 1도트, 60·30fps 모두 정수 프레임), 한 바퀴에 STEPS걸음 = 360°.
 // 은하수 띠는 큰 원이라 한 바퀴에 두 번 블랙홀 뒤를 지난다(0초: 밝은 은하 중심 쪽, 약 120초: 반대쪽의 가는 띠).
 export const BH = { x: W / 2 - 0.5, y: H / 2 - 0.5 };
-export const SKY = { hold: 8 };
-export const STEPS = FRAMES / SKY.hold;        // 1800걸음 → 걸음마다 0.2°, 화면 가운데에서 0.98도트
+export const SKY = { hold: 6 };                // v1.2: 8 → 6틱 (도트가 1⅓배 작아져 한 걸음이 여전히 약 1도트가 되게, 빠르기 1.5°/초는 같음)
+export const STEPS = FRAMES / SKY.hold;        // 2400걸음 → 걸음마다 0.15°, 화면 가운데에서 0.98도트
 if (!Number.isInteger(STEPS)) throw new Error('하늘 회전: 한 바퀴 걸음 수가 정수가 아님');
 
 /** 틱 → 하늘 회전 걸음과 각(라디안). 0틱과 FRAMES틱은 같은 자리 @param {number} tick */

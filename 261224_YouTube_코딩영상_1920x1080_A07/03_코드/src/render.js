@@ -4,33 +4,35 @@
 //   2) 빛의 평면 = (d, v)가 이루는 평면. 그 안에서 원반 평면을 지나는 각 φ₀ + kπ마다 표의 r(φ)이 원반 안이면 원반 빛을 더한다
 //      (앞에 있는 것부터, 덮인 만큼 뒤는 가려짐)
 //   3) 끝까지 남은 빛: 빨려 들면 검정(그림자), 빠져나가면 휘어 들어온 방향 s의 은하수 색
-// 단계: full() = 빛 경로(시점이 바뀔 때만) → paintSky() = 하늘 색(하늘이 한 걸음 돌 때, 빛 경로는 그대로라 빠름) → paintDisk() = 원반 무늬·번짐(2틱마다).
+// 단계: full() = 빛 경로(시점이 바뀔 때만) → paintSky() = 하늘 색 + 별 도트(하늘이 한 걸음 돌 때, 빛 경로는 그대로라 빠름) → paintDisk() = 원반(2틱마다).
+// v1.2: 원반·광자 고리는 주황 5단계 중 하나로만 칠한다(섞지 않음, 경계만 바둑판). 원반 둘레 번짐은 뺐다(중간색이 많이 생겨서).
+//   도트마다 '그대로 둘 색' 표시(flat)를 남겨 마지막 색 맞춤에서 원반·별 도트에는 점무늬를 넣지 않는다.
 import { W, H } from './period.js';
 import { D, K0, BC, R_IN, R_OUT, F, lensIndex, DPHI } from './lens.js';
 import { sampleSky } from './sky.js';
-import { diskIntensity, diskQ, rampRGB, diskAlpha } from './disk.js';
+import { diskTone, toneIndex, diskCover, DISK_RAMP, DOPPLER, TONE } from './disk.js';
+import { drawStars } from './stars.js';
 
-// 번짐: 램프 자리 EMIS_Q0(주황)부터 빛을 내기 시작해 EMIS_Q0 + EMIS_DQ(흰 복숭앗빛)에서 가장 세게
-const EMIS_Q0 = 8, EMIS_DQ = 6;
-const GLOW = 5, GLOW_M = 16;                     // 번짐 세기, 원반 둘레로 번지는 범위(도트)
 const MAXHIT = 8;                                   // 한 도트에서 기록하는 원반 만남 수 (앞면/뒷면 아치, 아래 상, 광자 고리 × 나눠 본 수)
+const RING_LIFT = 0.4;                              // 1도트 광자 고리는 같은 자리 원반보다 0.4단계 밝게 (그림자 가장자리를 또렷하게, 연출)
+const RAMP_F = DISK_RAMP.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
 
 /**
- * @param {{ lens: ReturnType<typeof import('./lens.js').buildLens>, sky: ReturnType<typeof import('./sky.js').bakeSky>,
- *           disk: ReturnType<typeof import('./disk.js').bakeDisk>, rays: ReturnType<typeof import('./view.js').makeRays> }} o
+ * @param {{ lens: ReturnType<typeof import('./lens.js').buildLens>, inv: ReturnType<typeof import('./lens.js').buildInverse>,
+ *           sky: ReturnType<typeof import('./sky.js').bakeSky>, disk: ReturnType<typeof import('./disk.js').bakeDisk>,
+ *           rays: ReturnType<typeof import('./view.js').makeRays> }} o
  */
-export function createRenderer({ lens, sky, disk, rays }) {
+export function createRenderer({ lens, inv, sky, disk, rays }) {
   const N = W * H;
   const out = new Float32Array(N * 3);              // sRGB 0–1
-  const emis = new Uint8Array(N);                   // 빛 내는 정도: 원반 도트만, 밝을수록 큼 (번짐 재료)
-  const base = new Float32Array(N * 3);             // 원반·번짐을 빼고 계산한 색 (원반만 다시 칠할 때 바탕)
-  // 번짐: 원반의 밝은 빛을 ¼ 크기 격자에 모아 흐리게 한 뒤 둘레에 더한다 (16비트 게임기 시절의 빛 번짐처럼 점무늬로 맞춰짐)
-  const GW = Math.ceil(W / 4) + 2, GH = Math.ceil(H / 4) + 2;
-  const gA = new Float32Array(GW * GH * 3), gB = new Float32Array(GW * GH * 3);
+  const base = new Float32Array(N * 3);             // 원반을 빼고 계산한 색(하늘 + 별) — 원반만 다시 칠할 때 바탕
+  const flat = new Uint8Array(N), flatBase = new Uint8Array(N);   // 1 = 팔레트 색 그대로 (원반·별 도트)
+  const vis = new Float32Array(N);                  // 도트마다 하늘이 보이는 몫 (원반·그림자에 가려진 만큼 작음) — 별 도트를 찍을지
   const { vx, vy, vz } = rays;
-  // 원반 도트 기록 (full()이 채우고 disk()가 씀)
-  const dPix = new Int32Array(N), dBase = new Float32Array(N * 3), dCount = new Uint8Array(N);
+  // 원반 도트 기록 (full()이 채우고 paintDisk()가 씀)
+  const dPix = new Int32Array(N), dCount = new Uint8Array(N), dRing = new Float32Array(N);   // dRing: 광자 고리 도트면 그 자리 g, 아니면 0
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
+  const hK = new Uint8Array(N * MAXHIT);
   let nDisk = 0;
   // 하늘 표본: 도트 p의 표본은 sOff[p] … sOff[p+1]−1. 휘어져 빠져나간 방향(카메라 좌표)·무게(남은 빛 ÷ 나눠 본 수)·밉 단계.
   // 시점이 그대로면 하늘이 돌아도 이 값은 같다(하늘 회전은 카메라 → 은하 행렬 Mcg에만 들어감)
@@ -46,8 +48,9 @@ export function createRenderer({ lens, sky, disk, rays }) {
   const { beta, cap, phiEnd, foot, rowOff, rowLen, rows, iDisk, cosCut } = lens;
   const BK = D / K0;
   const footScale = (sky.n0 / 2) / F;                 // 하늘 텍셀/도트 (화면 가운데 근처)
-  const stats = { lensed: 0, disk: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, diskY0: 0, diskY1: 0, paintY0: 0, paintY1: 0, incl: 0, samples: 0 };
-  let gx0 = 0, gx1 = 0, gy0 = 0, gy1 = 0;
+  const stats = { lensed: 0, disk: 0, ring: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, starMs: 0,
+    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, geoMs: 0 };
+  const dv = new Float64Array(3);                     // 블랙홀 방향 (카메라 좌표)
 
   /** 표 줄 i에서 φ 자리의 u (줄 끝을 넘으면 끝 값: 0 = 멀어짐, 0.5 = 빨려 듦) @param {number} i @param {number} phi */
   function rowU(i, phi) {
@@ -58,32 +61,30 @@ export function createRenderer({ lens, sky, disk, rays }) {
     return rows[off + jj] + (rows[off + jj + 1] - rows[off + jj]) * a;
   }
 
-  /**
-   * 화면 전체를 다시 계산 (빛 경로 → 하늘 → 원반)
-   * @param {{ x: number, y: number }} bh 블랙홀 중심(화면 도트, 도트 가운데 = +0.5)
-   * @param {ReturnType<typeof import('./view.js').viewFrame>} vf 시점
-   * @param {number} sec 장면 초 (원반 무늬)
-   */
-  function full(bh, vf, sec) {
+  // ---- 빛 경로 (블랙홀 자리마다 한 번): 블랙홀이 화면 가운데 고정(v1.1)이고 빛 경로는 블랙홀 방향 둘레로 대칭이라,
+  // 도트마다 '휘어져 빠져나간 방향(카메라 좌표)·밉 단계·빨려 듦'은 시점을 돌려도 같다. 시점에 따라 바뀌는 것은 원반의 기울기뿐 →
+  // 원반에 닿을 수 있는 도트(b ≤ 1.6·R_OUT, 화면 가운데 반지름 약 135도트)만 시점마다 원반을 다시 찾는다 (v1.2: 640×360에서 끌기 속도 지키려고).
+  let geoKey = '';
+  // 원반에 닿을 수 있는 도트: 도트 번호, ê(3), 나눠 본 수, 광자 고리 여부. 나눠 본 칸마다 표 자리 i·a, b, 하늘 표본 자리(빨려 들면 −1)
+  let nDR = 0;
+  const drPix = new Int32Array(N), drE = new Float32Array(N * 3), drSub = new Uint8Array(N), drRing = new Uint8Array(N), drOff = new Int32Array(N + 1);
+  let subI = new Int32Array(N), subA = new Float32Array(N), subB = new Float32Array(N), subSlot = new Int32Array(N);
+  const visBase = new Float32Array(N);
+  const geo = { lensed: 0, shadow: 0, ms: 0 };
+
+  /** @param {{ x: number, y: number }} bh */
+  function buildGeometry(bh) {
     const t0 = performance.now();
-    // 블랙홀 방향 (도트 가운데에 중심을 둔다)
-    const dv = new Float64Array(3);
     {
       const px = bh.x + 0.5, py = bh.y + 0.5, ddx = px - W / 2, ddy = -(py - H / 2), rho = Math.hypot(ddx, ddy);
       if (rho < 1e-9) { dv[0] = 0; dv[1] = 0; dv[2] = 1; }
       else { const th = rho / F, s = Math.sin(th) / rho; dv[0] = ddx * s; dv[1] = ddy * s; dv[2] = Math.cos(th); }
     }
     const dx = dv[0], dy = dv[1], dz = dv[2];
-    const Nx = vf.N[0], Ny = vf.N[1], Nz = vf.N[2];
-    const Xx = vf.X[0], Xy = vf.X[1], Xz = vf.X[2], Yx = vf.Y[0], Yy = vf.Y[1], Yz = vf.Y[2];
-    const A = -(dx * Nx + dy * Ny + dz * Nz);         // n_o·N (n_o = 블랙홀에서 관측자 쪽 = −d)
-    // S × n_o (S = 회전축): 빛의 각운동량의 회전축 성분 L_z = −b·(ê · (S × n_o)) 계산용
-    const Sx = vf.S[0], Sy = vf.S[1], Sz = vf.S[2];
-    const Mx = Sy * -dz - Sz * -dy, My = Sz * -dx - Sx * -dz, Mz = Sx * -dy - Sy * -dx;
     const dbPx = BK / F;                              // 한 도트 안쪽 ↔ 바깥쪽의 b 차이 (화면 가운데 근처, ×cosθ)
-    nDisk = 0;
-    let ns = 0;
-    let lensed = 0, shadow = 0, hits = 0, gMin = 9, gMax = 0, y0 = H, y1 = 0, x0 = W, x1 = 0;
+    let ns = 0, nsub4 = 0, lensed = 0, shadow = 0;
+    nDR = 0;
+    let nSub = 0;
     for (let p = 0; p < N; p++) {
       const ax = vx[p], ay = vy[p], az = vz[p];
       const c = ax * dx + ay * dy + az * dz;
@@ -91,6 +92,7 @@ export function createRenderer({ lens, sky, disk, rays }) {
       if (ns + 8 > sCap) growSamples();
       if (c <= cosCut) {                              // 휘어짐이 닿지 않는 곳: 은하수 그대로
         sX[ns] = ax; sY[ns] = ay; sZ[ns] = az; sW[ns] = 1; sL[ns] = 0; ns++;
+        visBase[p] = 1;
         continue;
       }
       lensed++;
@@ -100,80 +102,129 @@ export function createRenderer({ lens, sky, disk, rays }) {
       if (s2 > 1e-14) { ex = (ax - c * dx) / st; ey = (ay - c * dy) / st; ez = (az - c * dz) / st; }
       else { ex = 1; ey = 0; ez = 0; }
       const b0 = BK * st;
-      // 그림자 가장자리(광자 고리, 폭이 한 도트보다 가늘다)는 도트 안을 지름 방향으로 4번 나눠 평균 → 끊긴 점선 대신 가는 선
+      // 그림자 가장자리 둘레는 도트 안을 지름 방향으로 4번 나눠 본다 (원반 아래 상이 그림자에 바짝 붙는 곳)
       const db = dbPx * c;
       const nsub = b0 > BC - db && b0 < BC + 2.5 * db ? 4 : 1;
+      if (nsub > 1) nsub4++;
+      const fi0 = lensIndex(lens, b0);
+      const reach = (fi0 | 0) + 1 <= iDisk || nsub > 1;   // 원반에 닿을 수 있는 도트
+      if (reach) {
+        if (nSub + 4 > subI.length) {
+          const n2 = subI.length * 2;
+          const gi = new Int32Array(n2); gi.set(subI); subI = gi;
+          const gs = new Int32Array(n2); gs.set(subSlot); subSlot = gs;
+          const ga = new Float32Array(n2); ga.set(subA); subA = ga;
+          const gb = new Float32Array(n2); gb.set(subB); subB = gb;
+        }
+        drPix[nDR] = p; drE[nDR * 3] = ex; drE[nDR * 3 + 1] = ey; drE[nDR * 3 + 2] = ez; drSub[nDR] = nsub;
+        drRing[nDR] = Math.abs(b0 - BC) < db * 0.5 ? 1 : 0;   // 광자 고리: 그림자 가장자리(b = 3√3 M)가 지나는 도트 한 줄
+        drOff[nDR] = nSub;
+      }
+      let vsum = 0;
+      for (let sub = 0; sub < nsub; sub++) {
+        const b = nsub === 1 ? b0 : b0 + ((sub + 0.5) / nsub - 0.5) * db;
+        const fi = nsub === 1 ? fi0 : lensIndex(lens, b), i = fi | 0, a = fi - i;
+        const captured = a < 0.5 ? cap[i] : cap[i + 1];
+        let slot = -1;
+        if (captured) { if (nsub === 1) shadow++; }
+        else {
+          const be = beta[i] + (beta[i + 1] - beta[i]) * a;
+          const cb = Math.cos(be), sb = Math.sin(be);
+          const fo = (foot[i] + (foot[i + 1] - foot[i]) * a) * footScale;
+          sX[ns] = cb * dx + sb * ex; sY[ns] = cb * dy + sb * ey; sZ[ns] = cb * dz + sb * ez;
+          sW[ns] = 1 / nsub; sL[ns] = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4;
+          slot = ns; ns++; vsum += 1 / nsub;
+        }
+        if (reach) { subI[nSub] = i; subA[nSub] = a; subB[nSub] = b; subSlot[nSub] = slot; nSub++; }
+      }
+      visBase[p] = vsum;
+      if (reach) nDR++;
+    }
+    sOff[N] = ns; drOff[nDR] = nSub;
+    geo.lensed = lensed; geo.shadow = shadow; geo.ms = performance.now() - t0;
+    stats.samples = ns;
+    geoKey = bh.x + ',' + bh.y;
+  }
+
+  /**
+   * 시점이 바뀌었을 때: 원반에 닿을 수 있는 도트만 원반을 다시 찾고 → 하늘·별 → 원반
+   * @param {{ x: number, y: number }} bh 블랙홀 중심(화면 도트, 도트 가운데 = +0.5)
+   * @param {ReturnType<typeof import('./view.js').viewFrame>} vf 시점
+   * @param {number} sec 장면 초 (원반 무늬)
+   */
+  function full(bh, vf, sec) {
+    const t0 = performance.now();
+    if (geoKey !== bh.x + ',' + bh.y) buildGeometry(bh);
+    const dx = dv[0], dy = dv[1], dz = dv[2];
+    const Nx = vf.N[0], Ny = vf.N[1], Nz = vf.N[2];
+    const Xx = vf.X[0], Xy = vf.X[1], Xz = vf.X[2], Yx = vf.Y[0], Yy = vf.Y[1], Yz = vf.Y[2];
+    const A = -(dx * Nx + dy * Ny + dz * Nz);         // n_o·N (n_o = 블랙홀에서 관측자 쪽 = −d)
+    // S × n_o (S = 회전축): 빛의 각운동량의 회전축 성분 L_z = −b·(ê · (S × n_o)) 계산용
+    const Sx = vf.S[0], Sy = vf.S[1], Sz = vf.S[2];
+    const Mx = Sy * -dz - Sz * -dy, My = Sz * -dx - Sx * -dz, Mz = Sx * -dy - Sy * -dx;
+    for (let k = 0; k < nDisk; k++) pLay[dPix[k]] = 255;   // 지난 시점의 원반 도트 표시를 지움 (가림 선이 옛 이웃을 읽지 않게)
+    vis.set(visBase);
+    nDisk = 0;
+    let hits = 0, ring = 0, gMin = 9, gMax = 0, y0 = H, y1 = 0;
+    for (let q = 0; q < nDR; q++) {
+      const p = drPix[q], nsub = drSub[q];
+      const ex = drE[q * 3], ey = drE[q * 3 + 1], ez = drE[q * 3 + 2];
+      const py = (p / W) | 0, px = p - py * W, chk = (px + py) & 1;
       const Bq = ex * Nx + ey * Ny + ez * Nz;
       let phi0 = Math.atan2(-A, Bq);
       phi0 -= Math.floor(phi0 / Math.PI) * Math.PI;   // 원반 평면을 처음 지나는 각 [0, π)
       const eM = ex * Mx + ey * My + ez * Mz;
-      let trSum = 0, nh = 0, accSum = 0;
-      for (let sub = 0; sub < nsub; sub++) {
-        const b = nsub === 1 ? b0 : b0 + ((sub + 0.5) / nsub - 0.5) * db;
-        const fi = lensIndex(lens, b), i = fi | 0, a = fi - i;
-        let acc = 0;
-        // ---- 원반 ----
+      let nh = 0, vsum = 0;
+      for (let u0i = drOff[q], e = drOff[q + 1]; u0i < e; u0i++) {
+        const i = subI[u0i], a = subA[u0i], b = subB[u0i], slot = subSlot[u0i];
+        let hit = 0;
         if (i + 1 <= iDisk) {
           const pe = Math.max(phiEnd[i], phiEnd[i + 1]);
           const Lz = -b * eM;
-          for (let phi = phi0; phi < pe && acc < 0.995 && nh < MAXHIT; phi += Math.PI) {
+          let kk = 0;
+          for (let phi = phi0; phi < pe && nh < MAXHIT; phi += Math.PI, kk++) {
             const u0 = rowU(i, phi), u1 = rowU(i + 1, phi), u = u0 + (u1 - u0) * a;
             if (u <= 1 / R_OUT || u >= 1 / R_IN) continue;
             const r = 1 / u;
-            const al = diskAlpha(r);
-            if (al <= 0.002) continue;
+            if (!diskCover(r, chk)) continue;
             const cp = Math.cos(phi), sp = Math.sin(phi);
             // 원반 위 점 P = r(cos φ·n_o + sin φ·ê)
             const Px = r * (-cp * dx + sp * ex), Py = r * (-cp * dy + sp * ey), Pz = r * (-cp * dz + sp * ez);
             const ph = Math.atan2(Px * Yx + Py * Yy + Pz * Yz, Px * Xx + Py * Xy + Pz * Xz);
             // g = 관측 진동수 / 방출 진동수 (원궤도 가스: u^t = 1/√(1−3M/r), 각속도 Ω = r^−1.5)
             const g = Math.sqrt(1 - 3 / r) / (1 - Math.pow(r, -1.5) * Lz);
-            const w = (1 - acc) * al;
-            acc += w;
             const h = nDisk * MAXHIT + nh;
-            hR[h] = r; hPhi[h] = ph; hG[h] = g; hW[h] = w / nsub;
-            nh++; hits++;
+            hR[h] = r; hPhi[h] = ph; hG[h] = g; hW[h] = 1 / nsub; hK[h] = kk | (cp > 0 ? 16 : 0);   // +16 = 관측자 쪽 반(가까운 면)
+            nh++; hits++; hit = 1;
             if (g < gMin) gMin = g; if (g > gMax) gMax = g;
+            break;                                    // 원반은 덮으면 끝 (뒤는 가려짐)
           }
         }
-        accSum += acc;
-        // ---- 남은 빛: 그림자 또는 휘어진 은하수 ----
-        const tr = 1 - acc;
-        const captured = a < 0.5 ? cap[i] : cap[i + 1];
-        if (captured) { if (nsub === 1) shadow++; }
-        else if (tr > 0.005) {
-          const be = beta[i] + (beta[i + 1] - beta[i]) * a;
-          const cb = Math.cos(be), sb = Math.sin(be);
-          const fo = (foot[i] + (foot[i + 1] - foot[i]) * a) * footScale;
-          sX[ns] = cb * dx + sb * ex; sY[ns] = cb * dy + sb * ey; sZ[ns] = cb * dz + sb * ez;
-          sW[ns] = tr / nsub; sL[ns] = fo <= 1.5 ? 0 : fo <= 3 ? 1 : fo <= 6 ? 2 : fo <= 12 ? 3 : 4; ns++;
-        }
-        trSum += tr;
+        if (slot >= 0) { sW[slot] = hit ? 0 : 1 / nsub; if (!hit) vsum += 1 / nsub; }
       }
-      if (nh > 0) {
-        const py = (p / W) | 0, px = p - py * W;
+      vis[p] = vsum;
+      const onRing = drRing[q] === 1;
+      if (nh > 0 || onRing) {
         if (py < y0) y0 = py; if (py >= y1) y1 = py + 1;
-        if (px < x0) x0 = px; if (px >= x1) x1 = px + 1;
         dPix[nDisk] = p; dCount[nDisk] = nh;
+        // 고리 자리의 g: 고리에 비친 원반 빛은 안쪽(8M 둘레)에서 오므로 r = 8, 각운동량은 b = 3√3로
+        dRing[nDisk] = onRing ? Math.sqrt(1 - 3 / 8) / (1 - Math.pow(8, -1.5) * (-BC * eM)) : 0;
+        if (onRing) ring++;
         nDisk++;
       }
     }
-    sOff[N] = ns;
-    emis.fill(0);
     // 원반 기울기: 시선(블랙홀 쪽)과 원반 축 사이 각 (90° = 옆모습, 0° = 위에서 본 고리)
     const incl = Math.acos(Math.min(1, Math.abs(A))) * 180 / Math.PI;
-    Object.assign(stats, { lensed, disk: nDisk, shadow, hits, gMin, gMax, ms: performance.now() - t0, diskY0: y0, diskY1: Math.max(y0, y1), incl });
-    // 번짐이 닿는 범위 (원반 둘레 GLOW_M도트)
-    gx0 = Math.max(0, x0 - GLOW_M); gx1 = Math.min(W, x1 + GLOW_M); gy0 = Math.max(0, y0 - GLOW_M); gy1 = Math.min(H, y1 + GLOW_M);
-    if (x1 <= x0) { gx0 = gx1 = gy0 = gy1 = 0; }
-    stats.paintY0 = gy0; stats.paintY1 = gy1; stats.samples = ns;
+    Object.assign(stats, { lensed: geo.lensed, disk: nDisk, ring, shadow: geo.shadow, hits, gMin, gMax, incl });
+    stats.paintY0 = y1 > y0 ? y0 : 0; stats.paintY1 = y1 > y0 ? y1 : 0;
+    stats.geoMs = performance.now() - t0;
     paintSky(vf.Mcg);
     paintDisk(sec);
     stats.ms = performance.now() - t0;
     return stats;
   }
 
-  /** 하늘만 다시 칠함 (빛 경로는 그대로, 하늘이 돌았을 때) → base·out, 원반 도트의 바탕(dBase) @param {Float64Array} M 카메라 → 은하 행렬 */
+  /** 하늘 + 별 도트를 다시 칠함 (빛 경로는 그대로, 하늘이 돌았을 때) → base·out @param {Float64Array} M 카메라 → 은하 행렬 */
   function paintSky(M) {
     const t0 = performance.now();
     const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
@@ -187,70 +238,65 @@ export function createRenderer({ lens, sky, disk, rays }) {
       const o3 = p * 3;
       base[o3] = r; base[o3 + 1] = g; base[o3 + 2] = b;
     }
-    out.set(base);
-    for (let k = 0; k < nDisk; k++) { const q = dPix[k] * 3; dBase[k * 3] = base[q]; dBase[k * 3 + 1] = base[q + 1]; dBase[k * 3 + 2] = base[q + 2]; }
+    const t1 = performance.now();
+    flatBase.fill(0);
+    const s = drawStars(sky.star, inv, M, dv, base, flatBase, vis);
+    stats.stars = s.shown; stats.bigStars = s.big; stats.secondStars = s.second;
+    out.set(base); flat.set(flatBase);
+    stats.starMs = performance.now() - t1;
     stats.skyMs = performance.now() - t0;
   }
 
-  /** 하늘이 한 걸음 돌았을 때: 하늘 + 원반(번짐 포함) @param {Float64Array} M @param {number} sec */
+  /** 하늘이 한 걸음 돌았을 때: 하늘·별 + 원반 @param {Float64Array} M @param {number} sec */
   function resky(M, sec) { paintSky(M); paintDisk(sec); return stats; }
 
-  /** 원반 도트만 다시 칠함 (무늬가 돌았을 때) + 번짐. 바뀌는 줄은 stats.paintY0 … paintY1 @param {number} sec */
+  // 원반 도트마다 고른 단계·층 (가림 선 찾기용): 층 0 = 가까운 면(k 0, 관측자 쪽 반), 1 = 먼 면(k 0), 2 = 다른 상·광자 고리, 255 = 바탕
+  const pTone = new Int8Array(N).fill(-1), pLay = new Uint8Array(N).fill(255), pR = new Float32Array(N);
+
+  /**
+   * 원반 도트만 다시 칠함 (무늬가 돌았을 때). 바뀌는 줄은 stats.paintY0 … paintY1.
+   * 도트마다: 처음 만난 면(k 0)이 반 넘게 덮으면 그 단계, 아니면 광자 고리, 아니면 다른 상(아래 상 등), 아니면 바탕(하늘·그림자).
+   * 그다음 가까운 면이 뒤의 것(먼 면·아래 상)을 가리는 경계에서, 뒤쪽 도트 한 줄을 2단계 어둡게 (가림 선 = 앞뒤가 읽히는 도트 그림의 입체 표현)
+   * @param {number} sec
+   */
   function paintDisk(sec) {
     const t0 = performance.now();
-    if (gx1 <= gx0) { stats.diskMs = performance.now() - t0; return; }
-    // 1) 번짐 범위를 바탕색으로 되돌림
-    for (let y = gy0; y < gy1; y++) { const a = (y * W + gx0) * 3, b = (y * W + gx1) * 3; out.set(base.subarray(a, b), a); }
-    // 2) 원반 도트 색 + 번짐 재료(¼ 격자)
-    const cx0 = gx0 >> 2, cx1 = Math.min(GW - 1, (gx1 >> 2) + 1), cy0 = gy0 >> 2, cy1 = Math.min(GH - 1, (gy1 >> 2) + 1);
-    for (let cy = cy0; cy <= cy1; cy++) gA.fill(0, (cy * GW + cx0) * 3, (cy * GW + cx1 + 1) * 3);
-    const o = new Float32Array(3), oc = new Float32Array(3);
     for (let k = 0; k < nDisk; k++) {
-      o[0] = dBase[k * 3]; o[1] = dBase[k * 3 + 1]; o[2] = dBase[k * 3 + 2];
-      oc[0] = oc[1] = oc[2] = 0;
-      const n = dCount[k];
-      let e = 0;
+      const pp = dPix[k], n = dCount[k];
+      let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0;
       for (let j = 0; j < n; j++) {
-        const h = k * MAXHIT + j;
-        const qd = diskQ(diskIntensity(disk, hR[h], hPhi[h], hG[h], sec));
-        rampRGB(qd, o, hW[h]);
-        const ew = hW[h] * (qd - EMIS_Q0);
-        if (ew > 0) { e += ew; rampRGB(qd, oc, ew / EMIS_DQ); }
+        const h = k * MAXHIT + j, w = hW[h], kk = hK[h] & 15;
+        const q = diskTone(disk, hR[h], hPhi[h], hG[h], sec, kk);
+        if (kk === 0) { q0 += q * w; w0 += w; near += hK[h] & 16 ? w : 0; r0 += hR[h] * w; }
+        qa += q * w; wa += w;
       }
+      let q = -1, lay = 255;
+      if (w0 >= 0.5) { q = q0 / w0; lay = near * 2 >= w0 ? 0 : 1; pR[pp] = r0 / w0; }
+      else if (dRing[k] > 0) { q = Math.max(0, Math.min(DISK_RAMP.length - 1, (DOPPLER * Math.log2(dRing[k]) + TONE.c) * TONE.k + RING_LIFT)); lay = 2; }
+      else if (wa >= 0.5) { q = qa / wa; lay = 2; }
+      pLay[pp] = lay;
+      if (q < 0) { pTone[pp] = -1; continue; }
+      const py = (pp / W) | 0;
+      pTone[pp] = toneIndex(q, pp - py * W, py);
+    }
+    let edges = 0;
+    for (let k = 0; k < nDisk; k++) {
       const pp = dPix[k], p3 = pp * 3;
-      out[p3] = o[0]; out[p3 + 1] = o[1]; out[p3 + 2] = o[2];
-      emis[pp] = e <= 0 ? 0 : e >= EMIS_DQ ? 255 : (e / EMIS_DQ * 255) | 0;
-      if (e > 0) {
-        const py = (pp / W) | 0, px = pp - py * W, g3 = (((py >> 2) * GW) + (px >> 2)) * 3;
-        gA[g3] += oc[0] / 16; gA[g3 + 1] += oc[1] / 16; gA[g3 + 2] += oc[2] / 16;
+      let t = pTone[pp];
+      if (t < 0) { out[p3] = base[p3]; out[p3 + 1] = base[p3 + 1]; out[p3 + 2] = base[p3 + 2]; flat[pp] = flatBase[pp]; continue; }
+      const lay = pLay[pp];
+      if (lay > 0) {
+        // 위·아래·옆 이웃 중 가까운 면이 있고, 그것이 다른 상이거나(층 2) 같은 k 0이라도 반지름이 2M 넘게 차이 나면(겹쳐 가림) → 가림 선
+        const py = (pp / W) | 0, px = pp - py * W;
+        const nb = (/** @type {number} */ q) => pLay[q] === 0 && (lay === 2 || Math.abs(pR[q] - pR[pp]) > 2);
+        if ((py > 0 && nb(pp - W)) || (py < H - 1 && nb(pp + W)) || (px > 0 && nb(pp - 1)) || (px < W - 1 && nb(pp + 1))) { t = Math.max(0, t - 2); edges++; }
       }
+      const c = RAMP_F[t];
+      out[p3] = c[0]; out[p3 + 1] = c[1]; out[p3 + 2] = c[2]; flat[pp] = 1;
     }
-    // 3) 흐리게: 가로·세로 [1 2 3 4 3 2 1]/16 (¼ 격자에서 반지름 3칸 = 화면 12도트)
-    const K = [1, 2, 3, 4, 3, 2, 1];
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-      let r = 0, g = 0, b = 0;
-      for (let t = -3; t <= 3; t++) { const x = cx + t; if (x < cx0 || x > cx1) continue; const i = (cy * GW + x) * 3, w = K[t + 3]; r += gA[i] * w; g += gA[i + 1] * w; b += gA[i + 2] * w; }
-      const i = (cy * GW + cx) * 3; gB[i] = r / 16; gB[i + 1] = g / 16; gB[i + 2] = b / 16;
-    }
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-      let r = 0, g = 0, b = 0;
-      for (let t = -3; t <= 3; t++) { const y = cy + t; if (y < cy0 || y > cy1) continue; const i = (y * GW + cx) * 3, w = K[t + 3]; r += gB[i] * w; g += gB[i + 1] * w; b += gB[i + 2] * w; }
-      const i = (cy * GW + cx) * 3; gA[i] = r / 16; gA[i + 1] = g / 16; gA[i + 2] = b / 16;
-    }
-    // 4) 더하기 (격자 사이는 부드럽게, 겹쳐 비추기: 1 − (1−바탕)(1−번짐))
-    for (let y = gy0; y < gy1; y++) {
-      const fy = Math.max(0, (y + 0.5) / 4 - 0.5), iy = Math.min(fy | 0, GH - 2), ay = fy - iy;
-      for (let x = gx0; x < gx1; x++) {
-        const fx = Math.max(0, (x + 0.5) / 4 - 0.5), ix = Math.min(fx | 0, GW - 2), ax = fx - ix;
-        const i00 = (iy * GW + ix) * 3, i10 = i00 + 3, i01 = i00 + GW * 3, i11 = i01 + 3, p3 = (y * W + x) * 3;
-        for (let c = 0; c < 3; c++) {
-          const gl = GLOW * ((gA[i00 + c] * (1 - ax) + gA[i10 + c] * ax) * (1 - ay) + (gA[i01 + c] * (1 - ax) + gA[i11 + c] * ax) * ay);
-          if (gl > 0.002) { const v = out[p3 + c]; out[p3 + c] = 1 - (1 - v) * (1 - Math.min(1, gl)); }
-        }
-      }
-    }
+    stats.edges = edges;
     stats.diskMs = performance.now() - t0;
   }
 
-  return { out, emis, full, resky, paintDisk, stats, diskPixels: () => nDisk };
+  return { out, flat, full, resky, paintDisk, stats, geo, diskPixels: () => nDisk };
 }

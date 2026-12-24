@@ -16,13 +16,13 @@ export const BC = 3 * Math.sqrt(3);               // 임계 충돌 변수 3√3 
 export const R_IN = 6;                            // 원반 안쪽 끝 = ISCO(가장 안쪽 안정 원궤도) 6M
 export const R_OUT = 18;                          // 원반 바깥 끝 (흐려지기 시작 13M)
 export const R_FADE = 13;
-export const SHADOW_PX = 18;                      // 그림자 반지름(도트) — 화면에 보일 블랙홀 크기를 이것으로 정한다
+export const SHADOW_PX = 24;                      // 그림자 반지름(도트) — 화면에 보일 블랙홀 크기를 이것으로 정한다 (v1.2: 640×360이라 18 × 4/3, 보이는 넓이는 같음)
 export const SHADOW_ANG = Math.asin(BC * K0 / D); // 그림자 반지름(라디안)
 export const F = SHADOW_PX / SHADOW_ANG;          // 도트/라디안 (등거리 투영: 화면 가운데서 ρ도트 = ρ/F 라디안)
 export const THETA_E_WEAK = Math.sqrt(4 / D);     // 아인슈타인 반지름 어림값 (약한 휘어짐 식) — 실제 값은 표에서 다시 잰다
 // 휘어짐을 줄이는 곳: 아인슈타인 반지름의 CUT0배부터 CUT1배 사이에서 0으로. v1.0은 블랙홀이 화면 밖으로 나갈 때 은하수가
 // 제자리로 돌아와야 루프가 맞아서 1.9–3배(화면 안)로 줄였다. v1.1부터 블랙홀이 가운데 고정이라 줄일 까닭이 없어
-// 6–8배(1.45 rad 밖 = 화면 모서리 0.98 rad보다 바깥)로 밀어냄 → 화면 어디서나 계산 그대로(모서리에서도 약 17도트 휨).
+// 6–8배(1.45 rad 밖 = 화면 모서리 0.98 rad보다 바깥)로 밀어냄 → 화면 어디서나 계산 그대로(모서리에서 약 0.049 rad = 640×360에서 약 18도트 휨).
 export const CUT0 = 6, CUT1 = 8;
 
 const NB = 4096;                                  // 표의 b 개수 (임계값 둘레를 촘촘히: b = BC + WB·sinh(x), x 고르게)
@@ -120,3 +120,41 @@ export function lensIndex(L, b) {
   return f < 0 ? 0 : f > L.NB - 1.001 ? L.NB - 1.001 : f;
 }
 export { DPHI };
+
+/**
+ * 거꾸로 찾기 표 (v1.2 별 도트용): 블랙홀 방향에서 γ 떨어진 별이 화면 어디에 보이는가.
+ *   첫째 상: 별과 같은 쪽, β(b) = γ인 b → 보이는 각 θ1 (별보다 블랙홀에서 조금 멀리 보임)
+ *   둘째 상: 반대쪽, β(b) = −γ인 b → θ2 (그림자 바로 바깥, 아인슈타인 고리 안쪽에 아주 작게)
+ *   밝아지는 배율 μ = (sin θ / sin γ)·|dθ/dγ| — 별이 블랙홀 뒤를 지날수록 커진다(중력 렌즈 증광)
+ * γ 칸은 0 … GMAX를 G칸으로 고르게.
+ * @param {ReturnType<typeof buildLens>} L
+ */
+export function buildInverse(L, G = 4096, GMAX = 1.3) {
+  /** @type {number[]} */ const TH = [], BE = [];
+  for (let i = 0; i < L.NB; i++) {
+    if (L.cap[i]) continue;
+    const be = L.beta[i];
+    if (BE.length && be <= BE[BE.length - 1]) continue;   // β는 b와 함께 늘어난다 (아주 드문 같은 값은 건너뜀)
+    TH.push(Math.asin(Math.min(1, L.b[i] * K0 / D))); BE.push(be);
+  }
+  const n = BE.length;
+  /** β = x인 θ (표 사이는 직선). 표 밖이면 NaN @param {number} x */
+  const thetaAt = (x) => {
+    if (x < BE[0] || x > BE[n - 1]) return NaN;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (BE[m] <= x) lo = m; else hi = m; }
+    return lerp(TH[lo], TH[hi], (x - BE[lo]) / (BE[hi] - BE[lo]));
+  };
+  const th1 = new Float32Array(G), th2 = new Float32Array(G), mu1 = new Float32Array(G), mu2 = new Float32Array(G);
+  const dg = GMAX / (G - 1);
+  for (let k = 0; k < G; k++) { const g = k * dg; th1[k] = thetaAt(g); th2[k] = thetaAt(-g); }
+  for (let k = 0; k < G; k++) {
+    const g = Math.max(k, 0.5) * dg;                       // γ = 0은 배율이 끝없이 커져 반 칸 옆 값으로
+    const a = Math.max(0, k - 1), b = Math.min(G - 1, k + 1);
+    const d1 = Math.abs((th1[b] - th1[a]) / ((b - a) * dg)), d2 = Math.abs((th2[b] - th2[a]) / ((b - a) * dg));
+    const t1 = k === 0 ? (th1[0] + th1[1]) / 2 : th1[k], t2 = k === 0 ? (th2[0] + th2[1]) / 2 : th2[k];
+    mu1[k] = Math.min(60, (Math.sin(t1) / Math.sin(g)) * d1);
+    mu2[k] = Math.min(60, (Math.sin(t2) / Math.sin(g)) * d2);
+  }
+  return { G, GMAX, dg, th1, th2, mu1, mu2 };
+}

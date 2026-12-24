@@ -1,9 +1,12 @@
 // @ts-check
-// 마지막 색 맞춤: 계산한 sRGB(0–1) → 4×4 바이어 점무늬로 조금 흔들기 → RGB555 칸 → 미리 만든 표(32×32×32)에서 가장 가까운 팔레트 색.
-// 가장 가까운 색은 Oklab 거리로 고른다(엔진 팔레트 맞춤과 같은 색 공간). 점무늬는 화면에 붙어 있어 블랙홀이 움직여도 무늬가 떨리지 않는다.
-import { B4 } from './period.js';
+// 마지막 색 맞춤: 계산한 sRGB(0–1) → 바둑판 점무늬로 아주 조금 흔들기 → RGB555 칸 → 미리 만든 표(32×32×32)에서 가장 가까운 팔레트 색.
+// 가장 가까운 색은 Oklab 거리로 고른다(엔진 팔레트 맞춤과 같은 색 공간). 점무늬는 화면에 붙어 있어 하늘이 돌아도 무늬가 떨리지 않는다.
+// v1.2(더 32비트 도트 그림답게): v1.1의 4×4 바이어(±0.028)는 하늘 전체를 자글자글한 점무늬로 덮어 '디더 걸린 사진'처럼 보였다 →
+//   두 색 경계 바로 둘레만 바둑판이 생기도록 흔들기를 ±SPREAD/2(약 ±2/255)로 줄이고, 넓은 곳은 한 색 덩어리로 둔다(도트 그림의 색 띠).
+//   원반·별 도트(flat = 1)는 팔레트 색 그대로라 흔들지 않는다.
+// 표의 칸은 팔레트와 같은 8 단위(0, 8, … 248): 팔레트 색은 자기 칸 한가운데라 늘 자기 자신으로 맞춰진다.
 
-export const SPREAD = 0.055;                         // 점무늬 흔들기 폭 (sRGB 0–1, 약 14/255)
+export const SPREAD = 0.016;                         // 바둑판 흔들기 폭 (sRGB 0–1, 약 4/255)
 
 const lin = (/** @type {number} */ c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 /** @param {number} r @param {number} g @param {number} b (sRGB 0–1) */
@@ -21,27 +24,27 @@ export function createQuant(colors) {
   const P = colors.map((c) => oklab(((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255));
   const lut = new Uint32Array(32768);
   for (let i = 0; i < 32768; i++) {
-    const r = ((i >> 10) & 31) / 31, g = ((i >> 5) & 31) / 31, b = (i & 31) / 31;
+    const r = ((i >> 10) & 31) * 8 / 255, g = ((i >> 5) & 31) * 8 / 255, b = (i & 31) * 8 / 255;
     const [L, A, B] = oklab(r, g, b);
     let best = 0, bd = 1e9;
     for (let k = 0; k < P.length; k++) { const p = P[k], d = (L - p[0]) ** 2 + (A - p[1]) ** 2 + (B - p[2]) ** 2; if (d < bd) { bd = d; best = k; } }
     lut[i] = colors[best];
   }
   const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-  const DITH = new Float32Array(16); for (let k = 0; k < 16; k++) DITH[k] = ((B4[k] + 0.5) / 16 - 0.5) * SPREAD;
+  const K = 255 / 8;
   /**
    * src(sRGB 0–1, 3채널) → dst(RGBA 바이트, 엔진 albedo: r, g, b, occluder) 의 [y0, y1) 줄
-   * @param {Float32Array} src @param {Uint8Array} dst @param {number} w @param {number} y0 @param {number} y1
+   * @param {Float32Array} src @param {Uint8Array} dst @param {number} w @param {number} y0 @param {number} y1 @param {Uint8Array} [flat] 1 = 흔들지 않음
    */
-  function apply(src, dst, w, y0, y1) {
+  function apply(src, dst, w, y0, y1, flat) {
+    const h = SPREAD / 2;
     for (let y = y0; y < y1; y++) {
-      const row = (y & 3) << 2;
       for (let x = 0; x < w; x++) {
-        const p = y * w + x, d = DITH[row | (x & 3)];
+        const p = y * w + x, d = flat && flat[p] ? 0 : ((x + y) & 1 ? h : -h);
         let r = src[p * 3] + d, g = src[p * 3 + 1] + d, b = src[p * 3 + 2] + d;
-        r = r <= 0 ? 0 : r >= 1 ? 31 : (r * 31 + 0.5) | 0;
-        g = g <= 0 ? 0 : g >= 1 ? 31 : (g * 31 + 0.5) | 0;
-        b = b <= 0 ? 0 : b >= 1 ? 31 : (b * 31 + 0.5) | 0;
+        r = r <= 0 ? 0 : (r = (r * K + 0.5) | 0) > 31 ? 31 : r;
+        g = g <= 0 ? 0 : (g = (g * K + 0.5) | 0) > 31 ? 31 : g;
+        b = b <= 0 ? 0 : (b = (b * K + 0.5) | 0) > 31 ? 31 : b;
         const c = lut[(r << 10) | (g << 5) | b];
         const o = p * 4;
         dst[o] = c >> 16; dst[o + 1] = (c >> 8) & 255; dst[o + 2] = c & 255;
