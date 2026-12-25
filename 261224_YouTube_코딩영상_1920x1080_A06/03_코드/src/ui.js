@@ -2,7 +2,7 @@
 // 조작 막대·콘솔 (A04 라이딩·A05 크리스마스 트리 ui.js와 같은 모양). 그림이 바뀔 때마다 그 프레임을 만든 식과 값을 보여 준다.
 // 그림 쪽(엔진·장면)은 이 파일을 몰라도 돈다. ?ui=0 이면 막대와 콘솔이 숨고 그림만 남는다 (녹화·캡처는 원래부터 그림만 찍는다).
 // 배경음은 아직 없다(사용자가 곡을 보내면 A05처럼 붙인다).
-import { T, FRAMES, BANDS, SIGNAL, W, H, mod } from './period.js';
+import { T, FRAMES, BANDS, SIGNAL, W, H, PORT, mod } from './period.js';
 import { SKY, CLOUD, LOW, AMBER } from './palette.js';
 import { SUN } from './clouds.js';
 
@@ -86,7 +86,7 @@ export function createUI({ app, ctl, clouds, shiftNow, level, colors, bakeMs, st
     `<span class="c">// dohwaun.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 2 (하늘과 구름 · 앞 실루엣) · 구름 ${clouds.length} · 굽기 ${bakeMs}ms · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
-    `</div><span class="c">// 출력: ${W}×${H} 도트 ×4 → 1920×1080 · ${colors}색 팔레트 (하늘·구름은 구울 때 계산한 빛, 앞 실루엣은 pixelcore가 도트마다 빛을 계산한 뒤 가장 가까운 색으로)</span>`;
+    `</div><span class="c">// 출력: ${W}×${H} 도트 ×4 → ${W * 4}×${H * 4}${PORT ? ' (휴대폰 세로 그림)' : ''} · ${colors}색 팔레트 (하늘·구름은 구울 때 계산한 빛, 앞 실루엣은 pixelcore가 도트마다 빛을 계산한 뒤 가장 가까운 색으로)</span>`;
   const valEls = ROWS.map((_, i) => $('v' + i));
   const cntEl = $('cnt'), ctimeEl = $('ctime'), fpsEl = $('cfps');
   /** @type {string[]} */ const prev = [];

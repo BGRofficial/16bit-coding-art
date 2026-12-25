@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-도화운 v1.2 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+도화운 v1.3 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,14 +29,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>도화운 v1.2</title>
-<meta name="claude:search" content="해가 진 직후 어두운 청회색 하늘을, 안에서 빛나는 듯한 살구빛·산호빛·장밋빛 뭉게구름이 천천히 흘러가는 16비트풍 도트 애니메이션입니다. 높은 새털구름, 큰 뭉게구름, 낮은 조각구름이 서로 다른 빠르기로 오른쪽으로 가고, 앞에는 신호등 기둥과 전봇대, 전선, 나무가 거의 검은 실루엣으로 서 있으며 오른쪽 노란 신호등 하나가 1초마다 깜빡이며 상자에 빛을 비춥니다. 480x270 도트를 4배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>도화운 v1.3</title>
+<meta name="claude:search" content="해가 진 직후 어두운 청회색 하늘을, 안에서 빛나는 듯한 살구빛·산호빛·장밋빛 뭉게구름이 천천히 흘러가는 16비트풍 도트 애니메이션입니다. 높은 새털구름, 큰 뭉게구름, 낮은 조각구름이 서로 다른 빠르기로 오른쪽으로 가고, 앞에는 신호등 기둥과 전봇대, 전선, 나무가 거의 검은 실루엣으로 서 있으며 오른쪽 노란 신호등 하나가 1초마다 깜빡이며 상자에 빛을 비춥니다. 480x270 도트를 4배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복됩니다. 그림은 얇은 필름 테두리의 컷 하나에 한 장씩 보이고(가로 화면 16:9, 세로 화면 9:16), 휴대폰 세로 화면에서는 같은 도트 크기의 세로 그림(270x480)을 따로 그려 전봇대·신호등·구름이 모두 보이며, 재생·배속 같은 조작은 필름 가장자리에 찍힌 글자처럼 놓여 있습니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.1). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
      칸이 줄고 그림은 칸을 덮도록 키워 위아래를 조금 자른다(main.js fitCover). 아래: 조작 막대와 콘솔은 남는 높이를 채운다.
-     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다.
+     v1.3: 그림 칸이 세로(높이 > 폭 × 1.05)면 같은 도트 크기의 세로 그림 270×(270 × 칸 비율)을 따로 그린다(period.js, ?layout=port|land) */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
          font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }
@@ -21382,8 +21383,22 @@ ${rows2}${b.warnings.length ? `
 init_depth();
 
 // period.js
-var W = 480;
-var H = 270;
+var PAGE = typeof document !== "undefined" && typeof location !== "undefined";
+var QS = PAGE ? new URLSearchParams(location.search) : null;
+function pickLayout() {
+  if (!PAGE || !QS) return { port: false, h: 270 };
+  const st = document.getElementById("stage"), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
+  const lay = QS.get("layout");
+  const port = lay ? lay === "port" : h > w * 1.05;
+  const want = Number(QS.get("h")) || Math.round(270 * h / Math.max(1, w));
+  return { port, h: port ? Math.min(600, Math.max(360, want)) : 270 };
+}
+var LAYOUT = pickLayout();
+var PORT = LAYOUT.port;
+var wantPort = () => PAGE && QS && !QS.get("layout") ? pickLayout().port : PORT;
+var W = PORT ? 270 : 480;
+var H = LAYOUT.h;
+var DY = H - 270;
 var FPS = 60;
 var T = 240;
 var FRAMES = T * FPS;
@@ -21743,8 +21758,16 @@ function wisp(o) {
 }
 
 // sky.js
+var landY = (y) => y >= H - 162 ? y - DY : 108 * y / (H - 162);
 function skyQ(y) {
-  const v = Math.max(0, y / H);
+  if (DY) {
+    y = landY(y);
+    return skyQ0(y);
+  }
+  return skyQ0(y);
+}
+function skyQ0(y) {
+  const v = Math.max(0, y / 270);
   if (v < 0.56) return 8 * Math.pow(v / 0.56, 1.15);
   return 8 + 5 * sstep(0.56, 1.02, v);
 }
@@ -21758,6 +21781,8 @@ function bakeSky() {
 }
 function bakeClouds() {
   const list = [];
+  const wy = (y) => PORT ? Math.round(12 + (y - 12) * (175 + DY) / 175) : y;
+  const CY = PORT ? { tower: 44 + Math.round(DY * 128 / 210), puff: 58 + Math.round(DY * 54 / 210), mound: 88 + Math.round(DY * 162 / 210) } : { tower: 44, puff: 58, mound: 88 };
   const wisps = [
     { x0: 20, y: 18, w: 150, rows: 3, seed: 11 },
     { x0: 215, y: 34, w: 110, rows: 2, seed: 12 },
@@ -21766,8 +21791,10 @@ function bakeClouds() {
     { x0: 400, y: 70, w: 120, rows: 2, seed: 15 },
     { x0: 520, y: 28, w: 76, rows: 2, seed: 16 }
   ];
-  for (const s of wisps) list.push({ band: "far", x0: s.x0, y: s.y, sprite: wisp({ name: `wisp${s.seed}`, w: s.w, h: 9, seed: s.seed, rows: s.rows }) });
-  list.push({ band: "mid", x0: 150, y: 44, sprite: cumulus({
+  for (const s of wisps) list.push({ band: "far", x0: s.x0, y: wy(s.y), sprite: wisp({ name: `wisp${s.seed}`, w: s.w, h: 9, seed: s.seed, rows: s.rows }) });
+  if (PORT) for (const s of [{ x0: 300, y: 176, w: 96, rows: 2, seed: 17 }, { x0: 60, y: 196, w: 70, rows: 2, seed: 18 }])
+    list.push({ band: "far", x0: s.x0, y: Math.round(s.y * DY / 210), sprite: wisp({ name: `wisp${s.seed}`, w: s.w, h: 9, seed: s.seed, rows: s.rows }) });
+  list.push({ band: "mid", x0: 150, y: CY.tower, sprite: cumulus({
     name: "tower",
     w: 184,
     h: 172,
@@ -21786,7 +21813,7 @@ function bakeClouds() {
       [0.73, 0.67, 0.18, 0.09]
     ]
   }) });
-  list.push({ band: "mid", x0: 450, y: 58, sprite: cumulus({
+  list.push({ band: "mid", x0: 450, y: CY.puff, sprite: cumulus({
     name: "puff",
     w: 138,
     h: 104,
@@ -21798,7 +21825,7 @@ function bakeClouds() {
     sun: 0.82,
     env: [[0.5, 0.58, 0.36, 0.24], [0.42, 0.34, 0.2, 0.2], [0.62, 0.38, 0.17, 0.16], [0.24, 0.55, 0.15, 0.14], [0.78, 0.56, 0.14, 0.13]]
   }) });
-  list.push({ band: "mid", x0: 750, y: 88, sprite: cumulus({
+  list.push({ band: "mid", x0: 750, y: CY.mound, sprite: cumulus({
     name: "mound",
     w: 176,
     h: 116,
@@ -21816,7 +21843,7 @@ function bakeClouds() {
     { x0: 780, y: 158, w: 180, h: 36, n: 7, seed: 33 },
     { x0: 1130, y: 176, w: 120, h: 28, n: 5, seed: 34 }
   ];
-  for (const s of scraps) list.push({ band: "near", x0: s.x0, y: s.y, sprite: scrap({ name: `scrap${s.seed}`, w: s.w, h: s.h, seed: s.seed, n: s.n }) });
+  for (const s of scraps) list.push({ band: "near", x0: s.x0, y: s.y + DY, sprite: scrap({ name: `scrap${s.seed}`, w: s.w, h: s.h, seed: s.seed, n: s.n }) });
   return list;
 }
 function bandShift(tick) {
@@ -21910,7 +21937,11 @@ var Z_WIRE = 0.405;
 var Z_TREE_NEAR = 0.38;
 var Z_TREE = 0.43;
 var Z_BLDG = 0.47;
-var SIGNAL_LAMP = { x: 455, y: 109, r: 4 };
+var SX2 = PORT ? { a: -62, b: -99, c: -150, d: -209, tree: -40, bl: -54, bm: -140, br: -209 } : { a: 0, b: 0, c: 0, d: 0, tree: 0, bl: 0, bm: 0, br: 0 };
+var ARM = PORT ? 30 : 47;
+var MY = PORT ? Math.round(DY * 0.3) : 0;
+var BUMPS = PORT ? [[150, 40, 14], [238, 28, 9], [20, 34, 8]] : [[236, 40, 14], [378, 28, 9], [58, 34, 8]];
+var SIGNAL_LAMP = { x: 455 + SX2.d, y: 109 + MY, r: 4 };
 function bakeFore() {
   const pb = new PixelBuf(W, H);
   const R3 = rng(4242);
@@ -21956,52 +21987,59 @@ function bakeFore() {
     }
     const keep = [];
     for (let i = 0; i < pts.length; i++) {
-      const a = keep[keep.length - 1], b = pts[i], d = pts[i + 1];
-      if (a && d && Math.abs(a[0] - d[0]) === 1 && Math.abs(a[1] - d[1]) === 1 && (b[0] === a[0] || b[1] === a[1]) && (b[0] === d[0] || b[1] === d[1])) continue;
-      keep.push(b);
+      const a2 = keep[keep.length - 1], b2 = pts[i], d2 = pts[i + 1];
+      if (a2 && d2 && Math.abs(a2[0] - d2[0]) === 1 && Math.abs(a2[1] - d2[1]) === 1 && (b2[0] === a2[0] || b2[1] === a2[1]) && (b2[0] === d2[0] || b2[1] === d2[1])) continue;
+      keep.push(b2);
     }
     for (const [x, y] of keep) dot(x, y, c, 0, 0, Z_WIRE);
   };
-  box(108, 178, 56, 92, FORE[2], Z_BLDG);
-  for (let x = 108; x < 164; x += 4) dot(x, 176, FORE[2], 0, -0.5, Z_BLDG), dot(x, 177, FORE[2], 0, 0, Z_BLDG);
-  for (let x = 108; x < 164; x++) dot(x, 175, FORE[2], 0, -0.6, Z_BLDG);
-  box(436, 186, 44, 84, FORE[2], Z_BLDG);
-  box(300, 196, 40, 74, FORE[2], Z_BLDG);
-  pole(84, 15, 0, H, FORE[4]);
-  for (const y of [42, 128]) for (let x = 83; x < 100; x++) dot(x, y, FORE[5], (x - 91.5) / 9, -0.4);
-  for (let x = 40; x <= 84; x += 11) bar2(x, 30, x, 76, 1.6, FORE[3]);
-  bar2(40, 30, 84, 30, 2, FORE[3]);
-  bar2(40, 52, 84, 52, 1.4, FORE[3]);
-  bar2(40, 76, 84, 76, 2, FORE[3]);
-  bar2(40, 30, 34, 36, 1.4, FORE[3]);
-  for (let k = 0; k < 4; k++) bar2(40 + k * 11, 76, 51 + k * 11, 52, 1.2, FORE[3]);
-  for (let x = 92; x < W; x++) {
-    const th = lerp2(6, 4, (x - 92) / (W - 92));
+  const link = (ga, x0, y0, gb, x1, y1, sag, c = FORE[0]) => {
+    const mx = (g, x) => g === "L" ? x : g === "R" ? x - 480 + W : x + /** @type {any} */
+    SX2[g];
+    const ax = mx(ga, x0), bx = mx(gb, x1);
+    wire(ax, y0 + MY, bx, y1 + MY, PORT ? sag * Math.abs(bx - ax) / Math.max(1, Math.abs(x1 - x0)) : sag, c);
+  };
+  box(108 + SX2.bl, 178 + DY, 56, 92, FORE[2], Z_BLDG);
+  for (let x = 108; x < 164; x += 4) dot(x + SX2.bl, 176 + DY, FORE[2], 0, -0.5, Z_BLDG), dot(x + SX2.bl, 177 + DY, FORE[2], 0, 0, Z_BLDG);
+  for (let x = 108; x < 164; x++) dot(x + SX2.bl, 175 + DY, FORE[2], 0, -0.6, Z_BLDG);
+  box(436 + SX2.br, 186 + DY, 44, 84, FORE[2], Z_BLDG);
+  box(300 + SX2.bm, 196 + DY, 40, 74, FORE[2], Z_BLDG);
+  const a = SX2.a, c0 = SX2.c, d = SX2.d, b = SX2.b;
+  pole(84 + a, 15, 0, H, FORE[4]);
+  for (const y of [42, 128]) for (let x = 83; x < 100; x++) dot(x + a, y, FORE[5], (x - 91.5) / 9, -0.4);
+  for (let x = 40; x <= 84; x += 11) bar2(x + a, 30, x + a, 76, 1.6, FORE[3]);
+  bar2(40 + a, 30, 84 + a, 30, 2, FORE[3]);
+  bar2(40 + a, 52, 84 + a, 52, 1.4, FORE[3]);
+  bar2(40 + a, 76, 84 + a, 76, 2, FORE[3]);
+  bar2(40 + a, 30, 34 + a, 36, 1.4, FORE[3]);
+  for (let k = 0; k < 4; k++) bar2(40 + k * 11 + a, 76, 51 + k * 11 + a, 52, 1.2, FORE[3]);
+  for (let x = 92 + a; x < W; x++) {
+    const th = lerp2(6, 4, (x - 92 - a) / (W - 92 - a));
     for (let y = 0; y < th; y++) dot(x, 12 + y, FORE[4], 0, y / (th - 1) * 1.8 - 0.9);
   }
-  bar2(98, 46, 168, 17, 3, FORE[4]);
-  wire(96, 4, 250, 13, 0, FORE[3]);
-  for (const bx of [294, 338]) bar2(bx, 17, bx, 21, 2, FORE[3]);
-  box(284, 20, 64, 15, FORE[3]);
+  bar2(98 + a, 46, 168 + a, 17, 3, FORE[4]);
+  wire(96 + a, 4, 250 + a, 13, 0, FORE[3]);
+  for (const bx of [294, 338]) bar2(bx + c0, 17, bx + c0, 21, 2, FORE[3]);
+  box(284 + c0, 20, 64, 15, FORE[3]);
   for (let k = 0; k < 3; k++) {
-    const cx = 295 + k * 21, cy = 27;
+    const cx = 295 + k * 21 + c0, cy = 27;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 18) dot(cx + x, cy + y, k === 0 ? LENS_OFF[0] : k === 2 ? LENS_OFF[1] : AMBER.off, x / 5, y / 5);
     for (let x = -5; x <= 5; x++) dot(cx + x, cy - 5, FORE[5], 0, -0.9), dot(cx + x, cy - 6, FORE[5], 0, -0.9);
   }
-  bar2(466, 17, 466, 30, 2, FORE[3]);
-  box(456, 30, 30, 16, FORE[3]);
-  pole(412, 9, 0, H, FORE[4]);
+  bar2(466 + d, 17, 466 + d, 30, 2, FORE[3]);
+  box(456 + d, 30, 30, 16, FORE[3]);
+  pole(412 + d, 9, 0, H, FORE[4]);
   for (let i = 0; i <= 40; i++) {
-    const t = i / 40, x = lerp2(413, 366, t), y = 58 - Math.sin(t * Math.PI * 0.5) * 10;
+    const t = i / 40, x = lerp2(413 + d, 413 - ARM + d, t), y = 58 - Math.sin(t * Math.PI * 0.5) * 10;
     bar2(x, y, x - 1.2, y - 0.2, 2.4, FORE[4]);
   }
-  box(354, 46, 16, 5, FORE[3]);
-  for (let x = 356; x < 368; x++) dot(x, 51, FORE[5], 0, 0.9);
-  bar2(420, 106, 434, 106, 3, FORE[4]);
-  box(432, 100, 47, 18, FORE[3]);
+  box(413 - ARM - 12 + d, 46, 16, 5, FORE[3]);
+  for (let x = 413 - ARM - 10; x < 413 - ARM + 2; x++) dot(x + d, 51, FORE[5], 0, 0.9);
+  bar2(420 + d, 106 + MY, 434 + d, 106 + MY, 3, FORE[4]);
+  box(432 + d, 100 + MY, 47, 18, FORE[3]);
   const lampPx = [];
   for (let k = 0; k < 3; k++) {
-    const cx = 441 + k * 14, cy = 109;
+    const cx = 441 + k * 14 + d, cy = 109 + MY;
     for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
       const d2 = x * x + y * y;
       if (d2 > 22) continue;
@@ -22012,44 +22050,44 @@ function bakeFore() {
     }
     for (let x = -6; x <= 6; x++) dot(cx + x, cy - 6, FORE[5], 0, -0.9), dot(cx + x, cy - 7, FORE[6], 0, -0.9);
   }
-  bar2(426, 122, 426, 128, 2, FORE[3]);
-  box(420, 127, 14, 6, FORE[3]);
-  box(431, 128, 4, 4, FORE[2]);
-  pole(195, 8, 56, H, FORE[5], 2);
-  for (let y = 132; y < 200; y += 9) {
-    dot(193, y, FORE[5], -0.8, 0);
-    dot(203, y + 4, FORE[5], 0.8, 0);
+  bar2(426 + d, 122 + MY, 426 + d, 128 + MY, 2, FORE[3]);
+  box(420 + d, 127 + MY, 14, 6, FORE[3]);
+  box(431 + d, 128 + MY, 4, 4, FORE[2]);
+  pole(195 + b, 8, 56 + MY, H, FORE[5], 2);
+  for (let y = 132 + MY; y < 200 + MY; y += 9) {
+    dot(193 + b, y, FORE[5], -0.8, 0);
+    dot(203 + b, y + 4, FORE[5], 0.8, 0);
   }
-  bar2(160, 86, 238, 86, 3.4, FORE[4]);
-  bar2(178, 113, 220, 113, 3, FORE[4]);
-  bar2(185, 95, 196, 87, 1.4, FORE[3]);
-  bar2(212, 95, 201, 87, 1.4, FORE[3]);
+  bar2(160 + b, 86 + MY, 238 + b, 86 + MY, 3.4, FORE[4]);
+  bar2(178 + b, 113 + MY, 220 + b, 113 + MY, 3, FORE[4]);
+  bar2(185 + b, 95 + MY, 196 + b, 87 + MY, 1.4, FORE[3]);
+  bar2(212 + b, 95 + MY, 201 + b, 87 + MY, 1.4, FORE[3]);
   for (const x of [165, 178, 216, 232]) {
-    box(x - 1, 81, 3, 3, FORE[5]);
-    dot(x, 80, FORE[5], 0, -0.8);
+    box(x - 1 + b, 81 + MY, 3, 3, FORE[5]);
+    dot(x + b, 80 + MY, FORE[5], 0, -0.8);
   }
   for (const x of [182, 214]) {
-    box(x - 1, 108, 3, 3, FORE[5]);
-    dot(x, 107, FORE[5], 0, -0.8);
+    box(x - 1 + b, 108 + MY, 3, 3, FORE[5]);
+    dot(x + b, 107 + MY, FORE[5], 0, -0.8);
   }
   for (let i = 0; i <= 30; i++) {
-    const t = i / 30, x = lerp2(199, 230, t), y = 62 - Math.sin(t * Math.PI * 0.55) * 9;
+    const t = i / 30, x = lerp2(199 + b, 230 + b, t), y = 62 + MY - Math.sin(t * Math.PI * 0.55) * 9;
     bar2(x, y, x + 1, y, 2, FORE[4]);
   }
-  box(226, 51, 11, 4, FORE[3]);
-  for (let y = 124; y < 146; y++) for (let x = 204; x < 214; x++) dot(x, y, FORE[3], (x - 208.5) / 5, y === 124 ? -0.8 : 0);
-  wire(160, 86, -2, 102, 6);
-  wire(165, 82, -2, 74, 4);
-  wire(238, 86, 482, 100, 12);
-  wire(232, 82, 412, 70, 8);
-  wire(412, 70, 482, 66, 2);
-  wire(178, 113, -2, 152, 6);
-  wire(220, 113, 412, 156, 14);
-  wire(412, 156, 482, 162, 3);
-  wire(99, 50, 412, 132, 20);
-  wire(99, 66, 178, 113, 6);
-  wire(214, 108, 300, 200, 10);
-  wire(420, 112, 482, 132, 3);
+  box(226 + b, 51 + MY, 11, 4, FORE[3]);
+  for (let y = 124 + MY; y < 146 + MY; y++) for (let x = 204; x < 214; x++) dot(x + b, y, FORE[3], (x - 208.5) / 5, y === 124 + MY ? -0.8 : 0);
+  link("b", 160, 86, "L", -2, 102, 6);
+  link("b", 165, 82, "L", -2, 74, 4);
+  link("b", 238, 86, "R", 482, 100, 12);
+  link("b", 232, 82, "d", 412, 70, 8);
+  link("d", 412, 70, "R", 482, 66, 2);
+  link("b", 178, 113, "L", -2, 152, 6);
+  link("b", 220, 113, "d", 412, 156, 14);
+  link("d", 412, 156, "R", 482, 162, 3);
+  link("a", 99, 50, "d", 412, 132, 20);
+  link("a", 99, 66, "b", 178, 113, 6);
+  if (!PORT) wire(214, 108, 300, 200, 10);
+  link("d", 420, 112, "R", 482, 132, 3);
   const crown = (inside, bx, seed, z) => {
     const Rr = rng(seed);
     const [x0, y0, x1, y1] = bx;
@@ -22076,40 +22114,43 @@ function bakeFore() {
   };
   const sprig = (x0, y0, ang, len, bend, seed) => {
     const Rr = rng(seed);
-    let x = x0, y = y0, a = ang;
+    let x = x0, y = y0, a2 = ang;
     for (let s = 0; s < len; s++) {
       dot(x, y, TREE[1], 0, 0, Z_TREE);
       if (s > 3 && s % 3 === 0) {
-        const side = s / 3 % 2 ? 1 : -1, la = a + side * (0.9 + Rr() * 0.4) + 0.35;
+        const side = s / 3 % 2 ? 1 : -1, la = a2 + side * (0.9 + Rr() * 0.4) + 0.35;
         const lx = x + Math.cos(la) * 2.5, ly = y + Math.sin(la) * 2.5;
         for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) {
           const u = xx * Math.cos(la) + yy * Math.sin(la), v = -xx * Math.sin(la) + yy * Math.cos(la);
           if ((u / 2.6) ** 2 + (v / 1.15) ** 2 <= 1) dot(lx + xx, ly + yy, TREE[2], Math.cos(la) * 0.5, Math.sin(la) * 0.5 - 0.3, Z_TREE);
         }
       }
-      a += bend;
-      x += Math.cos(a);
-      y += Math.sin(a);
+      a2 += bend;
+      x += Math.cos(a2);
+      y += Math.sin(a2);
     }
   };
-  const lt = (x, y) => {
+  const tx = SX2.tree, ty = DY;
+  const lt0 = (x, y) => {
     const d1 = (1 - Math.hypot((x - 26) / 66, (y - 120) / 64)) * 40, d2 = (1 - Math.hypot((x - 96) / 34, (y - 146) / 22)) * 22;
     const d3 = (1 - Math.hypot((x - 6) / 44, (y - 62) / 24)) * 22;
     return Math.max(d1, d2, d3) + (noise1(x * 0.09 + y * 0.04, 77) - 0.5) * 10;
   };
-  bar2(70, 186, 118, 150, 2.2, TREE[1], Z_TREE);
-  bar2(96, 160, 124, 136, 1.6, TREE[1], Z_TREE);
-  const nLeft = crown(lt, [0, 28, 140, 205], 501, Z_TREE);
-  sprig(120, 140, -0.35, 26, 0.035, 61);
-  sprig(124, 150, 0.25, 20, 0.05, 62);
-  sprig(110, 128, -0.9, 18, 0.06, 63);
-  sprig(60, 60, -0.3, 20, 0.04, 64);
+  const lt = PORT ? (x, y) => lt0(x - tx, y - ty) : lt0;
+  bar2(70 + tx, 186 + ty, 118 + tx, 150 + ty, 2.2, TREE[1], Z_TREE);
+  bar2(96 + tx, 160 + ty, 124 + tx, 136 + ty, 1.6, TREE[1], Z_TREE);
+  const nLeft = crown(lt, [0 + tx, 28 + ty, 140 + tx, 205 + ty], 501, Z_TREE);
+  sprig(120 + tx, 140 + ty, -0.35, 26, 0.035, 61);
+  sprig(124 + tx, 150 + ty, 0.25, 20, 0.05, 62);
+  sprig(110 + tx, 128 + ty, -0.9, 18, 0.06, 63);
+  sprig(60 + tx, 60 + ty, -0.3, 20, 0.04, 64);
   const band = (x, y) => {
-    const top = 210 - 14 * Math.exp(-(((x - 236) / 40) ** 2)) - 9 * Math.exp(-(((x - 378) / 28) ** 2)) - 8 * Math.exp(-(((x - 58) / 34) ** 2)) + (noise1(x * 0.06, 88) - 0.5) * 12;
+    const [b0, b1, b2] = BUMPS;
+    const top = 210 + DY - b0[2] * Math.exp(-(((x - b0[0]) / b0[1]) ** 2)) - b1[2] * Math.exp(-(((x - b1[0]) / b1[1]) ** 2)) - b2[2] * Math.exp(-(((x - b2[0]) / b2[1]) ** 2)) + (noise1(x * 0.06, 88) - 0.5) * 12;
     return y - top;
   };
-  const nBand = crown(band, [0, 180, W, H], 502, Z_TREE_NEAR);
-  for (let y = 222; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, y > 250 ? TREE[0] : TREE[1], 0, -0.2, Z_TREE_NEAR + 5e-3);
+  const nBand = crown(band, [0, 180 + DY, W, H], 502, Z_TREE_NEAR);
+  for (let y = 222 + DY; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, y > 250 + DY ? TREE[0] : TREE[1], 0, -0.2, Z_TREE_NEAR + 5e-3);
   return { play: pb, lamp: { ...SIGNAL_LAMP, px: lampPx }, stats: { clustersLeft: nLeft, clustersBand: nBand, rand: R3() } };
 }
 
@@ -22222,7 +22263,7 @@ function createUI({ app: app2, ctl: ctl2, clouds: clouds2, shiftNow, level, colo
   ];
   const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "far", "mid", "near", "signal", "sky"]);
   con.innerHTML = `<span class="c">// dohwaun.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 2 (\uD558\uB298\uACFC \uAD6C\uB984 \xB7 \uC55E \uC2E4\uB8E8\uC5E3) \xB7 \uAD6C\uB984 ${clouds2.length} \xB7 \uAD7D\uAE30 ${bakeMs2}ms \xB7 <span id="cfps">0</span>fps</span>
-<div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD74 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (\uD558\uB298\xB7\uAD6C\uB984\uC740 \uAD6C\uC6B8 \uB54C \uACC4\uC0B0\uD55C \uBE5B, \uC55E \uC2E4\uB8E8\uC5E3\uC740 pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>`;
+<div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD74 \u2192 ${W * 4}\xD7${H * 4}${PORT ? " (\uD734\uB300\uD3F0 \uC138\uB85C \uADF8\uB9BC)" : ""} \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (\uD558\uB298\xB7\uAD6C\uB984\uC740 \uAD6C\uC6B8 \uB54C \uACC4\uC0B0\uD55C \uBE5B, \uC55E \uC2E4\uB8E8\uC5E3\uC740 pixelcore\uAC00 \uB3C4\uD2B8\uB9C8\uB2E4 \uBE5B\uC744 \uACC4\uC0B0\uD55C \uB4A4 \uAC00\uC7A5 \uAC00\uAE4C\uC6B4 \uC0C9\uC73C\uB85C)</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));
   const cntEl = $("cnt"), ctimeEl = $("ctime"), fpsEl = $("cfps");
   const prev = [];
@@ -22307,7 +22348,18 @@ function fitCover(rd) {
   const s = Math.max(fitW / W, fitH / H), r = Math.ceil(s);
   rd.setScale((r - s) / r <= 0.1 ? r : s);
 }
-var ctl = { sec: 0, speed: 1, hold: false };
+var TURN_KEY = "dohwa-turn";
+var carried = null;
+try {
+  const j = sessionStorage.getItem(TURN_KEY);
+  if (j) {
+    sessionStorage.removeItem(TURN_KEY);
+    const o = JSON.parse(j);
+    if (Date.now() - o.at < 5e3) carried = o;
+  }
+} catch (e) {
+}
+var ctl = { sec: carried ? carried.sec : 0, speed: carried ? carried.speed : 1, hold: false };
 var ui = null;
 var stat = { skyUploads: 0, lastRows: 0, level: 1 };
 var scene = (app2) => {
@@ -22373,8 +22425,22 @@ new ResizeObserver(() => requestAnimationFrame(() => {
   fitCover(app.renderer);
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
-globalThis.__dohwa = { ctl, app, clouds, fore, stat, signalLevel, bandShift };
+globalThis.__dohwa = { ctl, app, clouds, fore, stat, signalLevel, bandShift, port: PORT, wh: [W, H] };
 app.start();
+var turnTimer = 0;
+var stageEl = document.getElementById("stage");
+if (stageEl) new ResizeObserver(() => {
+  clearTimeout(turnTimer);
+  turnTimer = /** @type {any} */
+  setTimeout(() => {
+    if (wantPort() === PORT) return;
+    try {
+      sessionStorage.setItem(TURN_KEY, JSON.stringify({ sec: ctl.sec, speed: ctl.speed, at: Date.now() }));
+    } catch (e) {
+    }
+    location.reload();
+  }, 500);
+}).observe(stageEl);
 export {
   ctl,
   signalLevel
