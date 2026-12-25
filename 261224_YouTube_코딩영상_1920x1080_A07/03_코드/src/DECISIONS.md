@@ -6,6 +6,11 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
+- **v1.4 (user: "도트를 더 듬성하게 깔고 소행성이 원근감있게 합쳐지는 애니메이션을 적용해줘."):** dust probability
+  p = 0.85·p_v1.3^2.5 (≈ 40 % fewer dots: default view 2239 → 1337, el 55° 8436 → 5197). Asteroids (`asteroids.js`): read
+  "합쳐지는" as rocks falling in and merging into the disk (not rocks merging with each other), "원근감" as real 3-D orbits seen
+  through the camera (size ∝ 1/distance, hidden behind the shadow/disk, still correct when the view is dragged). v1.3 kept in
+  `03_코드/98_history/index_v1.3_블랙홀_2629cc2.html`.
 - **v1.3 (user: "강착원반의 바깥쪽 경계선이 너무 딱 맞춰져 있는 느낌… 살짝 도트들이 모이면서 강착원반을 이루는 느낌"):** the
   disk no longer ends at a 18 M line. Solid disk to DUST.r0 = 15 M; 15–23 M (R_OUT 18 → 23) is scattered dots that thicken
   inward into the disk (see Disk). Read "모이면서" as the spatial look (sparse → dense), not an inward drift: rings spin at
@@ -58,6 +63,23 @@
   weight. `paintDisk()` picks, per sub-sample, the first crossing present at that moment. Dust dots never create occlusion
   lines. bDisk = R_OUT/√(1 − 2/R_OUT)·1.05 (periapsis bound, was 1.6·R_OUT) keeps the disk-reachable area ≈ 125-dot radius;
   checked: same pixels as with 1.6·R_OUT.
+- **Asteroids (v1.4):** 6 slots {P 40/60/48/30/80/40 s, offset 0/17/31/9/52/26 s}; P divides 240 and each cycle k (= floor(t/P)
+  mod 240/P) hashes its own orbit → frame 0 = frame 14400. Body flies for 0.78·P: r = lerp(42–68 M → 16.5–19.5 M, smoothstep(u)),
+  z = z0·(1 − u)² (|z0| 4–15 M), φ = ∫Ω(r) (Keplerian, same sense as the disk; 16-step midpoint). Size 0.6–1.6 M → screen
+  radius size·F/dist (≤ 14 dots), grows in over 1.5 s, shrinks from u = 0.8 while 22 fragments are released; each fragment keeps
+  orbiting at Ω(r ± 1.1 M) (shear → arc), z decays exp(−age/0.7), tone +1.2·exp(−age/0.4) (hot) − 2.6·(age/6)^1.5, gone after
+  6 s (< 0.22·30 s, so the shortest slot ends clean). Projection: BH at (0, 0, D); if behind (z_rel > 0) the centre is pushed
+  out by the point-lens image θ = (β + √(β² + 4θE²))/2, θE² = 4·z_rel/(D·(D + z_rel)) (no stretching, no second image).
+  Shading: lumpy disc ρ = 1 + 0.16 sin(2θ + a1) + 0.1 sin(3θ + a2) rotating; sphere normal · direction to BH, plus ambient
+  0.22 (the disk is a broad source), × (20/r)², tone = log₂ + 3.2 through the disk ramp; below tone 0 → two sky greys
+  (#383848 centre, #202028 rim). Occlusion per dot: front rock hidden by disk dots only if it is on the far side of the disk
+  plane from the camera (|z| > 0.5); behind rock hidden by shadow (vis < 0.5), near-face (layer 0) disk dots, or any disk dot
+  when on the far side. `paintDisk()` first restores last frame's rock dots from base/flatBase, paints the disk, then the rocks
+  far → near (exact palette colours, flat = 1); the upload rows are the union of disk rows and old/new rock rows (checked:
+  every changed dot inside them; 4 incremental paints = a fresh full(), diff 0). `full()` also clears pTone of old disk dots.
+- **Perf note (v1.4):** adding two fields to the `DUST` object (9 properties) made `full()` ≈ 2.3× slower in V8 (13 → 30 ms)
+  because the hot loops read `DUST.r0` etc.; they now read module constants (`D_R0`… in disk.js, `DUST_R0` in render.js):
+  full ≈ 13 ms, paintDisk incl. rocks ≈ 1.3 ms.
 - **Colour (v1.2):** ≈ 65 colours, RGB555: 35 sky (k-means 64 → 35 unique, 8 shots over sky time and views, star/disk dots
   excluded) + 13 accents + 5 disk + 13 star tones. CPU quantiser: checkerboard offset ±0.008 (v1.1: 4×4 Bayer ±0.028) on
   sky dots only, `flat` mask skips disk/star dots → LUT on the palette's own 8-step grid (palette colours map to
@@ -75,7 +97,10 @@
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.3 frame 0 = frame 14400 (diff 0), resky = full (incl. flat mask), bDisk change pixel-identical;
+- **Checks:** v1.4 frame 0 = frame 14400 (diff 0, rocks included), resky = full (incl. flat), incremental paintDisk = fresh full
+  (12 cases, diff 0) and all changed rows inside paintY0..Y1; source / dist / app identical at t 0 and 150, browser = Node render;
+  full ≈ 12.9 ms, resky ≈ 9.3 ms, paintDisk ≈ 1.3 ms (V8); console row `rocks`; page errors none;
+  v1.3 frame 0 = frame 14400 (diff 0), resky = full (incl. flat mask), bDisk change pixel-identical;
   full ≈ 12 ms, resky ≈ 8.3 ms, paintDisk ≈ 1.2 ms (V8); dust dots ≈ 2250 (default view), ≈ 8400 (top view);
   v1.2 source / dist / app identical at t 0 and 150 (pixel diff 0), browser = Node render (diff 0), frame 0 =
   frame 14400, resky = full (incl. flat mask), drag numbers identical to v1.1;

@@ -30,7 +30,11 @@ const L = 256;                                    // 한 바퀴 무늬 칸 수
 // 흩어진 도트(v1.3): r0부터 밀도가 줄어 R_OUT에서 0. cell = 한 칸 둘레 길이(M), clump = 덩어리 잡음 마디 간격(M),
 // amp = 덩어리가 경계를 들쭉날쭉하게 하는 폭(밀도 단위), lo·hi = 밀도 → 있을 확률 곡선,
 // lift = 듬성한 곳의 낱 도트를 밝히는 단계(있을 확률이 낮을수록 최대 lift만큼: 홀로 떨어진 도트도 어두운 하늘에서 보이게, 빽빽한 경계 쪽은 0이라 원반과 이어짐 — 연출)
-export const DUST = { r0: 15, cell: 0.3, clump: 2.2, amp: 0.55, lo: 0.12, hi: 0.88, lift: 0.9 };
+// v1.4(사용자 "도트를 더 듬성하게"): 있을 확률을 2.5제곱(x²·√x, 바깥일수록 더 줄어듦) 하고 pmax배(꽉 찬 원반 바로 바깥도 빈칸이 섞임).
+// gamma는 콘솔 표시용 — 계산은 빠르게 x²·√x로 고정
+export const DUST = { r0: 15, cell: 0.3, clump: 2.2, amp: 0.55, lo: 0.12, hi: 0.88, lift: 0.9, gamma: 2.5, pmax: 0.85 };
+// 뜨거운 반복문(dustAt·full)에서는 객체 속성 대신 이 값들을 읽는다 (v1.4: 속성이 9개가 되자 V8에서 full()이 약 2배 느려짐을 잼)
+const D_R0 = DUST.r0, D_LO = DUST.lo, D_HI = DUST.hi, D_AMP = DUST.amp, D_LIFT = DUST.lift, D_PMAX = DUST.pmax;
 
 /** 원반 무늬를 굽는다 (고리마다 돌기 횟수, 띠마다 밝기·한 바퀴 무늬, 고리마다 흩어진 도트 칸 수) @param {number} seed */
 export function bakeDisk(seed = 3) {
@@ -81,20 +85,23 @@ function ringOf(r) {
  * @param {ReturnType<typeof bakeDisk>} dk @param {number} r @param {number} phi 원반 위 각도 @param {number} sec 장면 초
  */
 export function dustAt(dk, r, phi, sec) {
-  if (r < DUST.r0) return 0;
+  if (r < D_R0) return 0;
   if (r >= R_OUT) return -1;
   const ri = ringOf(r), tr = dk.turns[ri];
   let a = phi / TAU - tr * (sec / T);
   a -= Math.floor(a);
+  const ca = (a * dk.dustN[ri]) | 0;
+  const h = hash(ca + ri * 65537, 101);
+  if (h >= D_PMAX) return -1;                    // 확률 상한보다 크면 밀도를 볼 것도 없이 빈칸
   // 덩어리 잡음: 고리 둘레를 따라 마디 nc개(한 바퀴에 이어지게)의 값 잡음, 씨앗 = 도는 빠르기(turns)
   const nc = dk.clumpN[ri], x = a * nc, i0 = x | 0, f = x - i0, i1 = i0 + 1 === nc ? 0 : i0 + 1;
   const h0 = hash(i0 + tr * 4099, 71), h1 = hash(i1 + tr * 4099, 71);
   const cl = h0 + (h1 - h0) * f * f * (3 - 2 * f);
   // 밀도: 안쪽 1 → 바깥 0, 덩어리가 ±amp/2만큼 밀어 경계가 들쭉날쭉. 칸마다 난수가 확률보다 작으면 도트
-  const s = (r - DUST.r0) / (R_OUT - DUST.r0);
-  const p = sstep(DUST.lo, DUST.hi, 1 - s + (cl - 0.5) * DUST.amp);
-  const ca = (a * dk.dustN[ri]) | 0;
-  return hash(ca + ri * 65537, 101) < p ? DUST.lift * (1 - p) : -1;
+  const s = (r - D_R0) / (R_OUT - D_R0);
+  const d = sstep(D_LO, D_HI, 1 - s + (cl - 0.5) * D_AMP);
+  const p = D_PMAX * d * d * Math.sqrt(d);
+  return h < p ? D_LIFT * (1 - p) : -1;
 }
 
 /**
