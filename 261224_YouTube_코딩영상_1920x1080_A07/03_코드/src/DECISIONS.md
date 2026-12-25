@@ -6,6 +6,11 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
+- **v1.3 (user: "강착원반의 바깥쪽 경계선이 너무 딱 맞춰져 있는 느낌… 살짝 도트들이 모이면서 강착원반을 이루는 느낌"):** the
+  disk no longer ends at a 18 M line. Solid disk to DUST.r0 = 15 M; 15–23 M (R_OUT 18 → 23) is scattered dots that thicken
+  inward into the disk (see Disk). Read "모이면서" as the spatial look (sparse → dense), not an inward drift: rings spin at
+  different rates, so moving dots radially would make them jump at ring borders. v1.2 kept in
+  `03_코드/98_history/index_v1.2_블랙홀_79ebca2.html`.
 - **v1.2 (user: "좀더 32bit 도트이미지스럽게" + "블랙홀은 색을 너무 많이 쓰지 말고 형태적인 입체감만"):** 640×360 at ×3
   (A05's "32-bit" reading); sky dither only at colour borders; stars drawn as screen sprites; disk + photon ring in 5 orange
   tones with form cues (radial falloff, Doppler, far-face images −0.9 tone, 1-dot occlusion line, 1-dot photon ring); glow removed.
@@ -41,10 +46,18 @@
   drawn only where ≥ ½ of the dot sees sky. Secondary images only if L·μ2 ≥ 0.18, capped at plus. ≈ 2–3 ms per step.
 - **Disk (v1.2):** 5 tones #401408 #903010 #D8601C #FFA848 #FFF0C8. tone = (log₂ I + 2.4)·1.25, I = emission·band·tex·g^1.5;
   far-face images (odd crossing k) −0.9; bands of 3 rings (0.9 M) share brightness and a 3-level arc texture (rings still
-  spin at their own Keplerian rate → streaks shear); coverage is binary (r 6–17.5 M, 17.5–18 M checkerboard); tone borders
+  spin at their own Keplerian rate → streaks shear); coverage is binary (v1.2: r 6–17.5 M, 17.5–18 M checkerboard; v1.3: see Disk edge); tone borders
   get a checkerboard only within ±7 % of .5. Occlusion line: a far-face/other-image dot next to a near-half k = 0 dot (or a
   k = 0 dot whose r differs by > 2 M) is drawn 2 tones darker. Photon ring: the dot row where |b − 3√3| < ½ dot, tone from
   g at r = 8, b = 3√3, +0.4. Glow removed.
+- **Disk edge (v1.3):** `dustAt()`: per disk cell (ring 0.3 M × arc ≈ 0.3 M, in the ring's rotating frame) present if
+  hash < sstep(0.12, 0.88, (1 − s) + (clump − 0.5)·0.55), s = (r − 15)/8; clump = periodic value noise along the ring
+  (knots ≈ 2.2 M) seeded by the ring's integer turns, so rings that spin together share clumps. A present dot is lifted
+  0.9·(1 − p) tones (lone dots stay visible on dark sky; dense edge = 0 → continuous with the solid disk). `full()` records
+  dust crossings as "maybe" (HK_DUST) and keeps tracing behind them; only solid crossings stop the ray and zero the sky
+  weight. `paintDisk()` picks, per sub-sample, the first crossing present at that moment. Dust dots never create occlusion
+  lines. bDisk = R_OUT/√(1 − 2/R_OUT)·1.05 (periapsis bound, was 1.6·R_OUT) keeps the disk-reachable area ≈ 125-dot radius;
+  checked: same pixels as with 1.6·R_OUT.
 - **Colour (v1.2):** ≈ 65 colours, RGB555: 35 sky (k-means 64 → 35 unique, 8 shots over sky time and views, star/disk dots
   excluded) + 13 accents + 5 disk + 13 star tones. CPU quantiser: checkerboard offset ±0.008 (v1.1: 4×4 Bayer ±0.028) on
   sky dots only, `flat` mask skips disk/star dots → LUT on the palette's own 8-step grid (palette colours map to
@@ -53,8 +66,8 @@
   ¼-grid glow; v1.2 removed it (it produced many in-between colours, against the "few colours" request).
 - **Layer / passes:** one PixelBuf `space` at z 1 (sky = unlit; composite c = albedo). v1.2: the hole is always at the
   centre and the lens is symmetric about its direction, so per-dot escape directions / mip / capture are view-independent →
-  `buildGeometry()` once (≈ 0.1 s); `full()` (view change) only redoes disk crossings for dots with b ≤ 1.6·R_OUT (≈ 135-dot
-  radius) and zeroes the sky weights they cover, then sky + stars + disk: ≈ 12.5 ms V8 at 640×360 (v1.1 full ≈ 19 ms at
+  `buildGeometry()` once (≈ 0.1 s); `full()` (view change) only redoes disk crossings for dots with b ≤ bDisk (v1.2: 1.6·R_OUT ≈ 135-dot
+  radius; v1.3: periapsis bound ≈ 125-dot radius) and zeroes the sky weights they cover, then sky + stars + disk: ≈ 12.5 ms V8 at 640×360 (v1.1 full ≈ 19 ms at
   480×270; before this split v1.2 took ≈ 41 ms). `resky()` = sky lookups through the rotated camera→galactic matrix + stars + disk, ≈ 8 ms at 640×360 (v1.1 ≈ 4–5 ms at 480×270), every sky step (the
   geometry does not depend on ψ; checked: resky image = full image, max diff 0). Disk band only every 2 ticks
   (≈ 0.7–1.6 ms). Each upload via `updateLayerRect`.
@@ -62,7 +75,9 @@
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.2 source / dist / app identical at t 0 and 150 (pixel diff 0), browser = Node render (diff 0), frame 0 =
+- **Checks:** v1.3 frame 0 = frame 14400 (diff 0), resky = full (incl. flat mask), bDisk change pixel-identical;
+  full ≈ 12 ms, resky ≈ 8.3 ms, paintDisk ≈ 1.2 ms (V8); dust dots ≈ 2250 (default view), ≈ 8400 (top view);
+  v1.2 source / dist / app identical at t 0 and 150 (pixel diff 0), browser = Node render (diff 0), frame 0 =
   frame 14400, resky = full (incl. flat mask), drag numbers identical to v1.1;
   v1.1 source / dist / app identical at t 0 and 150 (pixel diff 0); frame 0 = frame 14400 (diff 0);
   v1.0: identical at t 0 and 60, lensed dots = 0 at ticks 0, 7199, 7200;

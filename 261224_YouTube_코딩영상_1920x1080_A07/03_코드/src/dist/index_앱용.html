@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-블랙홀 v1.2 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+블랙홀 v1.3 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>블랙홀 v1.2</title>
-<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸습니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>블랙홀 v1.3</title>
+<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 흩어진 도트들이 모여들며 원반을 이룹니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -81,7 +81,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보이고, 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보인다. 원반 바깥 끝은 딱 끊기지 않고, 흩어진 도트들이 모여들며 원반을 이루고 원반과 함께 돈다. 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -21277,7 +21277,7 @@ var D = 80;
 var K0 = Math.sqrt(1 - 2 / D);
 var BC = 3 * Math.sqrt(3);
 var R_IN = 6;
-var R_OUT = 18;
+var R_OUT = 23;
 var SHADOW_PX = 24;
 var SHADOW_ANG = Math.asin(BC * K0 / D);
 var F = SHADOW_PX / SHADOW_ANG;
@@ -21296,7 +21296,7 @@ function buildLens() {
   const x0 = Math.asinh((0 - BC) / WB), x1 = Math.asinh((bMax - BC) / WB), dx = (x1 - x0) / (NB - 1);
   const b = new Float64Array(NB), phiInf = new Float64Array(NB), beta = new Float32Array(NB), cap = new Uint8Array(NB);
   const phiEnd = new Float32Array(NB), foot = new Float32Array(NB);
-  const bDisk = R_OUT * 1.6;
+  const bDisk = R_OUT / Math.sqrt(1 - 2 / R_OUT) * 1.05;
   const rowOff = new Int32Array(NB), rowLen = new Int32Array(NB);
   const rowsTmp = [];
   let steps = 0, iDisk = 0;
@@ -21697,12 +21697,17 @@ var BAND = 3;
 var NRING = Math.ceil((R_OUT - R_IN) / RING_W);
 var NBAND = Math.ceil(NRING / BAND);
 var L = 256;
+var DUST = { r0: 15, cell: 0.3, clump: 2.2, amp: 0.55, lo: 0.12, hi: 0.88, lift: 0.9 };
 function bakeDisk(seed = 3) {
   const R4 = rng(seed);
   const turns = new Int32Array(NRING), base = new Float32Array(NBAND), tex = new Float32Array(NBAND * L);
+  const dustN = new Int32Array(NRING), clumpN = new Int32Array(NRING);
   for (let k = 0; k < NRING; k++) {
     const r = R_IN + (k + 0.5) * RING_W;
     turns[k] = Math.max(1, Math.round(SPIN.turnsInner * Math.pow(R_IN / r, 1.5)));
+    dustN[k] = Math.max(8, Math.round(TAU26 * r / DUST.cell));
+    const rg = R_IN * Math.pow(SPIN.turnsInner / turns[k], 2 / 3);
+    clumpN[k] = Math.max(3, Math.round(TAU26 * rg / DUST.clump));
   }
   for (let j = 0; j < NBAND; j++) {
     const v = R4();
@@ -21724,21 +21729,32 @@ function bakeDisk(seed = 3) {
       tex[j * L + i] = s > 0.42 ? Math.pow(2, 0.5) : s < -0.5 ? Math.pow(2, -0.65) : 1;
     }
   }
-  return { turns, base, tex };
+  return { turns, base, tex, dustN, clumpN };
 }
 function emission(r) {
   const x = R_IN / r;
   return x * x * x * (1 - Math.sqrt(x)) / 0.056662;
 }
-var EDGE = 17.5;
-function diskCover(r, chk) {
-  if (r < R_IN || r > R_OUT) return 0;
-  return r < EDGE || chk === 0 ? 1 : 0;
+function ringOf(r) {
+  const ri = Math.floor((r - R_IN) / RING_W);
+  return ri < 0 ? 0 : ri >= NRING ? NRING - 1 : ri;
+}
+function dustAt(dk, r, phi, sec) {
+  if (r < DUST.r0) return 0;
+  if (r >= R_OUT) return -1;
+  const ri = ringOf(r), tr = dk.turns[ri];
+  let a = phi / TAU26 - tr * (sec / T);
+  a -= Math.floor(a);
+  const nc = dk.clumpN[ri], x = a * nc, i0 = x | 0, f2 = x - i0, i1 = i0 + 1 === nc ? 0 : i0 + 1;
+  const h0 = hash(i0 + tr * 4099, 71), h1 = hash(i1 + tr * 4099, 71);
+  const cl = h0 + (h1 - h0) * f2 * f2 * (3 - 2 * f2);
+  const s = (r - DUST.r0) / (R_OUT - DUST.r0);
+  const p = sstep(DUST.lo, DUST.hi, 1 - s + (cl - 0.5) * DUST.amp);
+  const ca = a * dk.dustN[ri] | 0;
+  return hash(ca + ri * 65537, 101) < p ? DUST.lift * (1 - p) : -1;
 }
 function diskTone(dk, r, phi, g, sec, k) {
-  let ri = Math.floor((r - R_IN) / RING_W);
-  if (ri < 0) ri = 0;
-  else if (ri >= NRING) ri = NRING - 1;
+  const ri = ringOf(r);
   const j = ri / BAND | 0;
   let a = phi / TAU26 - dk.turns[ri] * (sec / T);
   a -= Math.floor(a);
@@ -21943,6 +21959,8 @@ function drawStars(st, inv2, M, d, base, flat, vis) {
 
 // render.js
 var MAXHIT = 8;
+var HK_NEAR = 16;
+var HK_DUST = 32;
 var RING_LIFT = 0.4;
 var RAMP_F = DISK_RAMP.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
 function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays: rays2 }) {
@@ -21954,7 +21972,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
   const { vx, vy, vz } = rays2;
   const dPix = new Int32Array(N), dCount = new Uint8Array(N), dRing = new Float32Array(N);
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
-  const hK = new Uint8Array(N * MAXHIT);
+  const hK = new Uint8Array(N * MAXHIT), hS = new Uint8Array(N * MAXHIT);
   let nDisk = 0;
   const sOff = new Int32Array(N + 1);
   let sCap = N + 65536;
@@ -21998,6 +22016,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     bigStars: 0,
     secondStars: 0,
     edges: 0,
+    dust: 0,
     geoMs: 0
   };
   const dv = new Float64Array(3);
@@ -22147,14 +22166,14 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     for (let q2 = 0; q2 < nDR; q2++) {
       const p = drPix[q2], nsub = drSub[q2];
       const ex = drE[q2 * 3], ey = drE[q2 * 3 + 1], ez = drE[q2 * 3 + 2];
-      const py = p / W | 0, px = p - py * W, chk = px + py & 1;
+      const py = p / W | 0;
       const Bq = ex * Nx + ey * Ny + ez * Nz;
       let phi0 = Math.atan2(-A, Bq);
       phi0 -= Math.floor(phi0 / Math.PI) * Math.PI;
       const eM = ex * Mx + ey * My + ez * Mz;
       let nh = 0, vsum = 0;
       for (let u0i = drOff[q2], e = drOff[q2 + 1]; u0i < e; u0i++) {
-        const i = subI[u0i], a = subA[u0i], b = subB[u0i], slot = subSlot[u0i];
+        const i = subI[u0i], a = subA[u0i], b = subB[u0i], slot = subSlot[u0i], sub = u0i - drOff[q2];
         let hit = 0;
         if (i + 1 <= iDisk) {
           const pe = Math.max(phiEnd[i], phiEnd[i + 1]);
@@ -22164,7 +22183,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
             const u0 = rowU(i, phi), u1 = rowU(i + 1, phi), u = u0 + (u1 - u0) * a;
             if (u <= 1 / R_OUT || u >= 1 / R_IN) continue;
             const r = 1 / u;
-            if (!diskCover(r, chk)) continue;
+            const solid = r < DUST.r0;
             const cp = Math.cos(phi), sp = Math.sin(phi);
             const Px = r * (-cp * dx + sp * ex), Py = r * (-cp * dy + sp * ey), Pz = r * (-cp * dz + sp * ez);
             const ph = Math.atan2(Px * Yx + Py * Yy + Pz * Yz, Px * Xx + Py * Xy + Pz * Xz);
@@ -22174,13 +22193,16 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
             hPhi[h] = ph;
             hG[h] = g;
             hW[h] = 1 / nsub;
-            hK[h] = kk | (cp > 0 ? 16 : 0);
+            hS[h] = sub;
+            hK[h] = kk | (cp > 0 ? HK_NEAR : 0) | (solid ? 0 : HK_DUST);
             nh++;
             hits++;
-            hit = 1;
             if (g < gMin) gMin = g;
             if (g > gMax) gMax = g;
-            break;
+            if (solid) {
+              hit = 1;
+              break;
+            }
           }
         }
         if (slot >= 0) {
@@ -22243,24 +22265,34 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     paintDisk(sec);
     return stats;
   }
-  const pTone = new Int8Array(N).fill(-1), pLay = new Uint8Array(N).fill(255), pR = new Float32Array(N);
+  const pTone = new Int8Array(N).fill(-1), pLay = new Uint8Array(N).fill(255), pR = new Float32Array(N), pDust = new Uint8Array(N);
   function paintDisk(sec) {
     const t02 = performance.now();
+    let dust = 0;
     for (let k = 0; k < nDisk; k++) {
       const pp = dPix[k], n = dCount[k];
-      let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0;
+      let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0, wd = 0, done = 0;
       for (let j = 0; j < n; j++) {
-        const h = k * MAXHIT + j, w = hW[h], kk = hK[h] & 15;
-        const q3 = diskTone(disk2, hR[h], hPhi[h], hG[h], sec, kk);
+        const h = k * MAXHIT + j, sb = 1 << hS[h];
+        if (done & sb) continue;
+        const fl2 = hK[h];
+        const lift = fl2 & HK_DUST ? dustAt(disk2, hR[h], hPhi[h], sec) : 0;
+        if (lift < 0) continue;
+        done |= sb;
+        const w = hW[h], kk = fl2 & 15;
+        const q3 = Math.min(DISK_RAMP.length - 1, diskTone(disk2, hR[h], hPhi[h], hG[h], sec, kk) + lift);
         if (kk === 0) {
           q0 += q3 * w;
           w0 += w;
-          near += hK[h] & 16 ? w : 0;
+          near += fl2 & HK_NEAR ? w : 0;
           r0 += hR[h] * w;
         }
+        if (fl2 & HK_DUST) wd += w;
         qa += q3 * w;
         wa += w;
       }
+      pDust[pp] = wd >= 0.5 ? 1 : 0;
+      if (wd >= 0.5) dust++;
       let q2 = -1, lay = 255;
       if (w0 >= 0.5) {
         q2 = q0 / w0;
@@ -22295,7 +22327,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
       const lay = pLay[pp];
       if (lay > 0) {
         const py = pp / W | 0, px = pp - py * W;
-        const nb = (q2) => pLay[q2] === 0 && (lay === 2 || Math.abs(pR[q2] - pR[pp]) > 2);
+        const nb = (q2) => pLay[q2] === 0 && pDust[q2] === 0 && (lay === 2 || Math.abs(pR[q2] - pR[pp]) > 2);
         if (py > 0 && nb(pp - W) || py < H - 1 && nb(pp + W) || px > 0 && nb(pp - 1) || px < W - 1 && nb(pp + 1)) {
           t = Math.max(0, t - 2);
           edges++;
@@ -22308,6 +22340,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
       flat[pp] = 1;
     }
     stats.edges = edges;
+    stats.dust = dust;
     stats.diskMs = performance.now() - t02;
   }
   return { out, flat, full, resky, paintDisk, stats, geo, diskPixels: () => nDisk };
@@ -22597,7 +22630,8 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
     ["stars", "\u03B2(\u03B8) = \xB1\u03B3", () => `${String(R4.stats.stars).padStart(4, " ")} \xB7 \uD070 \uBCC4 ${String(R4.stats.bigStars).padStart(2, " ")} \xB7 \uB458\uC9F8 \uC0C1 ${String(R4.stats.secondStars).padStart(3, " ")}`, "\uBCC4 \uB3C4\uD2B8: \uBE14\uB799\uD640 \uBC29\uD5A5\uC5D0\uC11C \u03B3 \uB5A8\uC5B4\uC9C4 \uBCC4\uC758 \uCCAB\uC9F8 \uC0C1(\uBCC4 \uCABD)\xB7\uB458\uC9F8 \uC0C1(\uBC18\uB300\uCABD, \uBE14\uB799\uD640 \uB4A4\uB97C \uC9C0\uB0A0 \uB54C). \uBC1D\uAE30 \xD7 \uB80C\uC988 \uBC30\uC728 \u03BC\uB85C \uC810\xB7\uC2ED\uC790\xB7\uD070 \uBCC4"],
     ["view", "az, el (\uB4DC\uB798\uADF8)", () => `${deg(view2.az - VIEW0.az)} ${deg(view2.el)}${orbit2.dragging() ? " \u270B" : ""}`, "\uC2DC\uC810: \uAC00\uB85C = \uC6D0\uBC18 \uCD95 \uB458\uB808, \uC138\uB85C = \uC6D0\uBC18 \uC704(+)\xB7\uC544\uB798(\u2212). \uB450 \uBC88 \uB204\uB974\uAE30\xB7R = \uCC98\uC74C \uC2DC\uC810"],
     ["incl", "acos |n\xB7N|", () => `${R4.stats.incl.toFixed(1).padStart(5, " ")}\xB0`, "\uC2DC\uC120\uACFC \uC6D0\uBC18 \uCD95 \uC0AC\uC774 \uAC01 (90\xB0 \uC606\uBAA8\uC2B5 \u2194 0\xB0 \uC704\uC5D0\uC11C \uBCF8 \uACE0\uB9AC)"],
-    ["disk", "\u03C6\u2080 + k\u03C0", () => `${String(R4.stats.disk).padStart(5, " ")}\uB3C4\uD2B8 \xB7 \uACE0\uB9AC ${String(R4.stats.ring).padStart(3, " ")} \xB7 \uAC00\uB9BC \uC120 ${String(R4.stats.edges).padStart(3, " ")}`, `\uC6D0\uBC18\xB7\uAD11\uC790 \uACE0\uB9AC \uB3C4\uD2B8 \xB7 1\uB3C4\uD2B8 \uAD11\uC790 \uACE0\uB9AC \xB7 \uAC00\uAE4C\uC6B4 \uBA74\uC774 \uB4A4\uB97C \uAC00\uB9AC\uB294 \uC120, \uC6D0\uBC18 ${R_IN}\u2013${R_OUT}M`],
+    ["disk", "\u03C6\u2080 + k\u03C0", () => `${String(R4.stats.disk).padStart(5, " ")}\uB3C4\uD2B8 \xB7 \uACE0\uB9AC ${String(R4.stats.ring).padStart(3, " ")} \xB7 \uAC00\uB9BC \uC120 ${String(R4.stats.edges).padStart(3, " ")}`, `\uC6D0\uBC18\xB7\uAD11\uC790 \uACE0\uB9AC \uB3C4\uD2B8 \xB7 1\uB3C4\uD2B8 \uAD11\uC790 \uACE0\uB9AC \xB7 \uAC00\uAE4C\uC6B4 \uBA74\uC774 \uB4A4\uB97C \uAC00\uB9AC\uB294 \uC120, \uAF49 \uCC2C \uC6D0\uBC18 ${R_IN}\u2013${DUST.r0}M`],
+    ["dust", `P(r) \xB7 \uB369\uC5B4\uB9AC (${DUST.r0}\u2013${R_OUT}M)`, () => `${String(R4.stats.dust).padStart(5, " ")}\uB3C4\uD2B8`, "\uD769\uC5B4\uC9C4 \uB3C4\uD2B8: \uC6D0\uBC18 \uBC14\uAE65 \uCE78\uB9C8\uB2E4 \uC788\uC744 \uD655\uB960\uC774 \uBC16\uC73C\uB85C \uAC08\uC218\uB85D \uC904\uC5B4\uB4E6(\uB369\uC5B4\uB9AC\uC9F8 \uB4E4\uCB49\uB0A0\uCB49), \uCE78\uC740 \uACE0\uB9AC\uC640 \uD568\uAED8 \uB3CE"],
     ["g", "\u221A(1\u22123M/r) / (1 \u2212 \u03A9\xB7Lz)", () => R4.stats.disk ? `${R4.stats.gMin.toFixed(2)} \u2013 ${R4.stats.gMax.toFixed(2)}` : "   \u2013", `\uAD00\uCE21/\uBC29\uCD9C \uC9C4\uB3D9\uC218: 1\uBCF4\uB2E4 \uD06C\uBA74 \uB2E4\uAC00\uC624\uB294 \uCABD(\uBC1D\uC74C), \uC791\uC73C\uBA74 \uBA40\uC5B4\uC9C0\uB294 \uCABD. \uBC1D\uAE30 \u221D g^${DOPPLER} \u2192 \uC8FC\uD669 ${NT}\uB2E8\uACC4`],
     ["spin", `${SPIN.turnsInner}\xB7(${R_IN}/r)^1.5`, () => `${(T / SPIN.turnsInner).toFixed(1)}\uCD08/\uBC14\uD034`, "\uAC00\uC7A5 \uC548\uCABD \uACE0\uB9AC \uD55C \uBC14\uD034 \uC2DC\uAC04 (\uCF00\uD50C\uB7EC \uD68C\uC804, \uBC14\uAE65\uC77C\uC218\uB85D \uB290\uB9BC)"],
     ["frame", "full \xB7 sky \xB7 disk", () => `${String(stat2.full).padStart(4, " ")} \xB7 ${String(stat2.sky).padStart(5, " ")} \xB7 ${String(stat2.diskOnly).padStart(5, " ")} \xB7 ${stat2.lastMs.toFixed(0).padStart(3, " ")}ms`, "\uBE5B \uACBD\uB85C\uBD80\uD130 \uB2E4\uC2DC(\uC2DC\uC810 \uBC14\uB01C) \xB7 \uD558\uB298\uB9CC \uB2E4\uC2DC(\uD55C \uAC78\uC74C) \xB7 \uC6D0\uBC18\uB9CC \uB2E4\uC2DC \xB7 \uB9C8\uC9C0\uB9C9 \uACC4\uC0B0 \uC2DC\uAC04"],
@@ -22607,7 +22641,7 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
     ["core", "ACCENT[1]", () => "SW" + hex(ACCENT[1]), "\uC740\uD558 \uC911\uC2EC \uCABD \uB760"],
     ["nebula", "ACCENT[8]", () => "SW" + hex(ACCENT[8]), "\uBD84\uD64D \uC131\uC6B4 (\uC218\uC18C)"]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "stars", "frame", "view", "incl", "disk", "g"]);
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "stars", "frame", "view", "incl", "disk", "dust", "g"]);
   con.innerHTML = `<span class="c">// blackhole.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 1 (\uBE5B \uAE38 \uACC4\uC0B0 \uACB0\uACFC) \xB7 \uBCC4 ${sky2.stars} \xB7 \uAD7D\uAE30 ${bakeMs2}ms \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD73 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (RGB555, \uC6D0\uBC18 ${NT}\uC0C9) \xB7 \uBE5B \uAE38 \uD45C ${lens2.NB}\uC904 (\uC77C\uBC18\uC0C1\uB300\uB860 \uADA4\uB3C4\uC2DD d\xB2u/d\u03C6\xB2 + u = 3Mu\xB2, ${lens2.ms}ms) \xB7 \uADF8\uB9BC\uC744 \uB04C\uBA74 \uC2DC\uC810\uC774 \uB3CE</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));

@@ -14,8 +14,7 @@ export const D = 80;                              // 관측자 거리 (M). 가�
 export const K0 = Math.sqrt(1 - 2 / D);           // 멈춰 있는 관측자가 재는 각도 보정
 export const BC = 3 * Math.sqrt(3);               // 임계 충돌 변수 3√3 M: 이보다 안쪽으로 오는 빛은 빨려 든다 (그림자 가장자리)
 export const R_IN = 6;                            // 원반 안쪽 끝 = ISCO(가장 안쪽 안정 원궤도) 6M
-export const R_OUT = 18;                          // 원반 바깥 끝 (흐려지기 시작 13M)
-export const R_FADE = 13;
+export const R_OUT = 23;                          // 원반 가스가 닿는 가장 바깥 (v1.3: 꽉 찬 원반은 15M까지, 15–23M은 흩어진 도트가 모여 원반이 됨 — disk.js DUST)
 export const SHADOW_PX = 24;                      // 그림자 반지름(도트) — 화면에 보일 블랙홀 크기를 이것으로 정한다 (v1.2: 640×360이라 18 × 4/3, 보이는 넓이는 같음)
 export const SHADOW_ANG = Math.asin(BC * K0 / D); // 그림자 반지름(라디안)
 export const F = SHADOW_PX / SHADOW_ANG;          // 도트/라디안 (등거리 투영: 화면 가운데서 ρ도트 = ρ/F 라디안)
@@ -44,7 +43,9 @@ export function buildLens() {
   const x0 = Math.asinh((0 - BC) / WB), x1 = Math.asinh((bMax - BC) / WB), dx = (x1 - x0) / (NB - 1);
   const b = new Float64Array(NB), phiInf = new Float64Array(NB), beta = new Float32Array(NB), cap = new Uint8Array(NB);
   const phiEnd = new Float32Array(NB), foot = new Float32Array(NB);
-  const bDisk = R_OUT * 1.6;                                // 이보다 멀리 지나가는 빛은 원반에 닿을 수 없다(근점 > R_OUT)
+  // 이보다 멀리 지나가는 빛은 원반에 닿을 수 없다: 빛이 가장 가까이 오는 거리 r_p와 b = r_p/√(1 − 2M/r_p) — r_p > R_OUT이면 빛의 모든 점이 R_OUT 밖.
+  // 5 % 여유(표 두 줄 사이 보간). v1.2까지는 1.6·R_OUT으로 넉넉히 잡았음 → v1.3은 원반이 넓어진 대신 이 값을 정확히 잡아 계산할 도트 수를 지킴
+  const bDisk = R_OUT / Math.sqrt(1 - 2 / R_OUT) * 1.05;
   const rowOff = new Int32Array(NB), rowLen = new Int32Array(NB);
   /** @type {number[]} */ const rowsTmp = [];
   let steps = 0, iDisk = 0;

@@ -7,13 +7,16 @@
 // 단계: full() = 빛 경로(시점이 바뀔 때만) → paintSky() = 하늘 색 + 별 도트(하늘이 한 걸음 돌 때, 빛 경로는 그대로라 빠름) → paintDisk() = 원반(2틱마다).
 // v1.2: 원반·광자 고리는 주황 5단계 중 하나로만 칠한다(섞지 않음, 경계만 바둑판). 원반 둘레 번짐은 뺐다(중간색이 많이 생겨서).
 //   도트마다 '그대로 둘 색' 표시(flat)를 남겨 마지막 색 맞춤에서 원반·별 도트에는 점무늬를 넣지 않는다.
+// v1.3: 원반 바깥(15–23M)은 흩어진 도트(disk.js dustAt) — 있을지 없을지가 시간(고리 회전)에 따라 바뀌므로 full()은 그 만남을 '어쩌면'으로
+//   기록만 하고 뒤까지 계속 찾는다(가려지지 않음). paintDisk()가 그 순간 도트가 있는지 보고 앞에서부터 처음 있는 것을 칠한다.
 import { W, H } from './period.js';
 import { D, K0, BC, R_IN, R_OUT, F, lensIndex, DPHI } from './lens.js';
 import { sampleSky } from './sky.js';
-import { diskTone, toneIndex, diskCover, DISK_RAMP, DOPPLER, TONE } from './disk.js';
+import { diskTone, toneIndex, dustAt, DUST, DISK_RAMP, DOPPLER, TONE } from './disk.js';
 import { drawStars } from './stars.js';
 
-const MAXHIT = 8;                                   // 한 도트에서 기록하는 원반 만남 수 (앞면/뒷면 아치, 아래 상, 광자 고리 × 나눠 본 수)
+const MAXHIT = 8;                                   // 한 도트에서 기록하는 원반 만남 수 (앞면/뒷면 아치, 아래 상, 광자 고리 × 나눠 본 수, 흩어진 도트 뒤의 것)
+const HK_NEAR = 16, HK_DUST = 32;                   // hK 표시: 관측자 쪽 반(가까운 면), 흩어진 도트 자리(있을 때만 덮음)
 const RING_LIFT = 0.4;                              // 1도트 광자 고리는 같은 자리 원반보다 0.4단계 밝게 (그림자 가장자리를 또렷하게, 연출)
 const RAMP_F = DISK_RAMP.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
 
@@ -32,7 +35,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   // 원반 도트 기록 (full()이 채우고 paintDisk()가 씀)
   const dPix = new Int32Array(N), dCount = new Uint8Array(N), dRing = new Float32Array(N);   // dRing: 광자 고리 도트면 그 자리 g, 아니면 0
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
-  const hK = new Uint8Array(N * MAXHIT);
+  const hK = new Uint8Array(N * MAXHIT), hS = new Uint8Array(N * MAXHIT);   // hS: 그 만남이 도트 안 몇 번째 나눠 본 칸인지
   let nDisk = 0;
   // 하늘 표본: 도트 p의 표본은 sOff[p] … sOff[p+1]−1. 휘어져 빠져나간 방향(카메라 좌표)·무게(남은 빛 ÷ 나눠 본 수)·밉 단계.
   // 시점이 그대로면 하늘이 돌아도 이 값은 같다(하늘 회전은 카메라 → 은하 행렬 Mcg에만 들어감)
@@ -49,7 +52,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   const BK = D / K0;
   const footScale = (sky.n0 / 2) / F;                 // 하늘 텍셀/도트 (화면 가운데 근처)
   const stats = { lensed: 0, disk: 0, ring: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, starMs: 0,
-    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, geoMs: 0 };
+    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, dust: 0, geoMs: 0 };
   const dv = new Float64Array(3);                     // 블랙홀 방향 (카메라 좌표)
 
   /** 표 줄 i에서 φ 자리의 u (줄 끝을 넘으면 끝 값: 0 = 멀어짐, 0.5 = 빨려 듦) @param {number} i @param {number} phi */
@@ -63,7 +66,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
 
   // ---- 빛 경로 (블랙홀 자리마다 한 번): 블랙홀이 화면 가운데 고정(v1.1)이고 빛 경로는 블랙홀 방향 둘레로 대칭이라,
   // 도트마다 '휘어져 빠져나간 방향(카메라 좌표)·밉 단계·빨려 듦'은 시점을 돌려도 같다. 시점에 따라 바뀌는 것은 원반의 기울기뿐 →
-  // 원반에 닿을 수 있는 도트(b ≤ 1.6·R_OUT, 화면 가운데 반지름 약 135도트)만 시점마다 원반을 다시 찾는다 (v1.2: 640×360에서 끌기 속도 지키려고).
+  // 원반에 닿을 수 있는 도트(b ≤ lens.bDisk ≈ 1.1·R_OUT, 화면 가운데 반지름 약 125도트)만 시점마다 원반을 다시 찾는다 (v1.2: 640×360에서 끌기 속도 지키려고).
   let geoKey = '';
   // 원반에 닿을 수 있는 도트: 도트 번호, ê(3), 나눠 본 수, 광자 고리 여부. 나눠 본 칸마다 표 자리 i·a, b, 하늘 표본 자리(빨려 들면 −1)
   let nDR = 0;
@@ -169,14 +172,14 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
     for (let q = 0; q < nDR; q++) {
       const p = drPix[q], nsub = drSub[q];
       const ex = drE[q * 3], ey = drE[q * 3 + 1], ez = drE[q * 3 + 2];
-      const py = (p / W) | 0, px = p - py * W, chk = (px + py) & 1;
+      const py = (p / W) | 0;
       const Bq = ex * Nx + ey * Ny + ez * Nz;
       let phi0 = Math.atan2(-A, Bq);
       phi0 -= Math.floor(phi0 / Math.PI) * Math.PI;   // 원반 평면을 처음 지나는 각 [0, π)
       const eM = ex * Mx + ey * My + ez * Mz;
       let nh = 0, vsum = 0;
       for (let u0i = drOff[q], e = drOff[q + 1]; u0i < e; u0i++) {
-        const i = subI[u0i], a = subA[u0i], b = subB[u0i], slot = subSlot[u0i];
+        const i = subI[u0i], a = subA[u0i], b = subB[u0i], slot = subSlot[u0i], sub = u0i - drOff[q];
         let hit = 0;
         if (i + 1 <= iDisk) {
           const pe = Math.max(phiEnd[i], phiEnd[i + 1]);
@@ -186,7 +189,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
             const u0 = rowU(i, phi), u1 = rowU(i + 1, phi), u = u0 + (u1 - u0) * a;
             if (u <= 1 / R_OUT || u >= 1 / R_IN) continue;
             const r = 1 / u;
-            if (!diskCover(r, chk)) continue;
+            const solid = r < DUST.r0;                // 꽉 찬 원반이면 덮고 끝, 흩어진 도트 자리면 기록하고 뒤도 계속 찾음
             const cp = Math.cos(phi), sp = Math.sin(phi);
             // 원반 위 점 P = r(cos φ·n_o + sin φ·ê)
             const Px = r * (-cp * dx + sp * ex), Py = r * (-cp * dy + sp * ey), Pz = r * (-cp * dz + sp * ez);
@@ -194,10 +197,11 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
             // g = 관측 진동수 / 방출 진동수 (원궤도 가스: u^t = 1/√(1−3M/r), 각속도 Ω = r^−1.5)
             const g = Math.sqrt(1 - 3 / r) / (1 - Math.pow(r, -1.5) * Lz);
             const h = nDisk * MAXHIT + nh;
-            hR[h] = r; hPhi[h] = ph; hG[h] = g; hW[h] = 1 / nsub; hK[h] = kk | (cp > 0 ? 16 : 0);   // +16 = 관측자 쪽 반(가까운 면)
-            nh++; hits++; hit = 1;
+            hR[h] = r; hPhi[h] = ph; hG[h] = g; hW[h] = 1 / nsub; hS[h] = sub;
+            hK[h] = kk | (cp > 0 ? HK_NEAR : 0) | (solid ? 0 : HK_DUST);
+            nh++; hits++;
             if (g < gMin) gMin = g; if (g > gMax) gMax = g;
-            break;                                    // 원반은 덮으면 끝 (뒤는 가려짐)
+            if (solid) { hit = 1; break; }            // 꽉 찬 원반은 덮으면 끝 (뒤는 가려짐)
           }
         }
         if (slot >= 0) { sW[slot] = hit ? 0 : 1 / nsub; if (!hit) vsum += 1 / nsub; }
@@ -251,25 +255,37 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   function resky(M, sec) { paintSky(M); paintDisk(sec); return stats; }
 
   // 원반 도트마다 고른 단계·층 (가림 선 찾기용): 층 0 = 가까운 면(k 0, 관측자 쪽 반), 1 = 먼 면(k 0), 2 = 다른 상·광자 고리, 255 = 바탕
-  const pTone = new Int8Array(N).fill(-1), pLay = new Uint8Array(N).fill(255), pR = new Float32Array(N);
+  // pDust 1 = 흩어진 도트(가림 선을 만들지 않음: 낱 도트마다 테두리가 생기면 잡음처럼 보여서)
+  const pTone = new Int8Array(N).fill(-1), pLay = new Uint8Array(N).fill(255), pR = new Float32Array(N), pDust = new Uint8Array(N);
 
   /**
    * 원반 도트만 다시 칠함 (무늬가 돌았을 때). 바뀌는 줄은 stats.paintY0 … paintY1.
+   * 나눠 본 칸마다 앞에서부터 처음 '있는' 만남을 고른다(꽉 찬 원반은 늘 있음, 흩어진 도트 자리는 이 순간 도트가 있을 때만).
    * 도트마다: 처음 만난 면(k 0)이 반 넘게 덮으면 그 단계, 아니면 광자 고리, 아니면 다른 상(아래 상 등), 아니면 바탕(하늘·그림자).
    * 그다음 가까운 면이 뒤의 것(먼 면·아래 상)을 가리는 경계에서, 뒤쪽 도트 한 줄을 2단계 어둡게 (가림 선 = 앞뒤가 읽히는 도트 그림의 입체 표현)
    * @param {number} sec
    */
   function paintDisk(sec) {
     const t0 = performance.now();
+    let dust = 0;
     for (let k = 0; k < nDisk; k++) {
       const pp = dPix[k], n = dCount[k];
-      let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0;
+      let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0, wd = 0, done = 0;
       for (let j = 0; j < n; j++) {
-        const h = k * MAXHIT + j, w = hW[h], kk = hK[h] & 15;
-        const q = diskTone(disk, hR[h], hPhi[h], hG[h], sec, kk);
-        if (kk === 0) { q0 += q * w; w0 += w; near += hK[h] & 16 ? w : 0; r0 += hR[h] * w; }
+        const h = k * MAXHIT + j, sb = 1 << hS[h];
+        if (done & sb) continue;                      // 이 칸은 이미 앞의 것이 덮음
+        const fl = hK[h];
+        const lift = fl & HK_DUST ? dustAt(disk, hR[h], hPhi[h], sec) : 0;
+        if (lift < 0) continue;                       // 흩어진 도트 자리인데 지금은 비었음 → 뒤의 것
+        done |= sb;
+        const w = hW[h], kk = fl & 15;
+        const q = Math.min(DISK_RAMP.length - 1, diskTone(disk, hR[h], hPhi[h], hG[h], sec, kk) + lift);
+        if (kk === 0) { q0 += q * w; w0 += w; near += fl & HK_NEAR ? w : 0; r0 += hR[h] * w; }
+        if (fl & HK_DUST) wd += w;
         qa += q * w; wa += w;
       }
+      pDust[pp] = wd >= 0.5 ? 1 : 0;
+      if (wd >= 0.5) dust++;
       let q = -1, lay = 255;
       if (w0 >= 0.5) { q = q0 / w0; lay = near * 2 >= w0 ? 0 : 1; pR[pp] = r0 / w0; }
       else if (dRing[k] > 0) { q = Math.max(0, Math.min(DISK_RAMP.length - 1, (DOPPLER * Math.log2(dRing[k]) + TONE.c) * TONE.k + RING_LIFT)); lay = 2; }
@@ -288,13 +304,13 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       if (lay > 0) {
         // 위·아래·옆 이웃 중 가까운 면이 있고, 그것이 다른 상이거나(층 2) 같은 k 0이라도 반지름이 2M 넘게 차이 나면(겹쳐 가림) → 가림 선
         const py = (pp / W) | 0, px = pp - py * W;
-        const nb = (/** @type {number} */ q) => pLay[q] === 0 && (lay === 2 || Math.abs(pR[q] - pR[pp]) > 2);
+        const nb = (/** @type {number} */ q) => pLay[q] === 0 && pDust[q] === 0 && (lay === 2 || Math.abs(pR[q] - pR[pp]) > 2);
         if ((py > 0 && nb(pp - W)) || (py < H - 1 && nb(pp + W)) || (px > 0 && nb(pp - 1)) || (px < W - 1 && nb(pp + 1))) { t = Math.max(0, t - 2); edges++; }
       }
       const c = RAMP_F[t];
       out[p3] = c[0]; out[p3 + 1] = c[1]; out[p3 + 2] = c[2]; flat[pp] = 1;
     }
-    stats.edges = edges;
+    stats.edges = edges; stats.dust = dust;
     stats.diskMs = performance.now() - t0;
   }
 
