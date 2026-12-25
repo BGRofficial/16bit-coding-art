@@ -3,6 +3,7 @@
    ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
 html.film #bar, html.film #con, html.film #credit { display: none !important; }
 html.film, html.film body { background: #0b0806; }
+html.film #err { z-index: 60; }   /* 작품 오류 글자는 필름 위로 */
 html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: var(--film-r, 0px);
                    top: var(--film-t, 0px); bottom: var(--film-b, 0px); }
 #film { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;

@@ -12,6 +12,9 @@
 - 작품 코드는 그대로 두고 숨은 원래 버튼(#play #snd [data-s] #bit #reset #clock)을 대신 누르고 상태를 읽는다. 없는 버튼은 글자도 숨김
 - `?ui=0` 그림만(영상 캡처), `?ui=console` 예전 조작 막대·콘솔 화면
 
-넣기: `python3 tools/film/add_film.py <작품>/03_코드/src/index.html --no A01 --title 운해 [--stage '#view'] [--hint '마우스 힌트|터치 힌트']`
+넣기: `python3 tools/film/add_film.py <작품>/03_코드/src/index.html --no A01 --title 운해 [--stage '#view'] [--hint '마우스 힌트|터치 힌트'] [--fit center]`
+- `--fit center`: 주인공이 화면 한가운데인 작품은 컷 사이 틈이 가운데를 가르지 않게 늘 가운데 한 장(모닥불·크리스마스 트리·블랙홀)
+
+작품별로 쓴 값(2026-12-25 앱 페이지): A01 운해 · A02 말티재 · A03 모닥불 `--fit center` · A04 라이딩 · A05 크리스마스 트리 `--hint '볼을 끌어 튕기기|볼을 끌어 튕기기' --fit center` · A06 도화운 · A07 블랙홀 `--hint '끌어서 돌려 보기|끌어서 돌려 보기' --fit center`. 크리스마스 카드는 넣지 않음(사용자 결정)
 이미 들어 있으면 지금 블록으로 바꾼다. JS는 저작권 띠 스크립트보다 먼저 들어가야 띠를 지우고 멈춘다(add_film.py가 그 자리에 넣음).
 시험 훅: `window.__film.layout()`, `window.__film.render()`

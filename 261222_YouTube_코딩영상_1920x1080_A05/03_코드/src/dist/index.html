@@ -53,6 +53,70 @@
             background: #000; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: auto; }
   body.bare #credit { display: none; }
 </style>
+<!-- film-frame:head -->
+<script>if (!/[?&]ui=(0|console)(&|$)/.test(location.search)) document.documentElement.classList.add('film');</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@600;700&display=swap">
+<style>
+/* 필름 틀 (공용 블록 v1, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
+   세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠. 위치·크기는 film_frame.js가 정함.
+   ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
+html.film #bar, html.film #con, html.film #credit { display: none !important; }
+html.film, html.film body { background: #0b0806; }
+html.film #err { z-index: 60; }   /* 작품 오류 글자는 필름 위로 */
+html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: var(--film-r, 0px);
+                   top: var(--film-t, 0px); bottom: var(--film-b, 0px); }
+#film { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;
+        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --fs: 13px; --pad: 20px;
+        color: var(--ink); font: 600 var(--fs)/1 "Barlow Condensed", "Noto Sans KR", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+#film .base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#film .base .fb { fill: var(--base); }
+#film .base .fg { opacity: .9; }
+#film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
+              text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
+#film .ea { gap: calc(var(--fs) * 1.05); }
+#film .ea .sp { flex: 1; }
+#film .ttl b { font-weight: 700; font-size: 1.18em; letter-spacing: .02em; margin-inline-end: .35em; }
+#film .ttl i { font: normal 700 .9em/1 "Noto Sans KR", sans-serif; letter-spacing: .08em; }
+#film .hint { color: var(--dim); font: 600 .82em/1 "Noto Sans KR", sans-serif; letter-spacing: .04em; }
+#film .hint .t { display: none; }
+@media (pointer: coarse) { #film .hint .t { display: inline; } #film .hint .m { display: none; } }
+#film .b { all: unset; pointer-events: auto; position: relative; cursor: pointer; color: var(--ink);
+           display: inline-flex; align-items: center; gap: .3em; padding: .3em .12em; border-radius: 4px; }
+#film .b::after { content: ""; position: absolute; inset: -8px; }
+#film .b:hover { color: var(--hot); text-shadow: 0 0 .7em rgba(255, 170, 120, .65); }
+#film .b:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#film .b[hidden], #film .hint[hidden] { display: none; }
+#film .b.dim { color: var(--dim); }
+#film .clk { color: var(--dim); font-weight: 500; margin-inline-start: .25em; font-variant-numeric: tabular-nums; }
+#film .snd.wait { animation: filmblink 1.4s steps(2, jump-none) infinite; }
+@keyframes filmblink { 50% { opacity: .35; } }
+#film .spd { display: inline-flex; align-items: center; gap: .15em; }
+#film .opts { display: none; gap: .05em; }
+#film .opts .b { padding: .3em .38em; color: var(--dim); }
+#film .opts .b.on { color: var(--hot); }
+#film .spd.open .opts { display: inline-flex; }
+/* 컷마다 찍힌 번호·이름 (필름의 18 · KODAK E100 · 18A 자리) */
+#film .eb > span { position: absolute; display: flex; align-items: center; }
+#film .eb .n { font-weight: 700; font-size: 1.12em; }
+#film .eb .mk { font-weight: 600; font-size: .92em; }
+#film .eb .mk em { font-style: normal; font-weight: 700; margin-inline-start: .45em; }
+#film .eb .a { color: var(--dim); font-weight: 600; font-size: .9em; }
+/* 세로: 좌우 띠, 글자는 90도 돌아 위에서 아래로 */
+#film.port .edge { top: 0; bottom: 0; width: var(--bw); writing-mode: vertical-rl; text-orientation: sideways; }
+#film.port .ea { left: 0; padding: var(--pad) 0; }
+#film.port .eb { right: 0; }
+#film.port .eb > span { left: 0; right: 0; justify-content: flex-start; }
+#film.port .ea .b::after { inset: -8px -14px -8px -8px; }
+/* 가로: 위아래 띠 */
+#film.land .edge { left: 0; right: 0; height: var(--bw); }
+#film.land .ea { bottom: 0; padding: 0 var(--pad); }
+#film.land .eb { top: 0; }
+#film.land .eb > span { top: 0; bottom: 0; }
+#film.land .ea .b::after { inset: -14px -8px -8px -8px; }
+@media (prefers-reduced-motion: reduce) { #film .snd.wait { animation: none; text-decoration: underline; } }
+</style>
+<!-- /film-frame:head -->
 </head>
 <body>
 <div id="stage"><canvas id="view" tabindex="0" aria-label="크리스마스 트리 그림 (장식 볼·솔방울·캔디케인, 볼을 아래로 끌었다 놓으면 튕기며 볼 뒤에서 작은 장식들이 폭죽처럼 흩어진다)"></canvas></div>
@@ -77,6 +141,208 @@
   if (new URLSearchParams(location.search).get('ui') === '0') document.body.classList.add('bare');
 </script>
 <script type="module">import '@app/main.js';</script>
+<!-- film-frame:body -->
+<script data-no="A05" data-title="크리스마스 트리" data-stage="#stage" data-hint="볼을 끌어 튕기기|볼을 끌어 튕기기" data-fit="center">
+// 필름 틀 (공용 블록 v1, 원본 tools/film/film_frame.js) — 2026-12-25
+// 그림을 얇은 필름 띠로 감싼다. 세로 화면(휴대폰) = 3:4 컷이 위아래로 이어진 세로 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 가로 띠.
+// 컷 크기는 화면에 맞춘다: 띠 두께를 조금 조절해 컷이 딱 n장 들어가면 그렇게, 안 되면 가운데 한 장을 온전히 두고
+// 앞뒤 컷은 화면 끝에서 잘린 채 이어진다. 그림(#stage)은 띠 안쪽 전체에 한 장으로 그려지고 컷 사이 틈·모서리만 필름이 가린다.
+// 조작 막대·콘솔·저작권 띠는 숨기고, 재생·시각·배경음·배속·8/16비트는 숨은 원래 버튼을 대신 눌러 준다(작품 코드는 그대로).
+// ?ui=0(그림만)·?ui=console(예전 화면)이면 아무것도 하지 않는다.
+// 넣기: add_film.py (script 태그의 data-no·data-title·data-stage·data-hint·data-fit으로 작품 번호·제목·그림 자리·힌트·배치를 받음).
+(() => {
+  const ui = new URLSearchParams(location.search).get('ui');
+  if (ui === '0' || ui === 'console') return;
+  const me = document.currentScript, ds = (me && me.dataset) || {};
+  const root = document.documentElement;
+  root.classList.add('film');
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const RATIO = 4 / 3;                                   // 컷의 긴 변 ÷ 짧은 변 (세로 3:4, 가로 4:3)
+  const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16];
+  const lab = v => (v === 0.25 ? '¼' : v === 0.5 ? '½' : String(v));
+  const no = ds.no || '', title = ds.title || document.title;
+  const centerOnly = ds.fit === 'center';                // 주인공이 화면 한가운데인 작품: 컷 사이 틈이 가운데를 가르지 않게 늘 가운데 한 장
+  const [hintM, hintT] = (ds.hint || '').split('|');
+
+  const stage = $(ds.stage || '#stage');
+  if (stage && stage.id !== 'stage') {                   // #stage가 아닌 작품은 같은 자리를 글자로 지정
+    Object.assign(stage.style, { position: 'fixed', left: 'var(--film-l)', right: 'var(--film-r)', top: 'var(--film-t)', bottom: 'var(--film-b)' });
+  }
+  $('#credit')?.remove();                                // 저작권은 필름 가장자리 글자로 옮김 (띠 그리기도 멈춤)
+
+  // ---------- 숨은 원래 조작 ----------
+  const H = { play: $('#play'), snd: $('#snd'), bit: $('#bit'), rst: $('#reset'), clock: $('#clock') };
+  const sBtns = [...document.querySelectorAll('[data-s]')];
+
+  // ---------- 필름 그리기 ----------
+  const film = document.createElement('div');
+  film.id = 'film';
+  film.innerHTML =
+    '<svg class="base" aria-hidden="true"><defs><pattern id="filmGrain" patternUnits="userSpaceOnUse" width="160" height="160">' +
+      '<image width="160" height="160"></image></pattern></defs>' +
+      '<path class="fb" fill-rule="evenodd"></path><path class="fg" fill-rule="evenodd" fill="url(#filmGrain)"></path></svg>' +
+    '<div class="edge ea" role="toolbar" aria-label="조작">' +
+      `<span class="ttl"><b>${esc(no)}</b><i>${esc(title)}</i></span>` +
+      '<button class="b play" aria-label="재생·정지 (Space)"><span class="pl">▶ PLAY</span><span class="clk"></span></button>' +
+      (hintM ? `<span class="hint"><span class="m">${esc(hintM)}</span><span class="t">${esc(hintT || hintM)}</span></span>` : '') +
+      '<span class="sp"></span>' +
+      '<button class="b snd" aria-label="배경음 켜기·끄기 (M)">♪ ON</button>' +
+      '<span class="spd"><button class="b sx" aria-label="재생 속도 고르기" aria-expanded="false">×1</button><span class="opts">' +
+        SPEEDS.map(v => `<button class="b" data-v="${v}" aria-label="${lab(v)}배">${lab(v)}</button>`).join('') +
+      '</span></span>' +
+      '<button class="b bit" aria-label="색 단계 바꾸기 (8비트·16비트)">16BIT</button>' +
+      '<button class="b rst" aria-label="처음 시점으로">↺ VIEW</button>' +
+    '</div>' +
+    '<div class="edge eb" aria-hidden="true"></div>';
+  document.body.appendChild(film);
+  const paths = film.querySelectorAll('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  {                                                      // 필름 바탕의 입자: 160px 잡음 한 장을 만들어 무늬로 깔아 둠(한 번만)
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const x = c.getContext('2d'), im = x.createImageData(160, 160), px = im.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const n = Math.random(), dust = Math.random() < 0.0015;   // 고운 입자 + 드문 먼지 점
+      px[i] = 255; px[i + 1] = 214; px[i + 2] = 178;
+      px[i + 3] = dust ? 70 : Math.round(n * n * 26);
+    }
+    x.putImageData(im, 0, 0);
+    const img = film.querySelector('image'), url = c.toDataURL('image/png');
+    img.setAttribute('href', url);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+  }
+  const E = {
+    play: film.querySelector('.play'), pl: film.querySelector('.pl'), clk: film.querySelector('.clk'),
+    snd: film.querySelector('.snd'), spd: film.querySelector('.spd'), sx: film.querySelector('.sx'),
+    bit: film.querySelector('.bit'), rst: film.querySelector('.rst'),
+  };
+  E.play.hidden = !H.play;
+  E.snd.hidden = !H.snd;
+  E.spd.hidden = !sBtns.length;
+  E.bit.hidden = !H.bit;
+  E.rst.hidden = !H.rst;
+  E.clk.hidden = !H.clock;
+
+  let lastKey = '';
+  function layout() {
+    const vw = root.clientWidth, vh = root.clientHeight;
+    const port = vh >= vw;
+    const L = port ? vh : vw, X = port ? vw : vh;        // L 띠 방향 길이, X 가로지르는 폭
+    const key = vw + 'x' + vh;
+    if (key === lastKey) return;
+    lastKey = key;
+    const g = Math.round(Math.min(port ? 24 : 26, Math.max(12, X * (port ? 0.042 : 0.028)))); // 컷 사이 틈 (실제 필름처럼 넉넉히)
+    const b0 = Math.round(Math.min(44, Math.max(26, X * (port ? 0.085 : 0.05)))); // 띠 기본 두께
+    const bMax = Math.max(b0, X * (port ? 0.125 : 0.075));
+    let b = b0, len, fit = null;
+    const starts = [];
+    for (let n = 1; n <= (centerOnly ? 0 : 6); n++) {    // 컷 n장이 틈까지 딱 맞는 두께를 찾는다
+      const ln = (L - (n + 1) * g) / n, bb = (X - ln / RATIO) / 2;
+      if (bb >= 22 && bb <= bMax && (!fit || Math.abs(bb - b0) < Math.abs(fit.b - b0))) fit = { n, b: bb, len: ln };
+    }
+    if (fit) {
+      b = fit.b; len = fit.len;
+      for (let i = 0; i < fit.n; i++) starts.push(g + i * (len + g));
+    } else {                                             // 못 맞추면 가운데 한 장 + 앞뒤로 잘린 컷
+      len = (X - 2 * b) * RATIO;
+      const p = len + g;
+      let s = (L - len) / 2;
+      while (s > 0) s -= p;
+      for (; s < L; s += p) if (s + len > 0) starts.push(s);
+    }
+    const cross = X - 2 * b;
+    const r = Math.min(12, Math.max(4, cross * 0.022));  // 컷 모서리 둥글기
+    const fs = Math.round(Math.min(17, Math.max(11, b * 0.4)));
+
+    film.classList.toggle('port', port);
+    film.classList.toggle('land', !port);
+    film.style.setProperty('--bw', b + 'px');
+    film.style.setProperty('--fs', fs + 'px');
+    film.style.setProperty('--pad', Math.round(Math.max(g, starts[0] > 0 ? starts[0] : g) + r + 6) + 'px');
+    root.style.setProperty('--film-l', port ? b + 'px' : '0px');
+    root.style.setProperty('--film-r', port ? b + 'px' : '0px');
+    root.style.setProperty('--film-t', port ? '0px' : b + 'px');
+    root.style.setProperty('--film-b', port ? '0px' : b + 'px');
+
+    // 필름 바탕 = 화면 전체 − 둥근 컷 구멍들 (evenodd)
+    svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+    const rr = (x, y, w, h) =>
+      `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
+      `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+    const f = v => Math.round(v * 100) / 100;
+    let d = `M0 0H${vw}V${vh}H0Z`;
+    for (const s of starts) d += port ? rr(f(b), f(s), f(cross), f(len)) : rr(f(s), f(b), f(len), f(cross));
+    paths.forEach(el => el.setAttribute('d', d));
+
+    // 컷마다 번호 · © server_7095 16BIT · 번호A
+    let html = '';
+    starts.forEach((s, i) => {
+      const k = i + 1, at = (v, cls, body, shift) =>
+        `<span class="${cls}" style="${port ? 'top' : 'left'}:${f(v)}px;transform:translate${port ? 'Y' : 'X'}(${shift}%)">${body}</span>`;
+      html += at(s + r + 6, 'n', k, 0) +
+              at(s + len / 2, 'mk', '© server_7095<em>16BIT</em>', -50) +
+              at(s + len - r - 6, 'a', k + 'A', -100);
+    });
+    eb.innerHTML = html;
+  }
+
+  // ---------- 상태 읽어 글자로 ----------
+  function render() {
+    if (H.play) {
+      const on = /❚|⏸/.test(H.play.textContent);
+      E.pl.textContent = on ? '▶ PLAY' : '❚❚ PAUSE';
+      E.play.classList.toggle('dim', !on);
+      E.play.setAttribute('aria-pressed', String(on));
+    }
+    if (H.clock) E.clk.textContent = H.clock.textContent.trim();
+    if (H.snd) {
+      const miss = H.snd.disabled, wait = H.snd.classList.contains('wait');
+      const on = H.snd.getAttribute('aria-pressed') !== 'false' && !/끔|off/i.test(H.snd.textContent);
+      E.snd.textContent = miss ? '♪ —' : !on ? '♪ OFF' : wait ? '♪ TAP' : '♪ ON';
+      E.snd.classList.toggle('wait', !miss && on && wait);
+      E.snd.classList.toggle('dim', miss || !on);
+      E.snd.setAttribute('aria-pressed', String(on));
+    }
+    if (sBtns.length) {
+      const cur = sBtns.find(x => x.classList.contains('on'));
+      const v = cur ? parseFloat(cur.dataset.s) : 1;
+      E.sx.textContent = '×' + lab(v);
+      film.querySelectorAll('.opts .b').forEach(x => x.classList.toggle('on', parseFloat(x.dataset.v) === v));
+    }
+    if (H.bit) E.bit.textContent = (H.bit.textContent.match(/\d+/) || ['16'])[0] + 'BIT';
+  }
+
+  // ---------- 누르면 숨은 원래 버튼을 대신 누름 ----------
+  const press = el => { if (el && !el.disabled) el.click(); render(); setTimeout(render, 250); };
+  E.play.onclick = () => press(H.play);
+  E.bit.onclick = () => press(H.bit);
+  E.rst.onclick = () => press(H.rst);
+  // ♪: 작품 코드는 '아무 곳이나 처음 누르면 막힌 소리 시작'을 듣는데(♪ 원래 버튼만 뺌), 이 버튼도 빼야
+  // 누르는 순간 켜졌다가 click에서 다시 꺼지지 않는다.
+  for (const t of ['pointerdown', 'touchend', 'mousedown']) E.snd.addEventListener(t, ev => ev.stopPropagation());
+  E.snd.onclick = () => press(H.snd);
+  let shut = 0;
+  const openSpd = v => {
+    E.spd.classList.toggle('open', v);
+    E.sx.setAttribute('aria-expanded', String(v));
+    clearTimeout(shut);
+    if (v) shut = setTimeout(() => openSpd(false), 6000);
+  };
+  E.sx.onclick = () => openSpd(!E.spd.classList.contains('open'));
+  film.querySelectorAll('.opts .b').forEach(x => x.onclick = () => {
+    press(sBtns.find(s => parseFloat(s.dataset.s) === parseFloat(x.dataset.v)));
+    openSpd(false);
+  });
+
+  addEventListener('resize', layout);
+  new ResizeObserver(layout).observe(root);
+  layout();
+  render();
+  setInterval(render, 250);
+  window.__film = { layout: () => { lastKey = ''; layout(); }, render };   // 시험용 훅
+})();
+</script>
+<!-- /film-frame:body -->
 <script>
 // 저작권 띠: 그림과 조작 막대 사이의 검은 띠. 도트 글자 "© server_7095"가 끝없이 이어진 줄(인피니티 마키)로
 // 멈추지 않고 일정한 속도로 왼쪽으로 흐른다. 글자는 직접 그린 5×7 도트 글꼴(외부 글꼴 없음).

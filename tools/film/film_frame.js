@@ -4,7 +4,7 @@
 // 앞뒤 컷은 화면 끝에서 잘린 채 이어진다. 그림(#stage)은 띠 안쪽 전체에 한 장으로 그려지고 컷 사이 틈·모서리만 필름이 가린다.
 // 조작 막대·콘솔·저작권 띠는 숨기고, 재생·시각·배경음·배속·8/16비트는 숨은 원래 버튼을 대신 눌러 준다(작품 코드는 그대로).
 // ?ui=0(그림만)·?ui=console(예전 화면)이면 아무것도 하지 않는다.
-// 넣기: add_film.py (script 태그의 data-no·data-title·data-stage·data-hint로 작품 번호·제목·그림 자리·힌트를 받음).
+// 넣기: add_film.py (script 태그의 data-no·data-title·data-stage·data-hint·data-fit으로 작품 번호·제목·그림 자리·힌트·배치를 받음).
 (() => {
   const ui = new URLSearchParams(location.search).get('ui');
   if (ui === '0' || ui === 'console') return;
@@ -17,6 +17,7 @@
   const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16];
   const lab = v => (v === 0.25 ? '¼' : v === 0.5 ? '½' : String(v));
   const no = ds.no || '', title = ds.title || document.title;
+  const centerOnly = ds.fit === 'center';                // 주인공이 화면 한가운데인 작품: 컷 사이 틈이 가운데를 가르지 않게 늘 가운데 한 장
   const [hintM, hintT] = (ds.hint || '').split('|');
 
   const stage = $(ds.stage || '#stage');
@@ -90,7 +91,7 @@
     const bMax = Math.max(b0, X * (port ? 0.125 : 0.075));
     let b = b0, len, fit = null;
     const starts = [];
-    for (let n = 1; n <= 6; n++) {                       // 컷 n장이 틈까지 딱 맞는 두께를 찾는다
+    for (let n = 1; n <= (centerOnly ? 0 : 6); n++) {    // 컷 n장이 틈까지 딱 맞는 두께를 찾는다
       const ln = (L - (n + 1) * g) / n, bb = (X - ln / RATIO) / 2;
       if (bb >= 22 && bb <= bMax && (!fit || Math.abs(bb - b0) < Math.abs(fit.b - b0))) fit = { n, b: bb, len: ln };
     }
