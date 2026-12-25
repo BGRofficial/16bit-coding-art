@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-블랙홀 v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+블랙홀 v1.6 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>블랙홀 v1.5</title>
-<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 화면 밖에서 공전하며 들어온 소행성이 카메라 곁을 크게 스쳐 멀어지며 작아지다(원근법) 부서져 원반에 합쳐집니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>블랙홀 v1.6</title>
+<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 화면 밖에서 공전하며 들어온 소행성이 카메라 곁을 크게 스쳐 멀어지며 작아지고(원근법), 이따금 날아온 돌과 부딪쳐 번쩍이며 모난 조각으로 갈라지며, 원반 바깥에서 부서지면 가느다란 흰 실(조석 꼬리)이 되어 원반을 한 바퀴 넘게 감으며 빨려 듭니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -81,7 +81,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보인다. 원반 바깥 끝은 딱 끊기지 않고, 듬성듬성 흩어진 도트들이 모여들며 원반을 이루고 원반과 함께 돈다. 이따금 화면 밖에서 크레이터가 팬 돌덩이(소행성)가 공전하며 들어온다. 카메라 곁을 지날 때는 화면 가장자리에 크게 나타났다가 블랙홀 쪽으로 멀어지며 작아지고, 원반을 돌며 붉게 달아오르다가 원반 바깥에 닿으면 부서져 조각들이 원반을 따라 돌며 스며든다. 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보인다. 원반 바깥 끝은 딱 끊기지 않고, 듬성듬성 흩어진 도트들이 모여들며 원반을 이루고 원반과 함께 돈다. 이따금 화면 밖에서 크레이터가 팬 돌덩이(소행성)가 공전하며 들어온다. 카메라 곁을 지날 때는 화면 가장자리에 크게 나타났다가 블랙홀 쪽으로 멀어지며 작아지고, 때로는 다른 돌이 날아와 부딪쳐 번쩍이며 모난 조각 몇 개로 갈라진다. 원반을 돌며 붉게 달아오르다가 원반 바깥에 닿으면 부서져 가느다란 흰 실(조석 꼬리)이 되고, 실은 원반을 따라 늘어나 한 바퀴 넘게 감기며 나선으로 빨려 들다 원반 빛에 묻힌다. 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -21988,14 +21988,40 @@ var ROCK = {
   // 날아오는 시간의 이 몫부터 부서지며 작아짐
   // 조각 수, 조각이 원반을 따라 돌다 사그라드는 시간(초). 마지막 조각이 사라질 때까지가 가장 짧은 주기(40초) 안에 끝나야 이음매가 없음
   // (몸통은 0.78P에 끝, 40·(1−0.78) = 8.8초 > 6초)
-  frags: 22,
-  fragLife: 6,
+  // v1.6: 나머지 부스러기는 조석 꼬리(tail)로 → 불티만 짧게 (10개, 3초)
+  frags: 10,
+  fragLife: 3,
   maxPx: 48,
   // 화면 반지름 상한(도트) — 카메라 곁을 지날 때 (화면 높이 360의 약 1/4 지름)
   // 밝기 = (람베르트 + amb) × (ref/r)² → 단계 = (log₂ 밝기 + c)·k (원반 빛, 연출). amb: 원반 전체가 넓은 빛이라 그늘진 면에도 도는 빛 — 원반에 가까워질수록 붉게 달아오름
   light: { ref: 20, c: 3.2, k: 1, amb: 0.22 },
-  crater: { k: 4.2, lo: 0.38, rim: 0.05 }
+  crater: { k: 4.2, lo: 0.38, rim: 0.05 },
   // 크레이터: 돌 표면(돌면서 같이 돎) 3차원 잡음이 lo보다 낮은 곳을 한 단계 어둡게, 그 둘레(lo … lo+rim) 별빛 쪽은 한 단계 밝게
+  // v1.6 충돌: p 주기마다 부딪칠 확률, u 부딪치는 순간 후보(날아오는 시간의 몫), px 그때 기본 시점 화면 반지름(도트) 범위,
+  // ti 부딪치는 돌이 보이는 시간(초), lenPx 그동안 화면에서 지나오는 거리(도트, 그 깊이에서), size 부딪치는 돌 크기(큰 돌의 몫), n 조각 수,
+  // vsep 조각이 서로 멀어지는 빠르기(M/초), tau 멀어짐이 잦아드는 시간(초), spray 불티 수·빠르기(M/초)·수명(초), flash 번쩍임(초)
+  hit: {
+    p: 0.55,
+    u: [0.15, 0.62],
+    px: [9, 30],
+    ti: 2.2,
+    lenPx: 240,
+    size: [0.3, 0.5],
+    n: [2, 4],
+    vsep: [1.2, 2.6],
+    tau: 3,
+    spray: 28,
+    sprayV: [1.5, 5],
+    sprayLife: [1.2, 2.6],
+    flash: 0.45
+  },
+  // v1.6 조석 꼬리: life 수명(초), wh 실 양끝의 궤도 에너지 차를 원궤도 반지름으로 쓴 값(±M, 공전 주기 차 → 늘어나는 빠르기를 정함),
+  // wr 실 양끝의 실제 반지름 차(±M — 찌그러진 궤도라 에너지 차보다 작게 보임, 실이 가늘고 길게), wq 수명 끝까지 그 차가 더 벌어지는 양(±M,
+  // 앞선 안쪽 끝이 먼저 깊이 빨려 들어 나선이 됨), tg 처음 퍼지는 시간(초), drift 수명 끝까지 안쪽으로
+  // 빨려 드는 몫(반지름 × (1 − drift)), dp 빨려 드는 곡선, k0 처음 길이(라디안, 음수 = 안쪽이 앞),
+  // 밝기 단계 = min + (tone − min + hot·e^(−나이/2))·(1 − (나이/life)^fade) (처음 달아오름, 오래 밝다가 끝에 min까지 식어 원반에 묻힘),
+  // taper 양끝이 가늘게 어두워지는 정도, min 이보다 어두우면 안 그림
+  tail: { life: 40, wh: 6, wr: 1, wq: 5, tg: 3, drift: 0.42, dp: 1.4, k0: -0.04, tone: 4.2, hot: 0.7, fade: 3, taper: 1.4, min: 0.6 }
 };
 var ROCK_GREY = [1579040, 2631720, 3682360, 5261384, 7366752];
 var SL2 = (() => {
@@ -22004,6 +22030,7 @@ var SL2 = (() => {
 })();
 var STARLIGHT = SL2;
 var OMEGA0 = SPIN.turnsInner * TAU26 / T;
+var OM15 = OMEGA0 * R_IN * Math.sqrt(R_IN);
 var omega = (r) => OMEGA0 * Math.pow(R_IN / r, 1.5);
 var lerp3 = (a, b, t) => a + (b - a) * t;
 var VF0 = viewFrame(VIEW0, 0);
@@ -22027,7 +22054,8 @@ function orbitOf(i, k, Lf) {
       spin: (h(7) - 0.5) * 2.4,
       a1: h(8) * TAU26,
       a2: h(9) * TAU26,
-      seed: i * 31 + k
+      seed: i * 31 + k,
+      hit: null
     };
     const s0 = stateAt(o, 0, Lf), p0 = project(toCam(s0.r, s0.phi, s0.z, VF0, P));
     const r0px = Math.min(ROCK.maxPx, o.size * F / p0.dist) * 1.3 + 2;
@@ -22039,15 +22067,110 @@ function orbitOf(i, k, Lf) {
     }
     if (off && dmin >= ROCK.minDist) break;
   }
-  orbitCache.set(
-    key,
+  const oo = (
     /** @type {Orbit} */
     o
   );
-  return (
-    /** @type {Orbit} */
-    o
-  );
+  oo.hit = planHit(oo, i, k, Lf);
+  orbitCache.set(key, oo);
+  return oo;
+}
+var norm3 = (v) => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+var offScreen = (pr, m) => pr.x + m < 0 || pr.x - m > W || pr.y + m < 0 || pr.y - m > H;
+function planHit(o, i, k, Lf) {
+  const HT2 = ROCK.hit;
+  const hh = (j) => hash(i * 613 + k * 389 + j * 104729, 5151);
+  if (hh(0) >= HT2.p) return null;
+  const P = new Float64Array(3);
+  const cands = [];
+  for (let u = HT2.u[0]; u <= HT2.u[1] + 1e-9; u += 0.02) {
+    if (u * Lf < HT2.ti + 0.5) continue;
+    const st2 = stateAt(o, u, Lf), pr = project(toCam(st2.r, st2.phi, st2.z, VF0, P));
+    const rad = Math.min(ROCK.maxPx, o.size * F / pr.dist);
+    if (pr.behind || rad < HT2.px[0] || rad > HT2.px[1]) continue;
+    if (pr.x < 30 || pr.x > W - 30 || pr.y < 24 || pr.y > H - 24 || Math.hypot(pr.x - W / 2, pr.y - H / 2) < 70) continue;
+    cands.push(u);
+  }
+  if (!cands.length) return null;
+  const uc = cands[Math.min(cands.length - 1, Math.floor(hh(1) * cands.length))];
+  const st = stateAt(o, uc, Lf), cp = Math.cos(st.phi), sp = Math.sin(st.phi);
+  const Pc = [st.r * cp, st.r * sp, st.z];
+  const cam = [-D * VF0.X[2], -D * VF0.Y[2], -D * VF0.N[2]];
+  const lv = [Pc[0] - cam[0], Pc[1] - cam[1], Pc[2] - cam[2]], dist = Math.hypot(lv[0], lv[1], lv[2]), los = norm3(lv);
+  const L2 = HT2.lenPx * dist / F;
+  let dI = null;
+  for (let tr = 0; tr < 8; tr++) {
+    const h = (j) => hash(i * 7717 + k * 211 + tr * 3301 + j * 61, 6161);
+    let v = [h(1) - 0.5, h(2) - 0.5, h(3) - 0.5];
+    const dl = dot3(v, los);
+    v = norm3([v[0] - los[0] * dl, v[1] - los[1] * dl, v[2] - los[2] * dl]);
+    const lz = (h(4) - 0.5) * 0.5;
+    v = norm3([v[0] + los[0] * lz, v[1] + los[1] * lz, v[2] + los[2] * lz]);
+    let ok = true;
+    for (let j = 0; j <= 8; j++) {
+      const s = L2 * j / 8;
+      if (Math.hypot(Pc[0] - v[0] * s, Pc[1] - v[1] * s, Pc[2] - v[2] * s) < 10) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    dI = v;
+    if (offScreen(project(toCamC(Pc[0] - v[0] * L2, Pc[1] - v[1] * L2, Pc[2] - v[2] * L2, VF0, P)), 8)) break;
+  }
+  if (!dI) return null;
+  const d = dI;
+  const n = HT2.n[0] + Math.min(HT2.n[1] - HT2.n[0], Math.floor(hh(2) * (HT2.n[1] - HT2.n[0] + 1)));
+  const w = [];
+  for (let j = 0; j < n; j++) w.push(0.25 + hh(10 + j));
+  w.sort((a, b) => b - a);
+  const ws = w.reduce((a, b) => a + b, 0);
+  const chunks = [];
+  for (let j = 0; j < n; j++) {
+    const frac = w[j] / ws;
+    const dv = norm3([hh(20 + j * 3) - 0.5 + d[0] * 0.7, hh(21 + j * 3) - 0.5 + d[1] * 0.7, hh(22 + j * 3) - 0.5 + d[2] * 0.7]);
+    const vs = lerp3(HT2.vsep[0], HT2.vsep[1], hh(40 + j)) * (1.3 - 0.6 * frac);
+    const c1a = hh(50 + j) * TAU26;
+    chunks.push({
+      frac,
+      size: o.size * Math.cbrt(frac),
+      dr: (dv[0] * cp + dv[1] * sp) * vs,
+      ds: (-dv[0] * sp + dv[1] * cp) * vs,
+      dz: dv[2] * vs,
+      spin: o.spin + (hh(60 + j) - 0.5) * 5,
+      a1: hh(70 + j) * TAU26,
+      a2: hh(80 + j) * TAU26,
+      // 깨진 면: 돌을 평면으로 자른 자리(몸 좌표, 돌과 같이 돎). 가장 큰 조각은 한 면, 나머지는 두 면(쐐기 모양). c ≥ 2 = 없음
+      c1a,
+      c1c: 0.18 + 0.3 * hh(51 + j),
+      c2a: c1a + 1.4 + 2.2 * hh(52 + j),
+      c2c: j === 0 ? 9 : 0.2 + 0.3 * hh(53 + j),
+      seed: o.seed * 7 + j + 1
+    });
+  }
+  const spray = [];
+  for (let j = 0; j < HT2.spray; j++) {
+    const h = (m) => hash(o.seed * 131 + j * 17 + m, 8181);
+    const v = norm3([h(1) - 0.5 + d[0] * 1.2, h(2) - 0.5 + d[1] * 1.2, h(3) - 0.5 + d[2] * 1.2]), sp2 = lerp3(HT2.sprayV[0], HT2.sprayV[1], h(4));
+    spray.push({ v: [v[0] * sp2, v[1] * sp2, v[2] * sp2], life: lerp3(HT2.sprayLife[0], HT2.sprayLife[1], h(5)) });
+  }
+  return {
+    uc,
+    tImp: uc * Lf,
+    Pc,
+    dI: d,
+    L: L2,
+    sI: o.size * lerp3(HT2.size[0], HT2.size[1], hh(3)),
+    a1: hh(4) * TAU26,
+    a2: hh(5) * TAU26,
+    spin: (hh(6) - 0.5) * 6,
+    chunks,
+    spray
+  };
 }
 var radiusAt = (o, u) => o.r1 + (o.r0 - o.r1) * Math.pow(Math.max(0, 1 - u), ROCK.fall);
 function stateAt(o, u, Lf) {
@@ -22060,11 +22183,20 @@ function stateAt(o, u, Lf) {
   return { r: radiusAt(o, u), phi, z: o.z0 * (1 - u) * (1 - u) };
 }
 function toCam(r, phi, z, vf, o) {
-  const c = Math.cos(phi) * r, s = Math.sin(phi) * r;
-  o[0] = c * vf.X[0] + s * vf.Y[0] + z * vf.N[0];
-  o[1] = c * vf.X[1] + s * vf.Y[1] + z * vf.N[1];
-  o[2] = c * vf.X[2] + s * vf.Y[2] + z * vf.N[2];
+  return toCamC(Math.cos(phi) * r, Math.sin(phi) * r, z, vf, o);
+}
+function toCamC(x, y, z, vf, o) {
+  o[0] = x * vf.X[0] + y * vf.Y[0] + z * vf.N[0];
+  o[1] = x * vf.X[1] + y * vf.Y[1] + z * vf.N[1];
+  o[2] = x * vf.X[2] + y * vf.Y[2] + z * vf.N[2];
   return o;
+}
+function bodyState(o, c, u, Lf) {
+  const st = stateAt(o, Math.min(1, u), Lf);
+  if (!c || !o.hit) return st;
+  const h = o.hit, a = Math.max(0, (u - h.uc) * Lf), tau = ROCK.hit.tau;
+  const S = tau * (1 - Math.exp(-a / tau)), w = clamp2((1 - u) / (1 - h.uc));
+  return { r: st.r + c.dr * S * (0.4 + 0.6 * w), phi: st.phi + c.ds * S / st.r, z: st.z + c.dz * S * w * w };
 }
 function project(P) {
   const qx = P[0], qy = P[1], qz = D + P[2];
@@ -22090,111 +22222,231 @@ function rockTone(lam, r) {
   const I = lam * (L2.ref / r) * (L2.ref / r);
   return (Math.log2(I) + L2.c) * L2.k;
 }
+function sprite(kind, pr, occ, z, r, rad, tone2) {
+  return {
+    kind,
+    x: pr.x,
+    y: pr.y,
+    rad,
+    dist: pr.dist,
+    behind: pr.behind,
+    occ,
+    z,
+    r,
+    lx: 0,
+    ly: 0,
+    lz: 0,
+    rot: 0,
+    a1: 0,
+    a2: 0,
+    am1: 0,
+    am2: 0,
+    c1a: 0,
+    c1c: 9,
+    c2a: 0,
+    c2c: 9,
+    hot: 0,
+    tone: tone2,
+    g: -1,
+    seed: 0
+  };
+}
+function cycleOf(i, sec) {
+  const sl = ROCK.slots[i], nCyc = Math.round(T / sl.P);
+  const tt = ((sec + sl.off) % T + T) % T;
+  const n = Math.floor(tt / sl.P);
+  return { k: n % nCyc, tc: tt - n * sl.P, nCyc, P: sl.P, Lf: sl.P * ROCK.fly };
+}
 function rockSprites(sec, vf) {
   const out = [];
   const P = new Float64Array(3);
-  let flying = 0, breaking = 0, onScreen = 0;
+  const HT2 = ROCK.hit;
+  let flying = 0, breaking = 0, onScreen = 0, hits = 0;
+  const pushBody = (o, c, tc, Lf) => {
+    const u = tc / Lf;
+    const st = bodyState(o, c, u, Lf);
+    toCam(st.r, st.phi, st.z, vf, P);
+    const pr = project(P);
+    const grow = clamp2(tc / 1.5), shrink = u > ROCK.breakAt ? Math.pow(1 - (u - ROCK.breakAt) / (1 - ROCK.breakAt), 0.8) : 1;
+    const size = c ? c.size : o.size;
+    const rad = Math.min(ROCK.maxPx, size * F / pr.dist) * grow * shrink;
+    const inv2 = 1 / Math.hypot(P[0], P[1], P[2]);
+    const e = sprite(0, pr, diskBetween(P, st.z, vf), st.z, st.r, rad, 0);
+    e.lx = -P[0] * inv2;
+    e.ly = -P[1] * inv2;
+    e.lz = -P[2] * inv2;
+    if (c && o.hit) {
+      const a = tc - o.hit.tImp;
+      e.rot = o.spin * o.hit.tImp + c.spin * a;
+      e.a1 = c.a1;
+      e.a2 = c.a2;
+      e.am1 = 0.24;
+      e.am2 = 0.15;
+      e.c1a = c.c1a;
+      e.c1c = c.c1c;
+      e.c2a = c.c2a;
+      e.c2c = c.c2c;
+      e.hot = Math.exp(-a / 1);
+      e.seed = c.seed;
+    } else {
+      e.rot = o.spin * tc;
+      e.a1 = o.a1;
+      e.a2 = o.a2;
+      e.am1 = 0.16;
+      e.am2 = 0.1;
+      e.seed = o.seed;
+    }
+    out.push(e);
+    flying++;
+    if (!offScreen(pr, rad)) onScreen++;
+    if (u > ROCK.breakAt) breaking++;
+    if (u > 0.55 && (!c || c === /** @type {Hit} */
+    o.hit.chunks[0])) {
+      const nTr = u > ROCK.breakAt ? 3 : 2;
+      for (let j = 1; j <= nTr; j++) {
+        const uj = u - j * 0.012;
+        if (uj <= 0) break;
+        const sj = bodyState(o, c, uj, Lf);
+        toCam(sj.r, sj.phi + (hash(o.seed * 17 + j, 9) - 0.5) * 0.02, sj.z, vf, P);
+        out.push(sprite(1, project(P), diskBetween(P, sj.z, vf), sj.z, sj.r, 0, rockTone(0.7, sj.r) - 0.6 * j));
+      }
+    }
+  };
   for (let i = 0; i < ROCK.slots.length; i++) {
-    const sl = ROCK.slots[i], nCyc = Math.round(T / sl.P);
-    const tt = ((sec + sl.off) % T + T) % T;
-    const k = Math.floor(tt / sl.P) % nCyc, tc = tt - Math.floor(tt / sl.P) * sl.P;
-    const Lf = sl.P * ROCK.fly;
-    const o = orbitOf(i, k, Lf);
+    const { k, tc, Lf } = cycleOf(i, sec);
+    const o = orbitOf(i, k, Lf), H0 = o.hit;
     if (tc < Lf) {
-      const u = tc / Lf;
-      const st = stateAt(o, u, Lf);
-      toCam(st.r, st.phi, st.z, vf, P);
-      const pr = project(P);
-      const grow = clamp2(tc / 1.5), shrink = u > ROCK.breakAt ? Math.pow(1 - (u - ROCK.breakAt) / (1 - ROCK.breakAt), 0.8) : 1;
-      const rad = Math.min(ROCK.maxPx, o.size * F / pr.dist) * grow * shrink;
-      const inv2 = 1 / Math.hypot(P[0], P[1], P[2]);
-      out.push({
-        kind: 0,
-        x: pr.x,
-        y: pr.y,
-        rad,
-        dist: pr.dist,
-        behind: pr.behind,
-        occ: diskBetween(P, st.z, vf),
-        z: st.z,
-        r: st.r,
-        lx: -P[0] * inv2,
-        ly: -P[1] * inv2,
-        lz: -P[2] * inv2,
-        rot: o.spin * tc,
-        a1: o.a1,
-        a2: o.a2,
-        tone: 0,
-        seed: o.seed
-      });
-      flying++;
-      if (pr.x + rad > 0 && pr.x - rad < W && pr.y + rad > 0 && pr.y - rad < H) onScreen++;
-      if (u > ROCK.breakAt) breaking++;
-      if (u > 0.55) {
-        const nTr = u > ROCK.breakAt ? 3 : 2;
-        for (let j = 1; j <= nTr; j++) {
-          const uj = u - j * 0.012;
-          if (uj <= 0) break;
-          const sj = stateAt(o, uj, Lf);
-          toCam(sj.r, sj.phi + (hash(o.seed * 17 + j, 9) - 0.5) * 0.02, sj.z, vf, P);
-          const pj = project(P);
-          out.push({
-            kind: 1,
-            x: pj.x,
-            y: pj.y,
-            rad: 0,
-            dist: pj.dist,
-            behind: pj.behind,
-            occ: diskBetween(P, sj.z, vf),
-            z: sj.z,
-            r: sj.r,
-            lx: 0,
-            ly: 0,
-            lz: 0,
-            rot: 0,
-            a1: 0,
-            a2: 0,
-            tone: rockTone(0.7, sj.r) - 0.6 * j,
-            seed: 0
-          });
+      if (!H0 || tc < H0.tImp) pushBody(o, null, tc, Lf);
+      else for (const c of H0.chunks) pushBody(o, c, tc, Lf);
+    }
+    if (H0) {
+      const left = H0.tImp - tc;
+      if (left > 0 && left < HT2.ti) {
+        for (let j = 2; j >= 0; j--) {
+          const s = H0.L * (left + j * 0.05) / HT2.ti;
+          const x = H0.Pc[0] - H0.dI[0] * s, y = H0.Pc[1] - H0.dI[1] * s, z = H0.Pc[2] - H0.dI[2] * s;
+          toCamC(x, y, z, vf, P);
+          const pr = project(P), rr = Math.hypot(x, y);
+          if (j > 0) {
+            const e2 = sprite(1, pr, diskBetween(P, z, vf), z, rr, 0, -1);
+            e2.g = 3 - j;
+            out.push(e2);
+            continue;
+          }
+          const rad = Math.min(ROCK.maxPx, H0.sI * F / pr.dist) * clamp2((HT2.ti - left) / 0.25);
+          const inv2 = 1 / Math.hypot(P[0], P[1], P[2]);
+          const e = sprite(0, pr, diskBetween(P, z, vf), z, rr, rad, 0);
+          e.lx = -P[0] * inv2;
+          e.ly = -P[1] * inv2;
+          e.lz = -P[2] * inv2;
+          e.rot = H0.spin * tc;
+          e.a1 = H0.a1;
+          e.a2 = H0.a2;
+          e.am1 = 0.22;
+          e.am2 = 0.14;
+          e.seed = o.seed + 500;
+          out.push(e);
+        }
+      }
+      const ag = tc - H0.tImp;
+      if (ag >= 0 && ag < HT2.sprayLife[1]) {
+        hits++;
+        const st = stateAt(o, tc / Lf, Lf), cx = st.r * Math.cos(st.phi), cy = st.r * Math.sin(st.phi);
+        if (ag < HT2.flash) {
+          toCamC(cx, cy, st.z, vf, P);
+          const pr = project(P), a = ag / HT2.flash;
+          const e = sprite(2, pr, diskBetween(P, st.z, vf), st.z, st.r, Math.min(ROCK.maxPx, o.size * F / pr.dist) * (0.7 + 1.6 * a), 4.6 - 5.5 * a);
+          e.dist -= o.size * 2;
+          e.seed = o.seed;
+          out.push(e);
+        }
+        for (const sp of H0.spray) {
+          if (ag >= sp.life) continue;
+          const x = cx + sp.v[0] * ag, y = cy + sp.v[1] * ag, z = st.z + sp.v[2] * ag;
+          toCamC(x, y, z, vf, P);
+          const a = ag / sp.life, t = 4.4 - 6 * a;
+          const e = sprite(1, project(P), diskBetween(P, z, vf), z, Math.hypot(x, y), 0, t);
+          e.g = a < 0.85 ? 3 : 2;
+          out.push(e);
         }
       }
     }
-    for (let j = 0; j < ROCK.frags; j++) {
-      const uj = ROCK.breakAt + (1 - ROCK.breakAt) * ((j + 0.5) / ROCK.frags);
-      const tRel = uj * Lf, age = tc - tRel;
-      if (age < 0 || age > ROCK.fragLife) continue;
-      const sj = stateAt(o, uj, Lf);
-      const hj = (m) => hash(o.seed * 101 + j * 13 + m, 77);
-      const rf = sj.r + (hj(1) - 0.5) * 2.2 + (hj(2) - 0.3) * 1.4 * (age / ROCK.fragLife);
-      const phf = sj.phi + (hj(3) - 0.5) * 0.1 + omega(rf) * age;
-      const zf = sj.z * Math.exp(-age / 0.7);
-      toCam(rf, phf, zf, vf, P);
-      const pj = project(P);
-      const fade = Math.pow(age / ROCK.fragLife, 1.5);
-      out.push({
-        kind: 1,
-        x: pj.x,
-        y: pj.y,
-        rad: 0,
-        dist: pj.dist,
-        behind: pj.behind,
-        occ: diskBetween(P, zf, vf),
-        z: zf,
-        r: rf,
-        lx: 0,
-        ly: 0,
-        lz: 0,
-        rot: 0,
-        a1: 0,
-        a2: 0,
-        tone: rockTone(1, rf) + 0.3 + 1.2 * Math.exp(-age / 0.4) - 2.6 * fade,
-        seed: 0
-      });
+    const bodies = H0 ? H0.chunks : [null];
+    for (const c of bodies) {
+      const nf = c ? Math.max(3, Math.round(ROCK.frags * c.frac)) : ROCK.frags;
+      for (let j = 0; j < nf; j++) {
+        const uj = ROCK.breakAt + (1 - ROCK.breakAt) * ((j + 0.5) / nf);
+        const tRel = uj * Lf, age = tc - tRel;
+        if (age < 0 || age > ROCK.fragLife) continue;
+        const sj = bodyState(o, c, uj, Lf);
+        const hj = (m) => hash((c ? c.seed : o.seed) * 101 + j * 13 + m, 77);
+        const rf = sj.r + (hj(1) - 0.5) * 2.2 + (hj(2) - 0.3) * 1.4 * (age / ROCK.fragLife);
+        const phf = sj.phi + (hj(3) - 0.5) * 0.1 + omega(rf) * age;
+        const zf = sj.z * Math.exp(-age / 0.7);
+        toCam(rf, phf, zf, vf, P);
+        const fade = Math.pow(age / ROCK.fragLife, 1.5);
+        out.push(sprite(1, project(P), diskBetween(P, zf, vf), zf, rf, 0, rockTone(1, rf) + 0.3 + 1.2 * Math.exp(-age / 0.4) - 2.6 * fade));
+      }
     }
   }
   out.sort((a, b) => b.dist - a.dist);
-  return { list: out, flying, breaking, onScreen };
+  return { list: out, flying, breaking, onScreen, hits };
+}
+var TAIL_STRIDE = 12;
+var TAIL_MAX = 64;
+var TAIL_BUF = new Float64Array(TAIL_MAX * TAIL_STRIDE);
+function tailsAt(sec) {
+  const TL = ROCK.tail;
+  let n = 0;
+  for (let i = 0; i < ROCK.slots.length; i++) {
+    const cy = cycleOf(i, sec), Lf = cy.Lf;
+    const tB = ROCK.breakAt * Lf, aEnd = (1 - ROCK.breakAt) * Lf;
+    const mMax = Math.ceil((tB + TL.life) / cy.P);
+    for (let m = 0; m <= mMax; m++) {
+      const a = cy.tc + m * cy.P - tB;
+      if (a < 0 || a > TL.life) continue;
+      const o = orbitOf(i, ((cy.k - m) % cy.nCyc + cy.nCyc) % cy.nCyc, Lf);
+      let G = Math.min(a, aEnd), f2 = 1;
+      if (a > aEnd) {
+        const span = TL.life - aEnd, ns = 12, da = (a - aEnd) / ns;
+        for (let j = 0; j < ns; j++) G += Math.pow(1 - TL.drift * Math.pow((j + 0.5) * da / span, TL.dp), -1.5) * da;
+        f2 = 1 - TL.drift * Math.pow((a - aEnd) / span, TL.dp);
+      }
+      const g = Math.max(0.06, 1 - Math.exp(-a / TL.tg));
+      const bodies = o.hit ? [o.hit.chunks[0]] : [null];
+      for (const c of bodies) {
+        if (n >= TAIL_MAX) break;
+        const end = bodyState(o, c, 1, Lf), re = end.r;
+        let rc, phc;
+        if (a <= aEnd) {
+          const st = bodyState(o, c, ROCK.breakAt + a / Lf, Lf);
+          rc = st.r;
+          phc = st.phi;
+        } else {
+          rc = re;
+          phc = end.phi + OM15 * Math.pow(re, -1.5) * (G - aEnd);
+        }
+        const sc = c ? 0.55 + 0.45 * c.frac : 1, wh = TL.wh * sc, wr = (TL.wr + TL.wq * (a / TL.life)) * sc;
+        const tone2 = TL.min + (TL.tone - TL.min + TL.hot * Math.exp(-a / 2)) * (1 - Math.pow(a / TL.life, TL.fade)) - (c ? 0.6 * (1 - c.frac) : 0);
+        if (tone2 < TL.min) continue;
+        const b = n * TAIL_STRIDE;
+        TAIL_BUF[b] = (rc - wr * g) * f2;
+        TAIL_BUF[b + 1] = (rc + wr * g) * f2;
+        TAIL_BUF[b + 2] = f2;
+        TAIL_BUF[b + 3] = rc;
+        TAIL_BUF[b + 4] = wr * g;
+        TAIL_BUF[b + 5] = phc;
+        TAIL_BUF[b + 6] = TL.k0 * g;
+        TAIL_BUF[b + 7] = G;
+        TAIL_BUF[b + 8] = wh;
+        TAIL_BUF[b + 9] = re;
+        TAIL_BUF[b + 10] = tone2;
+        TAIL_BUF[b + 11] = Math.pow(re, -1.5);
+        n++;
+      }
+    }
+  }
+  return n;
 }
 
 // render.js
@@ -22204,6 +22456,9 @@ var HK_DUST = 32;
 var RING_LIFT = 0.4;
 var RAMP_F = DISK_RAMP.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
 var DUST_R0 = DUST.r0;
+var TAPER = ROCK.tail.taper;
+var TMIN = ROCK.tail.min;
+var TAU27 = Math.PI * 2;
 var GREY_F = ROCK_GREY.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
 function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays: rays2 }) {
   const N = W * H;
@@ -22215,6 +22470,8 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
   const dPix = new Int32Array(N), dCount = new Uint8Array(N), dRing = new Float32Array(N);
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
   const hK = new Uint8Array(N * MAXHIT), hS = new Uint8Array(N * MAXHIT);
+  let hJ = new Float32Array(65536 * MAXHIT * 4);
+  const pIdx = new Int32Array(N).fill(-1);
   let nDisk = 0;
   const sOff = new Int32Array(N + 1);
   let sCap = N + 65536;
@@ -22263,7 +22520,10 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     rocksOn: 0,
     breaking: 0,
     rockDots: 0,
-    geoMs: 0
+    geoMs: 0,
+    impacts: 0,
+    tails: 0,
+    tailDots: 0
   };
   const dv = new Float64Array(3);
   function rowU(i, phi) {
@@ -22472,6 +22732,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
         nDisk++;
       }
     }
+    footprints();
     const incl = Math.acos(Math.min(1, Math.abs(A))) * 180 / Math.PI;
     Object.assign(stats, { lensed: geo.lensed, disk: nDisk, ring, shadow: geo.shadow, hits, gMin, gMax, incl });
     diskY0 = y1 > y0 ? y0 : 0;
@@ -22481,6 +22742,87 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     paintDisk(sec);
     stats.ms = performance.now() - t02;
     return stats;
+  }
+  function footprints() {
+    if (nDisk * MAXHIT * 4 > hJ.length) hJ = new Float32Array(nDisk * MAXHIT * 4 * 1.25);
+    for (let k = 0; k < nDisk; k++) pIdx[dPix[k]] = k;
+    for (let k = 0; k < nDisk; k++) {
+      const p = dPix[k], py = p / W | 0, px = p - py * W, n = dCount[k];
+      for (let j = 0; j < n; j++) {
+        const h = k * MAXHIT + j, kk = hK[h] & 15, r = hR[h], ph = hPhi[h], o4 = h * 4;
+        let ok = 2;
+        for (let ax = 0; ax < 2; ax++) {
+          let sr = 0, sp = 0, ns = 0;
+          for (let sd = -1; sd <= 1; sd += 2) {
+            const qx = px + (ax === 0 ? sd : 0), qy = py + (ax === 1 ? sd : 0);
+            if (qx < 0 || qx >= W || qy < 0 || qy >= H) continue;
+            const q2 = pIdx[qy * W + qx];
+            if (q2 < 0) continue;
+            let mr = 3, bd = 0, md = 0;
+            for (let m = 0, nq = dCount[q2]; m < nq; m++) {
+              const g = q2 * MAXHIT + m;
+              if ((hK[g] & 15) !== kk) continue;
+              const dr = hR[g] - r, adr = dr < 0 ? -dr : dr;
+              if (adr >= mr) continue;
+              let dp = hPhi[g] - ph;
+              dp -= TAU27 * Math.round(dp / TAU27);
+              if (dp < 0.5 && dp > -0.5) {
+                mr = adr;
+                bd = dr;
+                md = dp;
+              }
+            }
+            if (mr < 3) {
+              sr += sd * bd;
+              sp += sd * md;
+              ns++;
+            }
+          }
+          if (ns > 0) {
+            hJ[o4 + ax] = sr / ns;
+            hJ[o4 + 2 + ax] = sp / ns;
+          } else {
+            ok--;
+            hJ[o4 + ax] = 0;
+            hJ[o4 + 2 + ax] = 0;
+          }
+        }
+        if (ok < 2) hJ[o4] = NaN;
+      }
+    }
+    for (let k = 0; k < nDisk; k++) pIdx[dPix[k]] = -1;
+  }
+  function tailTone(h, nT) {
+    const o4 = h * 4, rx = hJ[o4], ry = hJ[o4 + 1], fx = hJ[o4 + 2], fy = hJ[o4 + 3];
+    const det = rx * fy - ry * fx;
+    if (!(det > 1e-9 || det < -1e-9)) return -9;
+    const r = hR[h], ph = hPhi[h], fr = (rx < 0 ? -rx : rx) + (ry < 0 ? -ry : ry), idet = 1 / det;
+    let best = -9;
+    for (let j = 0; j < nT; j++) {
+      const b = j * TAIL_STRIDE;
+      if (r < TAIL_BUF[b] - fr || r > TAIL_BUF[b + 1] + fr) continue;
+      const f2 = TAIL_BUF[b + 2], wg = TAIL_BUF[b + 4], wh = TAIL_BUF[b + 8], G = TAIL_BUF[b + 7], k0g = TAIL_BUF[b + 6], rc = TAIL_BUF[b + 3];
+      const q0 = (r / f2 - rc) / wg, q2 = q0 < -1 ? -1 : q0 > 1 ? 1 : q0;
+      const rho = TAIL_BUF[b + 9] + q2 * wh, irs = 1 / (rho * Math.sqrt(rho));
+      let d = TAIL_BUF[b + 5] + q2 * k0g + OM15 * (irs - TAIL_BUF[b + 11]) * G - ph;
+      d -= TAU27 * Math.round(d / TAU27);
+      let dist2;
+      if (q0 !== q2) {
+        const dr = (rc + q2 * wg) * f2 - r;
+        const sx = (fy * dr - ry * d) * idet, sy = (rx * d - fx * dr) * idet;
+        dist2 = sx * sx + sy * sy;
+      } else {
+        const slope = (k0g - 1.5 * OM15 * irs * wh * G / rho) / (wg * f2);
+        const ox = -ry * d * idet, oy = rx * d * idet;
+        const tx = (fy - ry * slope) * idet, ty = (rx * slope - fx) * idet;
+        const cr = ox * ty - oy * tx, tt = tx * tx + ty * ty;
+        dist2 = tt > 1e-18 ? cr * cr / tt : ox * ox + oy * oy;
+      }
+      if (dist2 > 0.36) continue;
+      const aq = q2 < 0 ? -q2 : q2, t = TAIL_BUF[b + 10] - TAPER * aq * aq * aq;
+      if (t > best) best = t;
+    }
+    return best >= TMIN ? best : -9;
   }
   function paintSky(M) {
     const t02 = performance.now();
@@ -22533,7 +22875,8 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
       if (py >= ry1) ry1 = py + 1;
     }
     nRock = 0;
-    let dust = 0;
+    let dust = 0, tailDots = 0;
+    const nT = tailsAt(sec);
     for (let k = 0; k < nDisk; k++) {
       const pp = dPix[k], n = dCount[k];
       let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0, wd = 0, done = 0;
@@ -22542,10 +22885,15 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
         if (done & sb) continue;
         const fl2 = hK[h];
         const lift = fl2 & HK_DUST ? dustAt(disk2, hR[h], hPhi[h], sec) : 0;
-        if (lift < 0) continue;
+        const tl = nT > 0 ? tailTone(h, nT) : -9;
+        if (lift < 0 && tl < 0) continue;
         done |= sb;
         const w = hW[h], kk = fl2 & 15;
-        const q3 = Math.min(DISK_RAMP.length - 1, diskTone(disk2, hR[h], hPhi[h], hG[h], sec, kk) + lift);
+        let q3 = lift < 0 ? 0 : Math.min(DISK_RAMP.length - 1, diskTone(disk2, hR[h], hPhi[h], hG[h], sec, kk) + lift);
+        if (tl >= 0) {
+          q3 = Math.min(DISK_RAMP.length - 1, Math.max(tl, q3 + 1.2 * (tl - TMIN)));
+          tailDots++;
+        }
         if (kk === 0) {
           q0 += q3 * w;
           w0 += w;
@@ -22606,6 +22954,8 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     }
     stats.edges = edges;
     stats.dust = dust;
+    stats.tails = nT;
+    stats.tailDots = tailDots;
     const rr = paintRocks(sec);
     if (rr[1] > rr[0]) {
       if (rr[0] < ry0) ry0 = rr[0];
@@ -22626,6 +22976,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     stats.rocks = S.flying;
     stats.rocksOn = S.onScreen;
     stats.breaking = S.breaking;
+    stats.impacts = S.hits;
     let y0 = H, y1 = 0;
     const hidden = (p, behind, occ) => {
       const isDisk = pTone[p] >= 0;
@@ -22652,12 +23003,32 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     const colorOf = (t, g, x, y) => t >= -0.3 ? RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), x, y)] : GREY_F[g < 0 ? 0 : g > 4 ? 4 : g];
     const CR = ROCK.crater;
     for (const s of S.list) {
+      if (s.kind === 2) {
+        const R5 = Math.max(0.8, s.rad);
+        const x02 = Math.max(0, Math.floor(s.x - R5)), x12 = Math.min(W - 1, Math.ceil(s.x + R5));
+        const yA2 = Math.max(0, Math.floor(s.y - R5)), yB2 = Math.min(H - 1, Math.ceil(s.y + R5));
+        for (let py = yA2; py <= yB2; py++) for (let px = x02; px <= x12; px++) {
+          const ox = (px + 0.5 - s.x) / R5, oy = (py + 0.5 - s.y) / R5, rr = ox * ox + oy * oy;
+          if (rr > 1) continue;
+          const t = s.tone - 3 * rr;
+          if (t < 0.8) continue;
+          if (rr > 0.55 && hash(px * 7919 + py * 104729, s.seed) < 0.45) continue;
+          const p = py * W + px;
+          if (hidden(p, s.behind, s.occ)) continue;
+          put(p, RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), px, py)]);
+        }
+        continue;
+      }
       if (s.kind === 1 || s.rad < 0.75) {
         let t = s.tone, g = 2;
         if (s.kind === 0) {
           const cosA = -s.lz;
           t = rockTone(Math.max(0.05, (1 + cosA) / 2), s.r);
-        } else if (t < 0) continue;
+        } else if (t < 0) {
+          if (s.g < 0) continue;
+          g = s.g;
+          t = -1;
+        }
         const px = Math.floor(s.x), py = Math.floor(s.y);
         if (px < 0 || px >= W || py < 0 || py >= H) continue;
         const p = py * W + px;
@@ -22672,15 +23043,29 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
       const cr = Math.cos(s.rot), sr = Math.sin(s.rot), ct = Math.cos(s.a1), st = Math.sin(s.a1);
       const ca1 = ct, sa1 = st, ca2 = Math.cos(s.a2), sa2 = Math.sin(s.a2);
       const craters = R4 >= 3;
+      const am1 = s.am1, am2 = s.am2, cut1 = s.c1c < 2, cut2 = s.c2c < 2;
+      const k1c = Math.cos(s.c1a), k1s = Math.sin(s.c1a), k2c = Math.cos(s.c2a), k2s = Math.sin(s.c2a), hot = s.hot;
       const lxy = 1 / (Math.hypot(s.lx, s.ly) || 1);
       for (let py = yA; py <= yB; py++) for (let px = x0; px <= x1; px++) {
         const ox = (px + 0.5 - s.x) / R4, oy = -(py + 0.5 - s.y) / R4, rr = ox * ox + oy * oy;
         if (rr > 1.59) continue;
         const il = rr > 1e-12 ? 1 / Math.sqrt(rr) : 0, cx = ox * il, cy = oy * il;
         const c1 = cx * cr + cy * sr, s1 = cy * cr - cx * sr;
-        const rho = 1 + 0.16 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + 0.1 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
+        const rho = 1 + am1 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + am2 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
         const d2 = rr / (rho * rho);
         if (d2 > 1) continue;
+        let fresh = false;
+        if (cut1) {
+          const bx = ox * cr + oy * sr, by = oy * cr - ox * sr;
+          const e1 = bx * k1c + by * k1s;
+          if (e1 > s.c1c) continue;
+          if (s.c1c - e1 < 0.2) fresh = true;
+          if (cut2) {
+            const e2 = bx * k2c + by * k2s;
+            if (e2 > s.c2c) continue;
+            if (s.c2c - e2 < 0.2) fresh = true;
+          }
+        }
         const p = py * W + px;
         if (hidden(p, s.behind, s.occ)) continue;
         const nx = ox / rho, ny = oy / rho, nz = -Math.sqrt(Math.max(0, 1 - d2));
@@ -22688,7 +23073,11 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
         if (d2 > 0.6 && (nx * s.lx + ny * s.ly) * lxy > 0.35) t += 1.3;
         const sl = nx * STARLIGHT[0] + ny * STARLIGHT[1] + nz * STARLIGHT[2];
         let g = Math.floor((0.5 + 0.5 * sl) * 4.99) - (d2 > 0.8 ? 1 : 0);
-        if (craters) {
+        if (fresh) {
+          g++;
+          t += 0.4 + 2.4 * hot;
+        } else if (hot > 0) t += 0.6 * hot;
+        if (craters && !fresh) {
           const ax = nx * cr + nz * sr, az = -nx * sr + nz * cr;
           const by = ny * ct - az * st, bz = ny * st + az * ct;
           const nv = noise3(ax * CR.k + 11, by * CR.k + 7, bz * CR.k + s.seed * 3.1, 909);
@@ -22995,7 +23384,8 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
     ["incl", "acos |n\xB7N|", () => `${R4.stats.incl.toFixed(1).padStart(5, " ")}\xB0`, "\uC2DC\uC120\uACFC \uC6D0\uBC18 \uCD95 \uC0AC\uC774 \uAC01 (90\xB0 \uC606\uBAA8\uC2B5 \u2194 0\xB0 \uC704\uC5D0\uC11C \uBCF8 \uACE0\uB9AC)"],
     ["disk", "\u03C6\u2080 + k\u03C0", () => `${String(R4.stats.disk).padStart(5, " ")}\uB3C4\uD2B8 \xB7 \uACE0\uB9AC ${String(R4.stats.ring).padStart(3, " ")} \xB7 \uAC00\uB9BC \uC120 ${String(R4.stats.edges).padStart(3, " ")}`, `\uC6D0\uBC18\xB7\uAD11\uC790 \uACE0\uB9AC \uB3C4\uD2B8 \xB7 1\uB3C4\uD2B8 \uAD11\uC790 \uACE0\uB9AC \xB7 \uAC00\uAE4C\uC6B4 \uBA74\uC774 \uB4A4\uB97C \uAC00\uB9AC\uB294 \uC120, \uAF49 \uCC2C \uC6D0\uBC18 ${R_IN}\u2013${DUST.r0}M`],
     ["dust", `P(r) \xB7 \uB369\uC5B4\uB9AC (${DUST.r0}\u2013${R_OUT}M)`, () => `${String(R4.stats.dust).padStart(5, " ")}\uB3C4\uD2B8`, `\uD769\uC5B4\uC9C4 \uB3C4\uD2B8: \uC6D0\uBC18 \uBC14\uAE65 \uCE78\uB9C8\uB2E4 \uC788\uC744 \uD655\uB960\uC774 \uBC16\uC73C\uB85C \uAC08\uC218\uB85D \uC904\uC5B4\uB4E6(\uB369\uC5B4\uB9AC\uC9F8 \uB4E4\uCB49\uB0A0\uCB49, ${DUST.gamma}\uC81C\uACF1 \xB7 \uCD5C\uB300 ${Math.round(DUST.pmax * 100)} %), \uCE78\uC740 \uACE0\uB9AC\uC640 \uD568\uAED8 \uB3CE`],
-    ["rocks", "r(u) \xB7 1/\uAC70\uB9AC", () => `${R4.stats.rocks}\uAC1C \uB0A0\uC544\uC634(\uD654\uBA74 \uC548 ${R4.stats.rocksOn}) \xB7 ${R4.stats.breaking}\uAC1C \uBD80\uC11C\uC9C0\uB294 \uC911 \xB7 ${String(R4.stats.rockDots).padStart(4, " ")}\uB3C4\uD2B8`, "\uC18C\uD589\uC131: \uCE74\uBA54\uB77C \uC606\xB7\uB4A4(\uD654\uBA74 \uBC16)\uC5D0\uC11C \uCD9C\uBC1C\uD574 \uC6D0\uBC18\uACFC \uAC19\uC740 \uBC29\uD5A5\uC73C\uB85C \uACF5\uC804\uD558\uBA70 \uB5A8\uC5B4\uC9D0 \u2192 \uCE74\uBA54\uB77C \uACC1\uC744 \uC9C0\uB098 \uD654\uBA74 \uAC00\uC7A5\uC790\uB9AC\uB85C \uD06C\uAC8C \uB4E4\uC5B4\uC624\uACE0, \uBA40\uC5B4\uC9C0\uBA70 \uC791\uC544\uC9C0\uB2E4 \uC6D0\uBC18 \uBC14\uAE65\uC5D0 \uB2FF\uC73C\uBA74 \uBD80\uC11C\uC838 \uC870\uAC01\uC774 \uC6D0\uBC18\uC744 \uB530\uB77C \uB3CE. \uD06C\uAE30\uB294 \uCE74\uBA54\uB77C\uC640\uC758 \uAC70\uB9AC\uC5D0 \uBC18\uBE44\uB840, \uBE14\uB799\uD640 \uB4A4\uBA74 \uADF8\uB9BC\uC790\xB7\uC6D0\uBC18\uC5D0 \uAC00\uB824\uC9D0"],
+    ["rocks", "r(u) \xB7 1/\uAC70\uB9AC", () => `${R4.stats.rocks}\uAC1C \uB0A0\uC544\uC634(\uD654\uBA74 \uC548 ${R4.stats.rocksOn}) \xB7 ${R4.stats.breaking}\uAC1C \uBD80\uC11C\uC9C0\uB294 \uC911 \xB7 ${String(R4.stats.rockDots).padStart(4, " ")}\uB3C4\uD2B8`, "\uC18C\uD589\uC131: \uCE74\uBA54\uB77C \uC606\xB7\uB4A4(\uD654\uBA74 \uBC16)\uC5D0\uC11C \uCD9C\uBC1C\uD574 \uC6D0\uBC18\uACFC \uAC19\uC740 \uBC29\uD5A5\uC73C\uB85C \uACF5\uC804\uD558\uBA70 \uB5A8\uC5B4\uC9D0 \u2192 \uCE74\uBA54\uB77C \uACC1\uC744 \uC9C0\uB098 \uD654\uBA74 \uAC00\uC7A5\uC790\uB9AC\uB85C \uD06C\uAC8C \uB4E4\uC5B4\uC624\uACE0, \uBA40\uC5B4\uC9C0\uBA70 \uC791\uC544\uC9C0\uB2E4 \uC6D0\uBC18 \uBC14\uAE65\uC5D0 \uB2FF\uC73C\uBA74 \uBD80\uC11C\uC838 \uC870\uC11D \uAF2C\uB9AC\uAC00 \uB428. \uD06C\uAE30\uB294 \uCE74\uBA54\uB77C\uC640\uC758 \uAC70\uB9AC\uC5D0 \uBC18\uBE44\uB840, \uBE14\uB799\uD640 \uB4A4\uBA74 \uADF8\uB9BC\uC790\xB7\uC6D0\uBC18\uC5D0 \uAC00\uB824\uC9D0"],
+    ["tidal", "\u03A9(re + q\xB7wh)\xB7\u222Bf^\u22121.5", () => `\uCDA9\uB3CC ${R4.stats.impacts} \xB7 \uAF2C\uB9AC ${R4.stats.tails}\uAC1C \xB7 ${String(R4.stats.tailDots).padStart(4, " ")}\uB3C4\uD2B8`, "\uBD80\uB52A\uCE68: \uC8FC\uAE30\uB9C8\uB2E4 55 % \uD655\uB960\uB85C \uC791\uC740 \uB3CC\uC774 \uB0A0\uC544\uC640 \uBD80\uB52A\uCCD0 2\u20134\uC870\uAC01\uC73C\uB85C \uAC08\uB77C\uC9D0(\uC5B8\uC81C\xB7\uC5B4\uB514\uC11C\xB7\uC5B4\uB290 \uCABD\uC778\uC9C0\uB294 \uC528\uC557 \uB09C\uC218). \uC870\uC11D \uAF2C\uB9AC: \uC6D0\uBC18 \uBC14\uAE65\uC5D0\uC11C \uBD80\uC11C\uC9C4 \uB3CC\uC774 \uAC00\uB294 \uC2E4\uC774 \uB418\uC5B4, \uC2E4 \uC704 \uC790\uB9AC\uB9C8\uB2E4 \uACF5\uC804 \uBE60\uB974\uAE30\uAC00 \uB2EC\uB77C(\uCF00\uD50C\uB7EC) 25\uCD08 \uB0A8\uC9D3\uC5D0 \uD55C \uBC14\uD034\uB97C \uB118\uACE0 \uB098\uC120\uC73C\uB85C \uBE68\uB824 \uB4E4\uB2E4 \uC6D0\uBC18\uC5D0 \uBB3B\uD798. \uC6D0\uBC18\uACFC \uAC19\uC740 \uBE5B \uACBD\uB85C\uB85C \uADF8\uB824 \uBE14\uB799\uD640 \uB4A4\uC5D0\uC120 \uD718\uC5B4 \uBCF4\uC784"],
     ["g", "\u221A(1\u22123M/r) / (1 \u2212 \u03A9\xB7Lz)", () => R4.stats.disk ? `${R4.stats.gMin.toFixed(2)} \u2013 ${R4.stats.gMax.toFixed(2)}` : "   \u2013", `\uAD00\uCE21/\uBC29\uCD9C \uC9C4\uB3D9\uC218: 1\uBCF4\uB2E4 \uD06C\uBA74 \uB2E4\uAC00\uC624\uB294 \uCABD(\uBC1D\uC74C), \uC791\uC73C\uBA74 \uBA40\uC5B4\uC9C0\uB294 \uCABD. \uBC1D\uAE30 \u221D g^${DOPPLER} \u2192 \uC8FC\uD669 ${NT}\uB2E8\uACC4`],
     ["spin", `${SPIN.turnsInner}\xB7(${R_IN}/r)^1.5`, () => `${(T / SPIN.turnsInner).toFixed(1)}\uCD08/\uBC14\uD034`, "\uAC00\uC7A5 \uC548\uCABD \uACE0\uB9AC \uD55C \uBC14\uD034 \uC2DC\uAC04 (\uCF00\uD50C\uB7EC \uD68C\uC804, \uBC14\uAE65\uC77C\uC218\uB85D \uB290\uB9BC)"],
     ["frame", "full \xB7 sky \xB7 disk", () => `${String(stat2.full).padStart(4, " ")} \xB7 ${String(stat2.sky).padStart(5, " ")} \xB7 ${String(stat2.diskOnly).padStart(5, " ")} \xB7 ${stat2.lastMs.toFixed(0).padStart(3, " ")}ms`, "\uBE5B \uACBD\uB85C\uBD80\uD130 \uB2E4\uC2DC(\uC2DC\uC810 \uBC14\uB01C) \xB7 \uD558\uB298\uB9CC \uB2E4\uC2DC(\uD55C \uAC78\uC74C) \xB7 \uC6D0\uBC18\uB9CC \uB2E4\uC2DC \xB7 \uB9C8\uC9C0\uB9C9 \uACC4\uC0B0 \uC2DC\uAC04"],
@@ -23005,7 +23395,7 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
     ["core", "ACCENT[1]", () => "SW" + hex(ACCENT[1]), "\uC740\uD558 \uC911\uC2EC \uCABD \uB760"],
     ["nebula", "ACCENT[8]", () => "SW" + hex(ACCENT[8]), "\uBD84\uD64D \uC131\uC6B4 (\uC218\uC18C)"]
   ];
-  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "stars", "frame", "view", "incl", "disk", "dust", "rocks", "g"]);
+  const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "stars", "frame", "view", "incl", "disk", "dust", "rocks", "tidal", "g"]);
   con.innerHTML = `<span class="c">// blackhole.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 1 (\uBE5B \uAE38 \uACC4\uC0B0 \uACB0\uACFC) \xB7 \uBCC4 ${sky2.stars} \xB7 \uAD7D\uAE30 ${bakeMs2}ms \xB7 <span id="cfps">0</span>fps</span>
 <div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD73 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (RGB555, \uC6D0\uBC18 ${NT}\uC0C9) \xB7 \uBE5B \uAE38 \uD45C ${lens2.NB}\uC904 (\uC77C\uBC18\uC0C1\uB300\uB860 \uADA4\uB3C4\uC2DD d\xB2u/d\u03C6\xB2 + u = 3Mu\xB2, ${lens2.ms}ms) \xB7 \uADF8\uB9BC\uC744 \uB04C\uBA74 \uC2DC\uC810\uC774 \uB3CE</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));

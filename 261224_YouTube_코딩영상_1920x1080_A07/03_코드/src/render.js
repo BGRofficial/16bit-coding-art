@@ -8,21 +8,26 @@
 // v1.2: 원반·광자 고리는 주황 5단계 중 하나로만 칠한다(섞지 않음, 경계만 바둑판). 원반 둘레 번짐은 뺐다(중간색이 많이 생겨서).
 //   도트마다 '그대로 둘 색' 표시(flat)를 남겨 마지막 색 맞춤에서 원반·별 도트에는 점무늬를 넣지 않는다.
 // v1.4: 원반을 칠한 뒤 소행성(asteroids.js)을 먼 것부터 덧칠한다. 지난번에 칠한 소행성 도트는 먼저 바탕으로 되돌린다.
+// v1.6: 소행성끼리 부딪쳐 쪼개짐(번쩍임 = 원, 깨진 면 = 몸 좌표의 평면으로 자르고 밝게) + 조석 꼬리. 꼬리는 원반 면 위의 가는 실이라
+//   원반 도트마다 기록한 만남 (r, φ)가 실 위인지로 칠한다(원반과 같은 빛 경로 → 블랙홀 뒤에선 원반처럼 휘어 보이고, 아래 상에도 비친다).
+//   실이 1도트 굵기로 이어지게 만남마다 화면 → 원반 미분(∂r/∂x, ∂r/∂y, ∂φ/∂x, ∂φ/∂y)을 full()에서 이웃 도트와의 차이로 구해 두고,
+//   도트 가운데에서 실까지의 화면 거리가 0.6도트 안이면 칠한다.
 // v1.5: 큰 돌(반지름 최대 48도트)은 크레이터·별빛 회색 5단계·블랙홀 쪽 가장자리 빛, 원반 가림은 카메라 → 돌 사이에 원반이 있을 때만.
 // v1.3: 원반 바깥(15–23M)은 흩어진 도트(disk.js dustAt) — 있을지 없을지가 시간(고리 회전)에 따라 바뀌므로 full()은 그 만남을 '어쩌면'으로
 //   기록만 하고 뒤까지 계속 찾는다(가려지지 않음). paintDisk()가 그 순간 도트가 있는지 보고 앞에서부터 처음 있는 것을 칠한다.
-import { W, H, noise3 } from './period.js';
+import { W, H, noise3, hash } from './period.js';
 import { D, K0, BC, R_IN, R_OUT, F, lensIndex, DPHI } from './lens.js';
 import { sampleSky } from './sky.js';
 import { diskTone, toneIndex, dustAt, DUST, DISK_RAMP, DOPPLER, TONE, NT } from './disk.js';
 import { drawStars } from './stars.js';
-import { rockSprites, rockTone, ROCK, ROCK_GREY, STARLIGHT } from './asteroids.js';
+import { rockSprites, rockTone, tailsAt, TAIL_BUF, TAIL_STRIDE, OM15, ROCK, ROCK_GREY, STARLIGHT } from './asteroids.js';
 
 const MAXHIT = 8;                                   // 한 도트에서 기록하는 원반 만남 수 (앞면/뒷면 아치, 아래 상, 광자 고리 × 나눠 본 수, 흩어진 도트 뒤의 것)
 const HK_NEAR = 16, HK_DUST = 32;                   // hK 표시: 관측자 쪽 반(가까운 면), 흩어진 도트 자리(있을 때만 덮음)
 const RING_LIFT = 0.4;                              // 1도트 광자 고리는 같은 자리 원반보다 0.4단계 밝게 (그림자 가장자리를 또렷하게, 연출)
 const RAMP_F = DISK_RAMP.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
 const DUST_R0 = DUST.r0;   // 뜨거운 반복문에서 객체 속성을 읽지 않게 (disk.js D_R0 주석)
+const TAPER = ROCK.tail.taper, TMIN = ROCK.tail.min, TAU2 = Math.PI * 2;   // 조석 꼬리 (뜨거운 반복문용 상수)
 const GREY_F = ROCK_GREY.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);   // 별빛 받는 돌 회색 5단계
 
 /**
@@ -41,6 +46,8 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   const dPix = new Int32Array(N), dCount = new Uint8Array(N), dRing = new Float32Array(N);   // dRing: 광자 고리 도트면 그 자리 g, 아니면 0
   const hR = new Float32Array(N * MAXHIT), hPhi = new Float32Array(N * MAXHIT), hG = new Float32Array(N * MAXHIT), hW = new Float32Array(N * MAXHIT);
   const hK = new Uint8Array(N * MAXHIT), hS = new Uint8Array(N * MAXHIT);   // hS: 그 만남이 도트 안 몇 번째 나눠 본 칸인지
+  let hJ = new Float32Array(65536 * MAXHIT * 4);    // v1.6: 만남마다 화면 → 원반 미분 [∂r/∂x, ∂r/∂y, ∂φ/∂x, ∂φ/∂y] (x 오른쪽, y 아래, 1도트 단위). 원반 도트 수만큼 늘림
+  const pIdx = new Int32Array(N).fill(-1);          // 도트 → 원반 도트 차례 (폭 구할 때 이웃 찾기)
   let nDisk = 0;
   // 하늘 표본: 도트 p의 표본은 sOff[p] … sOff[p+1]−1. 휘어져 빠져나간 방향(카메라 좌표)·무게(남은 빛 ÷ 나눠 본 수)·밉 단계.
   // 시점이 그대로면 하늘이 돌아도 이 값은 같다(하늘 회전은 카메라 → 은하 행렬 Mcg에만 들어감)
@@ -57,7 +64,8 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   const BK = D / K0;
   const footScale = (sky.n0 / 2) / F;                 // 하늘 텍셀/도트 (화면 가운데 근처)
   const stats = { lensed: 0, disk: 0, ring: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, starMs: 0,
-    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, dust: 0, rocks: 0, rocksOn: 0, breaking: 0, rockDots: 0, geoMs: 0 };
+    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, dust: 0, rocks: 0, rocksOn: 0, breaking: 0, rockDots: 0, geoMs: 0,
+    impacts: 0, tails: 0, tailDots: 0 };
   const dv = new Float64Array(3);                     // 블랙홀 방향 (카메라 좌표)
 
   /** 표 줄 i에서 φ 자리의 u (줄 끝을 넘으면 끝 값: 0 = 멀어짐, 0.5 = 빨려 듦) @param {number} i @param {number} phi */
@@ -223,6 +231,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
         nDisk++;
       }
     }
+    footprints();
     // 원반 기울기: 시선(블랙홀 쪽)과 원반 축 사이 각 (90° = 옆모습, 0° = 위에서 본 고리)
     const incl = Math.acos(Math.min(1, Math.abs(A))) * 180 / Math.PI;
     Object.assign(stats, { lensed: geo.lensed, disk: nDisk, ring, shadow: geo.shadow, hits, gMin, gMax, incl });
@@ -232,6 +241,84 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
     paintDisk(sec);
     stats.ms = performance.now() - t0;
     return stats;
+  }
+
+  /**
+   * v1.6: 만남마다 화면 → 원반 미분 — 가로·세로 이웃 도트에서 같은 차례(k)의 가장 가까운 만남(반지름 차 3M, 각 차 0.5 안)과의 차이
+   * (양쪽 있으면 가운데 차분, 한쪽이면 그쪽). 한 방향도 못 구하면 ∂r/∂x에 NaN을 넣어 꼬리를 그리지 않는 도트로 둔다
+   */
+  function footprints() {
+    if (nDisk * MAXHIT * 4 > hJ.length) hJ = new Float32Array(nDisk * MAXHIT * 4 * 1.25);
+    for (let k = 0; k < nDisk; k++) pIdx[dPix[k]] = k;
+    for (let k = 0; k < nDisk; k++) {
+      const p = dPix[k], py = (p / W) | 0, px = p - py * W, n = dCount[k];
+      for (let j = 0; j < n; j++) {
+        const h = k * MAXHIT + j, kk = hK[h] & 15, r = hR[h], ph = hPhi[h], o4 = h * 4;
+        let ok = 2;
+        for (let ax = 0; ax < 2; ax++) {
+          let sr = 0, sp = 0, ns = 0;
+          for (let sd = -1; sd <= 1; sd += 2) {
+            const qx = px + (ax === 0 ? sd : 0), qy = py + (ax === 1 ? sd : 0);
+            if (qx < 0 || qx >= W || qy < 0 || qy >= H) continue;
+            const q = pIdx[qy * W + qx];
+            if (q < 0) continue;
+            let mr = 3, bd = 0, md = 0;
+            for (let m = 0, nq = dCount[q]; m < nq; m++) {
+              const g = q * MAXHIT + m;
+              if ((hK[g] & 15) !== kk) continue;
+              const dr = hR[g] - r, adr = dr < 0 ? -dr : dr;
+              if (adr >= mr) continue;
+              let dp = hPhi[g] - ph; dp -= TAU2 * Math.round(dp / TAU2);
+              if (dp < 0.5 && dp > -0.5) { mr = adr; bd = dr; md = dp; }
+            }
+            if (mr < 3) { sr += sd * bd; sp += sd * md; ns++; }
+          }
+          if (ns > 0) { hJ[o4 + ax] = sr / ns; hJ[o4 + 2 + ax] = sp / ns; }
+          else { ok--; hJ[o4 + ax] = 0; hJ[o4 + 2 + ax] = 0; }
+        }
+        if (ok < 2) hJ[o4] = NaN;
+      }
+    }
+    for (let k = 0; k < nDisk; k++) pIdx[dPix[k]] = -1;
+  }
+
+  /**
+   * v1.6: 만남 h 자리(원반 위 r, φ)에 조석 꼬리가 지나가면 그 밝기 단계(가장 밝은 것), 없으면 −9.
+   * 실 위 자리 q를 반지름에서 풀고(q = (r/f − rc)/(wr·g)), 그 q의 각과의 차이 d를 화면으로 되돌려 실(접선 (1, dφ/dr))까지의 거리를 잰다.
+   * q가 실 끝을 넘으면 끝점까지의 거리. 0.6도트 안이면 지나감
+   * @param {number} h @param {number} nT
+   */
+  function tailTone(h, nT) {
+    const o4 = h * 4, rx = hJ[o4], ry = hJ[o4 + 1], fx = hJ[o4 + 2], fy = hJ[o4 + 3];
+    const det = rx * fy - ry * fx;
+    if (!(det > 1e-9 || det < -1e-9)) return -9;      // NaN(이웃 없음)·납작한 자리
+    const r = hR[h], ph = hPhi[h], fr = (rx < 0 ? -rx : rx) + (ry < 0 ? -ry : ry), idet = 1 / det;
+    let best = -9;
+    for (let j = 0; j < nT; j++) {
+      const b = j * TAIL_STRIDE;
+      if (r < TAIL_BUF[b] - fr || r > TAIL_BUF[b + 1] + fr) continue;
+      const f = TAIL_BUF[b + 2], wg = TAIL_BUF[b + 4], wh = TAIL_BUF[b + 8], G = TAIL_BUF[b + 7], k0g = TAIL_BUF[b + 6], rc = TAIL_BUF[b + 3];
+      const q0 = (r / f - rc) / wg, q = q0 < -1 ? -1 : q0 > 1 ? 1 : q0;
+      const rho = TAIL_BUF[b + 9] + q * wh, irs = 1 / (rho * Math.sqrt(rho));
+      let d = TAIL_BUF[b + 5] + q * k0g + OM15 * (irs - TAIL_BUF[b + 11]) * G - ph;   // 실의 각 − 이 자리 각
+      d -= TAU2 * Math.round(d / TAU2);
+      let dist2;
+      if (q0 !== q) {                                 // 실 끝 너머: 끝점 (r_e, φ_e)까지
+        const dr = (rc + q * wg) * f - r;
+        const sx = (fy * dr - ry * d) * idet, sy = (rx * d - fx * dr) * idet;
+        dist2 = sx * sx + sy * sy;
+      } else {
+        const slope = (k0g - (1.5 * OM15 * irs * wh * G) / rho) / (wg * f);   // 실을 따라 dφ/dr
+        const ox = -ry * d * idet, oy = rx * d * idet;                         // (0, d)의 화면 변위
+        const tx = (fy - ry * slope) * idet, ty = (rx * slope - fx) * idet;    // (1, slope)의 화면 방향
+        const cr = ox * ty - oy * tx, tt = tx * tx + ty * ty;
+        dist2 = tt > 1e-18 ? (cr * cr) / tt : ox * ox + oy * oy;
+      }
+      if (dist2 > 0.36) continue;
+      const aq = q < 0 ? -q : q, t = TAIL_BUF[b + 10] - TAPER * aq * aq * aq;
+      if (t > best) best = t;
+    }
+    return best >= TMIN ? best : -9;
   }
 
   /** 하늘 + 별 도트를 다시 칠함 (빛 경로는 그대로, 하늘이 돌았을 때) → base·out @param {Float64Array} M 카메라 → 은하 행렬 */
@@ -284,7 +371,8 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       const py = (pp / W) | 0; if (py < ry0) ry0 = py; if (py >= ry1) ry1 = py + 1;
     }
     nRock = 0;
-    let dust = 0;
+    let dust = 0, tailDots = 0;
+    const nT = tailsAt(sec);
     for (let k = 0; k < nDisk; k++) {
       const pp = dPix[k], n = dCount[k];
       let q0 = 0, w0 = 0, qa = 0, wa = 0, near = 0, r0 = 0, wd = 0, done = 0;
@@ -293,10 +381,15 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
         if (done & sb) continue;                      // 이 칸은 이미 앞의 것이 덮음
         const fl = hK[h];
         const lift = fl & HK_DUST ? dustAt(disk, hR[h], hPhi[h], sec) : 0;
-        if (lift < 0) continue;                       // 흩어진 도트 자리인데 지금은 비었음 → 뒤의 것
+        const tl = nT > 0 ? tailTone(h, nT) : -9;   // 조석 꼬리 (흩어진 도트 빈자리에도 있음)
+        if (lift < 0 && tl < 0) continue;             // 흩어진 도트 자리인데 지금은 비었음 → 뒤의 것
         done |= sb;
         const w = hW[h], kk = fl & 15;
-        const q = Math.min(DISK_RAMP.length - 1, diskTone(disk, hR[h], hPhi[h], hG[h], sec, kk) + lift);
+        let q = lift < 0 ? 0 : Math.min(DISK_RAMP.length - 1, diskTone(disk, hR[h], hPhi[h], hG[h], sec, kk) + lift);
+        if (tl >= 0) {                                // 꼬리: 제 밝기와 "그 자리 원반 + (꼬리 밝기 − min)×1.2" 중 밝은 쪽 — 밝은 원반 위에서도 보이다 식으면 묻힘
+          q = Math.min(DISK_RAMP.length - 1, Math.max(tl, q + 1.2 * (tl - TMIN)));
+          tailDots++;
+        }
         if (kk === 0) { q0 += q * w; w0 += w; near += fl & HK_NEAR ? w : 0; r0 += hR[h] * w; }
         if (fl & HK_DUST) wd += w;
         qa += q * w; wa += w;
@@ -327,7 +420,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       const c = RAMP_F[t];
       out[p3] = c[0]; out[p3 + 1] = c[1]; out[p3 + 2] = c[2]; flat[pp] = 1;
     }
-    stats.edges = edges; stats.dust = dust;
+    stats.edges = edges; stats.dust = dust; stats.tails = nT; stats.tailDots = tailDots;
     const rr = paintRocks(sec);
     if (rr[1] > rr[0]) { if (rr[0] < ry0) ry0 = rr[0]; if (rr[1] > ry1) ry1 = rr[1]; }
     let y0 = diskY1 > diskY0 ? diskY0 : H, y1 = diskY1 > diskY0 ? diskY1 : 0;
@@ -344,7 +437,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   function paintRocks(sec) {
     if (!curVF) return [0, 0];
     const S = rockSprites(sec, curVF);
-    stats.rocks = S.flying; stats.rocksOn = S.onScreen; stats.breaking = S.breaking;
+    stats.rocks = S.flying; stats.rocksOn = S.onScreen; stats.breaking = S.breaking; stats.impacts = S.hits;
     let y0 = H, y1 = 0;
     const hidden = (/** @type {number} */ p, /** @type {boolean} */ behind, /** @type {boolean} */ occ) => {
       const isDisk = pTone[p] >= 0;
@@ -364,12 +457,31 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       t >= -0.3 ? RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), x, y)] : GREY_F[g < 0 ? 0 : g > 4 ? 4 : g];
     const CR = ROCK.crater;
     for (const s of S.list) {
-      if (s.kind === 1 || s.rad < 0.75) {             // 조각·부스러기·아주 작은(먼) 소행성: 1도트
+      if (s.kind === 2) {                             // 번쩍임: 가운데 tone에서 바깥으로 3단계 어두워지는 원 (주황 단계 0.8 이상만, 가장자리 들쭉날쭉)
+        const R = Math.max(0.8, s.rad);
+        const x0 = Math.max(0, Math.floor(s.x - R)), x1 = Math.min(W - 1, Math.ceil(s.x + R));
+        const yA = Math.max(0, Math.floor(s.y - R)), yB = Math.min(H - 1, Math.ceil(s.y + R));
+        for (let py = yA; py <= yB; py++) for (let px = x0; px <= x1; px++) {
+          const ox = (px + 0.5 - s.x) / R, oy = (py + 0.5 - s.y) / R, rr = ox * ox + oy * oy;
+          if (rr > 1) continue;
+          const t = s.tone - 3 * rr;
+          if (t < 0.8) continue;                      // 식은 바깥은 안 그림 (어두운 원판이 남지 않게)
+          if (rr > 0.55 && hash(px * 7919 + py * 104729, s.seed) < 0.45) continue;   // 가장자리는 들쭉날쭉
+          const p = py * W + px;
+          if (hidden(p, s.behind, s.occ)) continue;
+          put(p, RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), px, py)]);
+        }
+        continue;
+      }
+      if (s.kind === 1 || s.rad < 0.75) {             // 조각·부스러기·불티·아주 작은(먼) 소행성: 1도트
         let t = s.tone, g = 2;
         if (s.kind === 0) {                           // 작은 소행성: 보이는 면 중 빛 받는 몫(위상)으로
           const cosA = -s.lz;                         // 소행성 → 블랙홀 방향과 소행성 → 카메라 방향(≈ −z) 사이
           t = rockTone(Math.max(0.05, (1 + cosA) / 2), s.r);
-        } else if (t < 0) continue;
+        } else if (t < 0) {                           // 식은 도트: g ≥ 0이면 별빛 회색 g단계(불티·날아오는 돌 꼬리), 아니면 안 그림
+          if (s.g < 0) continue;
+          g = s.g; t = -1;
+        }
         const px = Math.floor(s.x), py = Math.floor(s.y);
         if (px < 0 || px >= W || py < 0 || py >= H) continue;
         const p = py * W + px;
@@ -384,16 +496,28 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       const cr = Math.cos(s.rot), sr = Math.sin(s.rot), ct = Math.cos(s.a1), st = Math.sin(s.a1);
       const ca1 = ct, sa1 = st, ca2 = Math.cos(s.a2), sa2 = Math.sin(s.a2);
       const craters = R >= 3;                         // 반지름 3도트 이상만 크레이터
+      const am1 = s.am1, am2 = s.am2, cut1 = s.c1c < 2, cut2 = s.c2c < 2;   // 윤곽 울퉁불퉁 정도, 깨진 면(조각)
+      const k1c = Math.cos(s.c1a), k1s = Math.sin(s.c1a), k2c = Math.cos(s.c2a), k2s = Math.sin(s.c2a), hot = s.hot;
       const lxy = 1 / (Math.hypot(s.lx, s.ly) || 1);  // 화면에서 블랙홀 쪽 방향 정규화
       for (let py = yA; py <= yB; py++) for (let px = x0; px <= x1; px++) {
         const ox = (px + 0.5 - s.x) / R, oy = -(py + 0.5 - s.y) / R, rr = ox * ox + oy * oy;
         if (rr > 1.59) continue;                      // 울퉁불퉁해도 반지름 1.26배를 넘지 않음
-        // 울퉁불퉁한 돌 윤곽 ρ(θ) = 1 + 0.16 sin(2θ' + a1) + 0.1 sin(3θ' + a2), θ' = θ − rot (돌면서 바뀜) — 삼각함수 없이 배각 공식으로
+        // 울퉁불퉁한 돌 윤곽 ρ(θ) = 1 + am1 sin(2θ' + a1) + am2 sin(3θ' + a2), θ' = θ − rot (돌면서 바뀜) — 삼각함수 없이 배각 공식으로
+        // (통째 돌 0.16·0.1, 조각·부딪치는 돌은 더 모나게 0.24·0.15)
         const il = rr > 1e-12 ? 1 / Math.sqrt(rr) : 0, cx = ox * il, cy = oy * il;
         const c1 = cx * cr + cy * sr, s1 = cy * cr - cx * sr;
-        const rho = 1 + 0.16 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + 0.1 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
+        const rho = 1 + am1 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + am2 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
         const d2 = rr / (rho * rho);
         if (d2 > 1) continue;
+        // 깨진 면: 몸 좌표(돌과 같이 돎)의 평면 e·(x, y) > c 쪽을 잘라 냄, 자른 자리 0.2 안은 새로 드러난 면(밝게, 막 깨졌을 땐 달아오름)
+        let fresh = false;
+        if (cut1) {
+          const bx = ox * cr + oy * sr, by = oy * cr - ox * sr;
+          const e1 = bx * k1c + by * k1s;
+          if (e1 > s.c1c) continue;
+          if (s.c1c - e1 < 0.2) fresh = true;
+          if (cut2) { const e2 = bx * k2c + by * k2s; if (e2 > s.c2c) continue; if (s.c2c - e2 < 0.2) fresh = true; }
+        }
         const p = py * W + px;
         if (hidden(p, s.behind, s.occ)) continue;
         const nx = ox / rho, ny = oy / rho, nz = -Math.sqrt(Math.max(0, 1 - d2));        // 카메라를 향한 면의 법선
@@ -402,7 +526,9 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
         // 별빛 회색: 0.5 + 0.5·(n·별빛), 가장자리 한 단계 어둡게
         const sl = nx * STARLIGHT[0] + ny * STARLIGHT[1] + nz * STARLIGHT[2];
         let g = Math.floor((0.5 + 0.5 * sl) * 4.99) - (d2 > 0.8 ? 1 : 0);
-        if (craters) {                                // 돌과 같이 도는 표면 좌표의 잡음이 낮은 곳 = 크레이터(한 단계 어둡게)
+        if (fresh) { g++; t += 0.4 + 2.4 * hot; }
+        else if (hot > 0) t += 0.6 * hot;
+        if (craters && !fresh) {                                // 돌과 같이 도는 표면 좌표의 잡음이 낮은 곳 = 크레이터(한 단계 어둡게)
           const ax = nx * cr + nz * sr, az = -nx * sr + nz * cr;
           const by = ny * ct - az * st, bz = ny * st + az * ct;
           const nv = noise3(ax * CR.k + 11, by * CR.k + 7, bz * CR.k + s.seed * 3.1, 909);

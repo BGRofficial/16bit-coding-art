@@ -6,6 +6,10 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
+- **v1.6 (user: "소행성이 불규칙적이게 부딧쳐서 쪼개지는 모션도 줘" + "부서진 조각이 원반 위에서 한 바퀴 넘게 가느다란 실(조석 꼬리)로 늘어지며 빨려 들게 … 실제 조석 파괴에 더 가까운 모습도 추가해줘"):**
+  read "부딧쳐서" as rock–rock collisions (a small impactor hits a falling rock at a seeded, irregular moment; 9 per 240 s) splitting it
+  into 2–4 faceted chunks; rocks breaking at the disk edge become a thin tidal stream that shears along the orbit (> 1 turn in ≈ 25 s)
+  and spirals in. v1.5 kept in `03_코드/98_history/index_v1.5_블랙홀_71c40bf.html`.
 - **v1.5 (user: "화면 밖에서 강착원반으로 공전해서 소행성이 들어가면서 원근법을 살리는 형태의 소행성있는 모션을 제작해봐"):**
   rocks now start off-screen beside/behind the camera (95–125 M from the hole; the camera is at 80 M) and spiral in, so they
   sweep past the camera, enter at a screen edge large (≤ 48 dots radius) and shrink as they fall toward the disk. v1.4 kept in
@@ -90,6 +94,22 @@
   greys by starlight (0.5 + 0.5 n·L, L = (−0.45, 0.65, −0.6)), rim −1 at d² > 0.8; craters = noise3 on the spinning normal
   (k 4.2) < 0.38 → −1 grey / −0.9 tone, 0.38–0.43 on the lit side → +1; BH-facing limb (d² > 0.6) +1.3 tones. Outline uses
   double/triple-angle identities instead of atan2/sin (same shape). paintDisk avg ≈ 1.4 ms, worst ≈ 5 ms when a big rock is on screen.
+- **Collisions (v1.6, `planHit`, cached per cycle):** p 0.55; impact u among 0.15–0.62 where the rock is on-screen in VIEW0 (not near edges
+  or within 70 dots of the hole, not behind it) with radius 9–30 dots; impactor 0.3–0.5× size, straight line ⟂ to the line of sight
+  (± 0.25 along it), 240 dots of screen travel in 2.2 s, start off-screen in VIEW0 if any of 8 tries allows, never within 10 M of the hole.
+  Chunks: volumes U(0.25, 1.25) normalised, radius ∝ frac^(1/3), separation dir = normalise(rand + 0.7·d_imp), speed 1.2–2.6 M/s ×
+  (1.3 − 0.6 frac), offset S = τ(1 − e^(−a/τ)), τ 3 s, in (radial, along-track, z) of the impact point; radial × (0.4 + 0.6w), z × w²
+  (w = (1 − u)/(1 − uc)) so chunks land in the plane. Chunk sprite: harmonics 0.24/0.15, 1–2 body-frame cut planes (fresh band 0.2:
+  +1 grey, +0.4 + 2.4·hot tones, hot = e^(−a/1 s)). Flash = disc, tone 4.6 − 5.5a − 3ρ², drawn ≥ 0.8, ragged rim. 28 sparks along
+  normalise(rand + 1.2·d_imp) at 1.5–5 M/s, 1.2–2.6 s, white → ramp → grey.
+- **Tidal tails (v1.6, `tailsAt` → `render.js tailTone`):** one per rock (largest chunk if hit), born at u = 0.8, life 40 s (previous
+  cycles looked up, so the loop holds). Label q ∈ [−1, 1]: Ω = Ω_K(re + 6q) (re = rock's final radius), r = (rc + q·wr·g)·f with
+  wr = 1 + 5·a/40 M, g = max(0.06, 1 − e^(−a/3)), f = 1 − 0.42·((a − a_end)/(40 − a_end))^1.4 after the rock is gone, φ = φc − 0.04qg +
+  (Ω(re + 6q) − Ω(re))·G, G = ∫ f^−1.5 dt (rc, φc follow the rock until it is gone, then circular). Drawn through the disk's own hits:
+  per hit, `footprints()` stores the screen → disk Jacobian (∂r/∂x … ∂φ/∂y from neighbour hits of the same crossing k); `tailTone`
+  solves q from r, maps the φ gap to screen and paints if the distance to the stream (or its end point) < 0.6 dot. Tone = max(own,
+  disk + 1.2·(own − 0.6)), own = 0.6 + (3.6 + 0.7e^(−a/2))(1 − (a/40)³). Span ≈ 1.15 turns at 25 s, 1.5 at 31 s. Only the largest chunk
+  gets a tail: one per chunk filled the outer disk and hid the v1.3/v1.4 dust.
 - **Perf note (v1.4):** adding two fields to the `DUST` object (9 properties) made `full()` ≈ 2.3× slower in V8 (13 → 30 ms)
   because the hot loops read `DUST.r0` etc.; they now read module constants (`D_R0`… in disk.js, `DUST_R0` in render.js):
   full ≈ 13 ms, paintDisk incl. rocks ≈ 1.3 ms.
@@ -110,7 +130,10 @@
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.5 frame 0 = frame 14400 (diff 0), resky = full, incremental paintDisk = fresh full (12 cases) and changed rows
+- **Checks:** v1.6 frame 0 = frame 14400 (diff 0); sprites and tail buffer at t and t + 240 equal (max 1.6e-11, 649 times); resky = full;
+  incremental paintDisk = fresh full (12 cases, diff 0) and rows inside paintY0..Y1; source / dist / app identical at t 0 and 150;
+  full ≈ 13.5–14.6 ms, paintDisk avg ≈ 2.0 ms, worst ≈ 4.3 ms; console row `tidal`; page errors none;
+  v1.5 frame 0 = frame 14400 (diff 0), resky = full, incremental paintDisk = fresh full (12 cases) and changed rows
   inside paintY0..Y1; source / dist / app identical at t 0 and 150, browser = Node render; full ≈ 13–15 ms; console `rocks`
   shows on-screen count; page errors none;
   v1.4 frame 0 = frame 14400 (diff 0, rocks included), resky = full (incl. flat), incremental paintDisk = fresh full

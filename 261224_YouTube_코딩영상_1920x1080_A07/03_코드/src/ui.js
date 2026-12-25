@@ -71,7 +71,8 @@ export function createUI({ app, ctl, view, orbit, R, lens, sky, colors, bakeMs, 
     ['incl',    'acos |n·N|',                          () => `${R.stats.incl.toFixed(1).padStart(5, ' ')}°`,                         '시선과 원반 축 사이 각 (90° 옆모습 ↔ 0° 위에서 본 고리)'],
     ['disk',    'φ₀ + kπ',                             () => `${String(R.stats.disk).padStart(5, ' ')}도트 · 고리 ${String(R.stats.ring).padStart(3, ' ')} · 가림 선 ${String(R.stats.edges).padStart(3, ' ')}`, `원반·광자 고리 도트 · 1도트 광자 고리 · 가까운 면이 뒤를 가리는 선, 꽉 찬 원반 ${R_IN}–${DUST.r0}M`],
     ['dust',    `P(r) · 덩어리 (${DUST.r0}–${R_OUT}M)`,  () => `${String(R.stats.dust).padStart(5, ' ')}도트`,                       `흩어진 도트: 원반 바깥 칸마다 있을 확률이 밖으로 갈수록 줄어듦(덩어리째 들쭉날쭉, ${DUST.gamma}제곱 · 최대 ${Math.round(DUST.pmax * 100)} %), 칸은 고리와 함께 돎`],
-    ['rocks',   'r(u) · 1/거리',                         () => `${R.stats.rocks}개 날아옴(화면 안 ${R.stats.rocksOn}) · ${R.stats.breaking}개 부서지는 중 · ${String(R.stats.rockDots).padStart(4, ' ')}도트`, '소행성: 카메라 옆·뒤(화면 밖)에서 출발해 원반과 같은 방향으로 공전하며 떨어짐 → 카메라 곁을 지나 화면 가장자리로 크게 들어오고, 멀어지며 작아지다 원반 바깥에 닿으면 부서져 조각이 원반을 따라 돎. 크기는 카메라와의 거리에 반비례, 블랙홀 뒤면 그림자·원반에 가려짐'],
+    ['rocks',   'r(u) · 1/거리',                         () => `${R.stats.rocks}개 날아옴(화면 안 ${R.stats.rocksOn}) · ${R.stats.breaking}개 부서지는 중 · ${String(R.stats.rockDots).padStart(4, ' ')}도트`, '소행성: 카메라 옆·뒤(화면 밖)에서 출발해 원반과 같은 방향으로 공전하며 떨어짐 → 카메라 곁을 지나 화면 가장자리로 크게 들어오고, 멀어지며 작아지다 원반 바깥에 닿으면 부서져 조석 꼬리가 됨. 크기는 카메라와의 거리에 반비례, 블랙홀 뒤면 그림자·원반에 가려짐'],
+    ['tidal',   'Ω(re + q·wh)·∫f^−1.5',                  () => `충돌 ${R.stats.impacts} · 꼬리 ${R.stats.tails}개 · ${String(R.stats.tailDots).padStart(4, ' ')}도트`, '부딪침: 주기마다 55 % 확률로 작은 돌이 날아와 부딪쳐 2–4조각으로 갈라짐(언제·어디서·어느 쪽인지는 씨앗 난수). 조석 꼬리: 원반 바깥에서 부서진 돌이 가는 실이 되어, 실 위 자리마다 공전 빠르기가 달라(케플러) 25초 남짓에 한 바퀴를 넘고 나선으로 빨려 들다 원반에 묻힘. 원반과 같은 빛 경로로 그려 블랙홀 뒤에선 휘어 보임'],
     ['g',       '√(1−3M/r) / (1 − Ω·Lz)',              () => R.stats.disk ? `${R.stats.gMin.toFixed(2)} – ${R.stats.gMax.toFixed(2)}` : '   –',   `관측/방출 진동수: 1보다 크면 다가오는 쪽(밝음), 작으면 멀어지는 쪽. 밝기 ∝ g^${DOPPLER} → 주황 ${NT}단계`],
     ['spin',    `${SPIN.turnsInner}·(${R_IN}/r)^1.5`,  () => `${(T / SPIN.turnsInner).toFixed(1)}초/바퀴`,                         '가장 안쪽 고리 한 바퀴 시간 (케플러 회전, 바깥일수록 느림)'],
     ['frame',   'full · sky · disk',                   () => `${String(stat.full).padStart(4, ' ')} · ${String(stat.sky).padStart(5, ' ')} · ${String(stat.diskOnly).padStart(5, ' ')} · ${stat.lastMs.toFixed(0).padStart(3, ' ')}ms`, '빛 경로부터 다시(시점 바뀜) · 하늘만 다시(한 걸음) · 원반만 다시 · 마지막 계산 시간'],
@@ -81,7 +82,7 @@ export function createUI({ app, ctl, view, orbit, R, lens, sky, colors, bakeMs, 
     ['core',    'ACCENT[1]',                           () => 'SW' + hex(ACCENT[1]),                                                 '은하 중심 쪽 띠'],
     ['nebula',  'ACCENT[8]',                           () => 'SW' + hex(ACCENT[8]),                                                 '분홍 성운 (수소)'],
   ];
-  const NO_FLASH = new Set(['τ', 'sky', 'lensed', 'stars', 'frame', 'view', 'incl', 'disk', 'dust', 'rocks', 'g']);
+  const NO_FLASH = new Set(['τ', 'sky', 'lensed', 'stars', 'frame', 'view', 'incl', 'disk', 'dust', 'rocks', 'tidal', 'g']);
   con.innerHTML =
     `<span class="c">// blackhole.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 1 (빛 길 계산 결과) · 별 ${sky.stars} · 굽기 ${bakeMs}ms · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
