@@ -6,6 +6,10 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
+- **v1.7 (user: "가로프레임은 좋고 세로 프레임은 너무 과하게 확대 되어 있어. 적절하게 핸드폰으로 봐도 불편 하지 않게 줄여줘"):** when the
+  picture box is portrait (film frame 9:16 cut on a phone), render a portrait frame 360 × H (H = 360·box ratio, 480–800; 640 for 9:16)
+  at the same F (374 dots/rad) instead of cover-scaling the 640×360 frame. Landscape output is byte-identical to v1.6. v1.6 kept in
+  `03_코드/98_history/index_v1.6_블랙홀_d38a87d.html`.
 - **v1.6 (user: "소행성이 불규칙적이게 부딧쳐서 쪼개지는 모션도 줘" + "부서진 조각이 원반 위에서 한 바퀴 넘게 가느다란 실(조석 꼬리)로 늘어지며 빨려 들게 … 실제 조석 파괴에 더 가까운 모습도 추가해줘"):**
   read "부딧쳐서" as rock–rock collisions (a small impactor hits a falling rock at a seeded, irregular moment; 9 per 240 s) splitting it
   into 2–4 faceted chunks; rocks breaking at the disk edge become a thin tidal stream that shears along the orbit (> 1 turn in ≈ 25 s)
@@ -102,6 +106,11 @@
   (w = (1 − u)/(1 − uc)) so chunks land in the plane. Chunk sprite: harmonics 0.24/0.15, 1–2 body-frame cut planes (fresh band 0.2:
   +1 grey, +0.4 + 2.4·hot tones, hot = e^(−a/1 s)). Flash = disc, tone 4.6 − 5.5a − 3ρ², drawn ≥ 0.8, ragged rim. 28 sparks along
   normalise(rand + 1.2·d_imp) at 1.5–5 M/s, 1.2–2.6 s, white → ramp → grey.
+- **Portrait (v1.7, `period.js` PORT):** decided once at load from `#stage` (h > 1.05·w), `?layout=port|land`, `?h=`; node tests stay
+  landscape. Same dot count (230 400 at 9:16), same corner angle (0.98 rad) so the de-warp cut is unchanged. Rock starts must also be off
+  the 640×360 screen (orbits match landscape where possible). Portrait hits: p 0.8, u ≤ 0.78 (before breakAt 0.8), radius ≥ 5 dots —
+  with v1.6 values the narrow frame got no hit for the first 105 s; now 10 per 240 s (gaps 1–70 s). `main.js` reloads when the box
+  orientation flips (500 ms debounce) and carries sec / view / speed through sessionStorage (5 s window, ignored in sandboxes).
 - **Tidal tails (v1.6, `tailsAt` → `render.js tailTone`):** one per rock (largest chunk if hit), born at u = 0.8, life 40 s (previous
   cycles looked up, so the loop holds). Label q ∈ [−1, 1]: Ω = Ω_K(re + 6q) (re = rock's final radius), r = (rc + q·wr·g)·f with
   wr = 1 + 5·a/40 M, g = max(0.06, 1 − e^(−a/3)), f = 1 − 0.42·((a − a_end)/(40 − a_end))^1.4 after the rock is gone, φ = φc − 0.04qg +
@@ -130,7 +139,10 @@
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.6 frame 0 = frame 14400 (diff 0); sprites and tail buffer at t and t + 240 equal (max 1.6e-11, 649 times); resky = full;
+- **Checks:** v1.7 landscape md5 = v1.6 (t 0, 20.2, 50, 150); portrait 360×640: frame 0 = frame 14400, resky = full, incremental
+  paintDisk = fresh full (12 cases), sprite/tail seam bad 0; browser 390×844 / 430×932 portrait → 360×640, 844×390 → 640×360, old 3:4
+  film strip (324×844) → 360×800; rotate portrait → landscape reloads with sec / view kept, address-bar-size change does not reload.
+  v1.6 frame 0 = frame 14400 (diff 0); sprites and tail buffer at t and t + 240 equal (max 1.6e-11, 649 times); resky = full;
   incremental paintDisk = fresh full (12 cases, diff 0) and rows inside paintY0..Y1; source / dist / app identical at t 0 and 150;
   full ≈ 13.5–14.6 ms, paintDisk avg ≈ 2.0 ms, worst ≈ 4.3 ms; console row `tidal`; page errors none;
   v1.5 frame 0 = frame 14400 (diff 0), resky = full, incremental paintDisk = fresh full (12 cases) and changed rows

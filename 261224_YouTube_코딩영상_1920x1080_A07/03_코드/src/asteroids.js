@@ -15,7 +15,7 @@
 // (약한 중력 렌즈 식: 아인슈타인 각 θE² = 4M·d_ls/(D·D_s)). 원반 앞·뒤 가림은 카메라 → 돌 사이에 원반(23M 안)이 있는지로 가린다.
 // 빛: 원반 쪽 면은 원반 빛(주황 단계, 원반에 가까울수록 밝음), 나머지는 별빛을 받은 따뜻한 회색 5단계 + 크레이터.
 // 루프: 자리(슬롯)마다 주기 P(240초를 나누어떨어지게)로 되풀이, 주기마다 다른 궤도(번호 = 주기 차례 mod 240/P) → 0초와 240초가 같다.
-import { T, W, H, TAU, SPIN, hash, clamp } from './period.js';
+import { T, W, H, PORT, TAU, SPIN, hash, clamp } from './period.js';
 import { D, F, R_IN, R_OUT } from './lens.js';
 import { viewFrame, VIEW0 } from './view.js';
 
@@ -41,7 +41,10 @@ export const ROCK = {
   // ti 부딪치는 돌이 보이는 시간(초), lenPx 그동안 화면에서 지나오는 거리(도트, 그 깊이에서), size 부딪치는 돌 크기(큰 돌의 몫), n 조각 수,
   // vsep 조각이 서로 멀어지는 빠르기(M/초), tau 멀어짐이 잦아드는 시간(초), spray 불티 수·빠르기(M/초)·수명(초), flash 번쩍임(초)
   hit: { p: 0.55, u: [0.15, 0.62], px: [9, 30], ti: 2.2, lenPx: 240, size: [0.3, 0.5], n: [2, 4], vsep: [1.2, 2.6], tau: 3,
-    spray: 28, sprayV: [1.5, 5], sprayLife: [1.2, 2.6], flash: 0.45 },
+    spray: 28, sprayV: [1.5, 5], sprayLife: [1.2, 2.6], flash: 0.45,
+    // v1.7 세로 그림(폭 360): 돌은 카메라 옆(화면 오른쪽 밖)에서 들어와 좁은 세로 화면엔 블랙홀 가까이 와서야 보인다 → 같은 몫(p 0.55)이면
+    // 앞 105초 동안 한 번도 안 부딪침. 세로일 땐 더 작을 때(5도트)·더 늦게(u 0.78, 부서지기 0.8 전)까지 고르고 확률 0.8 → 240초에 10번(가로 9번)
+    port: { p: 0.8, u1: 0.78, px0: 5 } },
   // v1.6 조석 꼬리: life 수명(초), wh 실 양끝의 궤도 에너지 차를 원궤도 반지름으로 쓴 값(±M, 공전 주기 차 → 늘어나는 빠르기를 정함),
   // wr 실 양끝의 실제 반지름 차(±M — 찌그러진 궤도라 에너지 차보다 작게 보임, 실이 가늘고 길게), wq 수명 끝까지 그 차가 더 벌어지는 양(±M,
   // 앞선 안쪽 끝이 먼저 깊이 빨려 들어 나선이 됨), tg 처음 퍼지는 시간(초), drift 수명 끝까지 안쪽으로
@@ -94,7 +97,9 @@ function orbitOf(i, k, Lf) {
     // 출발 자리: 기본 시점 화면 밖(돌 크기까지)
     const s0 = stateAt(o, 0, Lf), p0 = project(toCam(s0.r, s0.phi, s0.z, VF0, P));
     const r0px = Math.min(ROCK.maxPx, (o.size * F) / p0.dist) * 1.3 + 2;
-    const off = p0.x + r0px < 0 || p0.x - r0px > W || p0.y + r0px < 0 || p0.y - r0px > H;
+    // v1.7 세로 그림이면 가로 화면(640×360) 밖이기도 해야 함 → 궤도는 가능한 한 가로와 같고, 어느 방향에서도 화면 안에서 생겨나지 않음
+    const outOf = (/** @type {number} */ w, /** @type {number} */ h) => { const x = p0.x - W / 2 + w / 2, y = p0.y - H / 2 + h / 2; return x + r0px < 0 || x - r0px > w || y + r0px < 0 || y - r0px > h; };
+    const off = outOf(W, H) && (!PORT || outOf(640, 360));
     // 카메라와 가장 가까운 거리
     let dmin = 1e9;
     for (let j = 0; j <= 40; j++) {
@@ -123,15 +128,16 @@ const offScreen = (pr, m) => pr.x + m < 0 || pr.x - m > W || pr.y + m < 0 || pr.
 function planHit(o, i, k, Lf) {
   const HT = ROCK.hit;
   const hh = (/** @type {number} */ j) => hash(i * 613 + k * 389 + j * 104729, 5151);
-  if (hh(0) >= HT.p) return null;
+  if (hh(0) >= (PORT ? HT.port.p : HT.p)) return null;
   const P = new Float64Array(3);
   /** @type {number[]} */
   const cands = [];
-  for (let u = HT.u[0]; u <= HT.u[1] + 1e-9; u += 0.02) {
+  const u1 = PORT ? HT.port.u1 : HT.u[1], px0 = PORT ? HT.port.px0 : HT.px[0];
+  for (let u = HT.u[0]; u <= u1 + 1e-9; u += 0.02) {
     if (u * Lf < HT.ti + 0.5) continue;
     const st = stateAt(o, u, Lf), pr = project(toCam(st.r, st.phi, st.z, VF0, P));
     const rad = Math.min(ROCK.maxPx, (o.size * F) / pr.dist);
-    if (pr.behind || rad < HT.px[0] || rad > HT.px[1]) continue;
+    if (pr.behind || rad < px0 || rad > HT.px[1]) continue;
     if (pr.x < 30 || pr.x > W - 30 || pr.y < 24 || pr.y > H - 24 || Math.hypot(pr.x - W / 2, pr.y - H / 2) < 70) continue;
     cands.push(u);
   }

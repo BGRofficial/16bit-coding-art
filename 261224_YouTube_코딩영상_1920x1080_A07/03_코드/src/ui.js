@@ -87,7 +87,7 @@ export function createUI({ app, ctl, view, orbit, R, lens, sky, colors, bakeMs, 
     `<span class="c">// blackhole.render() — 이미지 변경 #<span id="cnt">000000</span> · <span id="ctime">00:00</span> / ${TOTAL} · 층 1 (빛 길 계산 결과) · 별 ${sky.stars} · 굽기 ${bakeMs}ms · <span id="cfps">0</span>fps</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
-    `</div><span class="c">// 출력: ${W}×${H} 도트 ×3 → 1920×1080 · ${colors}색 팔레트 (RGB555, 원반 ${NT}색) · 빛 길 표 ${lens.NB}줄 (일반상대론 궤도식 d²u/dφ² + u = 3Mu², ${lens.ms}ms) · 그림을 끌면 시점이 돎</span>`;
+    `</div><span class="c">// 출력: ${W}×${H} 도트 ×3 → ${W * 3}×${H * 3} · ${colors}색 팔레트 (RGB555, 원반 ${NT}색) · 빛 길 표 ${lens.NB}줄 (일반상대론 궤도식 d²u/dφ² + u = 3Mu², ${lens.ms}ms) · 그림을 끌면 시점이 돎</span>`;
   const valEls = ROWS.map((_, i) => $('v' + i));
   const cntEl = $('cnt'), ctimeEl = $('ctime'), fpsEl = $('cfps');
   /** @type {string[]} */ const prev = [];

@@ -1,7 +1,28 @@
 // @ts-check
 // 공통: 그림 크기, 루프 길이, 블랙홀 자리와 하늘이 흐르는 빠르기, 항상 같은 값이 나오는 난수.
 // 모든 움직임은 장면 시계(초)의 함수이고, 한 바퀴(T초)에 정수 번 돈다 → 0초와 T초가 같은 그림(이음매 없음).
-export const W = 640, H = 360;                 // 그림 크기(도트). ×3 = 1920×1080 (도트 1개 = 3픽셀). v1.2: 32비트 게임기 시절 밀도(v1.1까지 480×270 ×4)
+// 그림 크기(도트). 가로 640×360 ×3 = 1920×1080 (도트 1개 = 3픽셀). v1.2: 32비트 게임기 시절 밀도(v1.1까지 480×270 ×4)
+// v1.7(사용자 "가로 프레임은 좋고 세로 프레임은 너무 과하게 확대되어 있어. 핸드폰으로 봐도 불편하지 않게 줄여줘"):
+// 그림 칸이 세로면(필름 틀의 휴대폰 세로 화면 = 9:16 컷) 폭 360에 높이는 칸 비율대로(480~800, 9:16이면 640 = ×3 1080×1920) 그린다.
+// 도트 크기(F, 도트/라디안)는 가로와 같아서 블랙홀·원반이 가로 그림과 같은 크기로 보이고, 가로로 좁아진 만큼 위아래 하늘이 더 보인다
+// (예전엔 가로 그림을 세로 칸에 덮어 키워서 가운데 1/3쯤만 보였음). 도트 수 360×640 = 640×360이라 계산량도 같다.
+// 정하는 것은 열 때 한 번, 화면을 돌려 방향이 바뀌면 main.js가 다시 연다. ?layout=port|land 로 고정, ?h=<높이>(세로일 때). 노드(시험)에서는 가로
+const PAGE = typeof document !== 'undefined' && typeof location !== 'undefined';
+const QS = PAGE ? new URLSearchParams(location.search) : null;
+function pickLayout() {
+  if (!PAGE || !QS) return { port: false, h: 360 };
+  const st = document.getElementById('stage'), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
+  const lay = QS.get('layout');
+  const port = lay ? lay === 'port' : h > w * 1.05;
+  const want = Number(QS.get('h')) || Math.round((360 * h) / Math.max(1, w));
+  return { port, h: port ? Math.min(800, Math.max(480, want)) : 360 };
+}
+const LAYOUT = pickLayout();
+/** 세로 그림인가 (v1.7) */
+export const PORT = LAYOUT.port;
+/** 지금 그림 칸으로 다시 정하면 세로인가 (열어 둔 채 화면을 돌렸는지 볼 때, main.js). ?layout 으로 고정했으면 늘 지금 것 */
+export const wantPort = () => (PAGE && QS && !QS.get('layout') ? pickLayout().port : PORT);
+export const W = PORT ? 360 : 640, H = LAYOUT.h;
 export const FPS = 60;                         // 엔진 틱 (1/60초)
 export const T = 240;                          // 그림 한 바퀴 240초 = 하늘이 블랙홀 둘레를 한 바퀴(360°) 돈다
 export const FRAMES = T * FPS;                 // 14400틱

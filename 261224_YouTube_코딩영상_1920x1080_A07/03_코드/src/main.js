@@ -7,11 +7,12 @@
 // v1.4: 원반 바깥 도트는 더 듬성하게, 소행성이 원반 바깥에 닿으면 부서져 원반에 합쳐진다(asteroids.js, 원반과 같이 2틱마다 다시 칠함).
 // v1.5: 소행성은 화면 밖(카메라 옆·뒤)에서 공전하며 들어와 카메라 곁을 크게 스치고 멀어지며 작아진다(원근법).
 // v1.6: 이따금 날아온 돌과 부딪쳐 2–4조각으로 갈라지고, 원반 바깥에서 부서진 돌은 조석 꼬리(가는 실)가 되어 원반을 한 바퀴 넘게 감으며 빨려 든다.
+// v1.7: 그림 칸이 세로(휴대폰 세로 화면)면 세로 그림 360×640(period.js PORT) — 가로 그림을 덮어 키우지 않고 같은 도트 크기로 위아래를 더 보여 준다.
 // 그림을 터치하고 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있다(원반 모양·빛 휘어짐·뒤 은하수가 그 자리에서 다시 계산됨).
 // 층 1개: space (z 1, 엔진의 빛 계산 없음 — 색은 render.js가 빛의 길을 따라가 계산). 엔진은 팔레트 맞춤·번짐·화면 맞춤·시계를 맡는다.
 import './frame.js';
 import { createApp, withUrlEnv, registerPalette, PixelBuf } from './engine/pixelcore.js';
-import { W, H, T, FRAMES, BH, skyAt } from './period.js';
+import { W, H, T, FRAMES, BH, skyAt, PORT, wantPort } from './period.js';
 import { buildLens, buildInverse } from './lens.js';
 import { bakeSky } from './sky.js';
 import { bakeDisk } from './disk.js';
@@ -41,6 +42,15 @@ if (q.has('yaw')) view.az = VIEW0.az - Number(q.get('yaw')) * DEG;
 if (q.has('pitch')) view.el = Math.max(-90, Math.min(90, VIEW0.el / DEG + Number(q.get('pitch')))) * DEG;
 let viewDirty = true;
 
+// v1.7: 화면을 돌려 그림 방향(가로·세로)이 바뀌면 다시 열 때, 장면 시각·시점·배속을 이어받는다(5초 안에 다시 열렸을 때만)
+const TURN_KEY = 'bh-turn';
+/** @type {{ sec: number, az: number, el: number, speed: number, at: number } | null} */ let carried = null;
+try {
+  const j = sessionStorage.getItem(TURN_KEY);
+  if (j) { sessionStorage.removeItem(TURN_KEY); const o = JSON.parse(j); if (Date.now() - o.at < 5000) carried = o; }
+} catch (e) { /* 저장소를 못 쓰는 틀(샌드박스)에서는 처음부터 */ }
+if (carried) { view.az = carried.az; view.el = carried.el; }
+
 // 그림 칸을 꽉 채운다(A05 v1.1·A06과 같음): 덮는 배율 s를 바로 위 정수 r로 올려도 더 잘리는 몫이 10 % 이하면 r
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 let fitW = 0, fitH = 0;
@@ -53,7 +63,7 @@ function fitCover(rd) {
 }
 
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다
-export const ctl = { sec: 0, speed: 1, hold: false };
+export const ctl = { sec: carried ? carried.sec : 0, speed: carried ? carried.speed : 1, hold: false };
 /** @type {{ painted: () => void } | null} */ let ui = null;
 const stat = { full: 0, sky: 0, diskOnly: 0, uploads: 0, lastMs: 0, lastRows: 0 };
 
@@ -134,3 +144,16 @@ ui = createUI({ app, ctl, view, orbit, R, lens, sky, colors: COLORS.length, bake
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(canvas);
 /** @type {any} */ (globalThis).__bh = { ctl, app, view, R, lens, sky, stat, orbit, skyAt, viewFrame, repaint: () => { viewDirty = true; app.loop.step(0); } };
 app.start();
+
+// v1.7: 열어 둔 채 화면을 돌려 그림 칸 방향이 바뀌면 그 방향 그림으로 다시 연다(A05 v1.7과 같음, 배경음은 없음).
+// 사파리 주소창처럼 조금 바뀌는 것은 방향이 그대로라 다시 열지 않음
+let turnTimer = 0;
+const stageEl = document.getElementById('stage');
+if (stageEl) new ResizeObserver(() => {
+  clearTimeout(turnTimer);
+  turnTimer = /** @type {any} */ (setTimeout(() => {
+    if (wantPort() === PORT) return;
+    try { sessionStorage.setItem(TURN_KEY, JSON.stringify({ sec: ctl.sec, az: view.az, el: view.el, speed: ctl.speed, at: Date.now() })); } catch (e) { /* 없어도 됨 */ }
+    location.reload();
+  }, 500));
+}).observe(stageEl);

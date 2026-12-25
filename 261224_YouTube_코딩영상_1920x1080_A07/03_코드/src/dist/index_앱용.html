@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-블랙홀 v1.6 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+블랙홀 v1.7 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>블랙홀 v1.6</title>
-<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 화면 밖에서 공전하며 들어온 소행성이 카메라 곁을 크게 스쳐 멀어지며 작아지고(원근법), 이따금 날아온 돌과 부딪쳐 번쩍이며 모난 조각으로 갈라지며, 원반 바깥에서 부서지면 가느다란 흰 실(조석 꼬리)이 되어 원반을 한 바퀴 넘게 감으며 빨려 듭니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>블랙홀 v1.7</title>
+<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 화면 밖에서 공전하며 들어온 소행성이 카메라 곁을 크게 스쳐 멀어지며 작아지고(원근법), 이따금 날아온 돌과 부딪쳐 번쩍이며 모난 조각으로 갈라지며, 원반 바깥에서 부서지면 가느다란 흰 실(조석 꼬리)이 되어 원반을 한 바퀴 넘게 감으며 빨려 듭니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면(휴대폰 세로 화면에서는 같은 도트 크기의 세로 그림 360x640)이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -21211,8 +21211,21 @@ ${rows}${b.warnings.length ? `
 init_depth();
 
 // period.js
-var W = 640;
-var H = 360;
+var PAGE = typeof document !== "undefined" && typeof location !== "undefined";
+var QS = PAGE ? new URLSearchParams(location.search) : null;
+function pickLayout() {
+  if (!PAGE || !QS) return { port: false, h: 360 };
+  const st = document.getElementById("stage"), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
+  const lay = QS.get("layout");
+  const port = lay ? lay === "port" : h > w * 1.05;
+  const want = Number(QS.get("h")) || Math.round(360 * h / Math.max(1, w));
+  return { port, h: port ? Math.min(800, Math.max(480, want)) : 360 };
+}
+var LAYOUT = pickLayout();
+var PORT = LAYOUT.port;
+var wantPort = () => PAGE && QS && !QS.get("layout") ? pickLayout().port : PORT;
+var W = PORT ? 360 : 640;
+var H = LAYOUT.h;
 var FPS = 60;
 var T = 240;
 var FRAMES = T * FPS;
@@ -22013,7 +22026,10 @@ var ROCK = {
     spray: 28,
     sprayV: [1.5, 5],
     sprayLife: [1.2, 2.6],
-    flash: 0.45
+    flash: 0.45,
+    // v1.7 세로 그림(폭 360): 돌은 카메라 옆(화면 오른쪽 밖)에서 들어와 좁은 세로 화면엔 블랙홀 가까이 와서야 보인다 → 같은 몫(p 0.55)이면
+    // 앞 105초 동안 한 번도 안 부딪침. 세로일 땐 더 작을 때(5도트)·더 늦게(u 0.78, 부서지기 0.8 전)까지 고르고 확률 0.8 → 240초에 10번(가로 9번)
+    port: { p: 0.8, u1: 0.78, px0: 5 }
   },
   // v1.6 조석 꼬리: life 수명(초), wh 실 양끝의 궤도 에너지 차를 원궤도 반지름으로 쓴 값(±M, 공전 주기 차 → 늘어나는 빠르기를 정함),
   // wr 실 양끝의 실제 반지름 차(±M — 찌그러진 궤도라 에너지 차보다 작게 보임, 실이 가늘고 길게), wq 수명 끝까지 그 차가 더 벌어지는 양(±M,
@@ -22059,7 +22075,11 @@ function orbitOf(i, k, Lf) {
     };
     const s0 = stateAt(o, 0, Lf), p0 = project(toCam(s0.r, s0.phi, s0.z, VF0, P));
     const r0px = Math.min(ROCK.maxPx, o.size * F / p0.dist) * 1.3 + 2;
-    const off = p0.x + r0px < 0 || p0.x - r0px > W || p0.y + r0px < 0 || p0.y - r0px > H;
+    const outOf = (w, h2) => {
+      const x = p0.x - W / 2 + w / 2, y = p0.y - H / 2 + h2 / 2;
+      return x + r0px < 0 || x - r0px > w || y + r0px < 0 || y - r0px > h2;
+    };
+    const off = outOf(W, H) && (!PORT || outOf(640, 360));
     let dmin = 1e9;
     for (let j = 0; j <= 40; j++) {
       const st = stateAt(o, j / 40, Lf);
@@ -22084,14 +22104,15 @@ var offScreen = (pr, m) => pr.x + m < 0 || pr.x - m > W || pr.y + m < 0 || pr.y 
 function planHit(o, i, k, Lf) {
   const HT2 = ROCK.hit;
   const hh = (j) => hash(i * 613 + k * 389 + j * 104729, 5151);
-  if (hh(0) >= HT2.p) return null;
+  if (hh(0) >= (PORT ? HT2.port.p : HT2.p)) return null;
   const P = new Float64Array(3);
   const cands = [];
-  for (let u = HT2.u[0]; u <= HT2.u[1] + 1e-9; u += 0.02) {
+  const u1 = PORT ? HT2.port.u1 : HT2.u[1], px0 = PORT ? HT2.port.px0 : HT2.px[0];
+  for (let u = HT2.u[0]; u <= u1 + 1e-9; u += 0.02) {
     if (u * Lf < HT2.ti + 0.5) continue;
     const st2 = stateAt(o, u, Lf), pr = project(toCam(st2.r, st2.phi, st2.z, VF0, P));
     const rad = Math.min(ROCK.maxPx, o.size * F / pr.dist);
-    if (pr.behind || rad < HT2.px[0] || rad > HT2.px[1]) continue;
+    if (pr.behind || rad < px0 || rad > HT2.px[1]) continue;
     if (pr.x < 30 || pr.x > W - 30 || pr.y < 24 || pr.y > H - 24 || Math.hypot(pr.x - W / 2, pr.y - H / 2) < 70) continue;
     cands.push(u);
   }
@@ -23397,7 +23418,7 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
   ];
   const NO_FLASH = /* @__PURE__ */ new Set(["\u03C4", "sky", "lensed", "stars", "frame", "view", "incl", "disk", "dust", "rocks", "tidal", "g"]);
   con.innerHTML = `<span class="c">// blackhole.render() \u2014 \uC774\uBBF8\uC9C0 \uBCC0\uACBD #<span id="cnt">000000</span> \xB7 <span id="ctime">00:00</span> / ${TOTAL} \xB7 \uCE35 1 (\uBE5B \uAE38 \uACC4\uC0B0 \uACB0\uACFC) \xB7 \uBCC4 ${sky2.stars} \xB7 \uAD7D\uAE30 ${bakeMs2}ms \xB7 <span id="cfps">0</span>fps</span>
-<div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD73 \u2192 1920\xD71080 \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (RGB555, \uC6D0\uBC18 ${NT}\uC0C9) \xB7 \uBE5B \uAE38 \uD45C ${lens2.NB}\uC904 (\uC77C\uBC18\uC0C1\uB300\uB860 \uADA4\uB3C4\uC2DD d\xB2u/d\u03C6\xB2 + u = 3Mu\xB2, ${lens2.ms}ms) \xB7 \uADF8\uB9BC\uC744 \uB04C\uBA74 \uC2DC\uC810\uC774 \uB3CE</span>`;
+<div class="grid">` + ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>\u2192</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join("") + `</div><span class="c">// \uCD9C\uB825: ${W}\xD7${H} \uB3C4\uD2B8 \xD73 \u2192 ${W * 3}\xD7${H * 3} \xB7 ${colors}\uC0C9 \uD314\uB808\uD2B8 (RGB555, \uC6D0\uBC18 ${NT}\uC0C9) \xB7 \uBE5B \uAE38 \uD45C ${lens2.NB}\uC904 (\uC77C\uBC18\uC0C1\uB300\uB860 \uADA4\uB3C4\uC2DD d\xB2u/d\u03C6\xB2 + u = 3Mu\xB2, ${lens2.ms}ms) \xB7 \uADF8\uB9BC\uC744 \uB04C\uBA74 \uC2DC\uC810\uC774 \uB3CE</span>`;
   const valEls = ROWS.map((_, i) => $("v" + i));
   const cntEl = $("cnt"), ctimeEl = $("ctime"), fpsEl = $("cfps");
   const prev = [];
@@ -23467,6 +23488,21 @@ var view = { ...VIEW0 };
 if (q.has("yaw")) view.az = VIEW0.az - Number(q.get("yaw")) * DEG4;
 if (q.has("pitch")) view.el = Math.max(-90, Math.min(90, VIEW0.el / DEG4 + Number(q.get("pitch")))) * DEG4;
 var viewDirty = true;
+var TURN_KEY = "bh-turn";
+var carried = null;
+try {
+  const j = sessionStorage.getItem(TURN_KEY);
+  if (j) {
+    sessionStorage.removeItem(TURN_KEY);
+    const o = JSON.parse(j);
+    if (Date.now() - o.at < 5e3) carried = o;
+  }
+} catch (e) {
+}
+if (carried) {
+  view.az = carried.az;
+  view.el = carried.el;
+}
 var canvas = (
   /** @type {HTMLCanvasElement} */
   document.getElementById("view")
@@ -23480,7 +23516,7 @@ function fitCover(rd) {
   const s = Math.max(fitW / W, fitH / H), r = Math.ceil(s);
   rd.setScale((r - s) / r <= 0.1 ? r : s);
 }
-var ctl = { sec: 0, speed: 1, hold: false };
+var ctl = { sec: carried ? carried.sec : 0, speed: carried ? carried.speed : 1, hold: false };
 var ui = null;
 var stat = { full: 0, sky: 0, diskOnly: 0, uploads: 0, lastMs: 0, lastRows: 0 };
 function paint(rd, mode, psi) {
@@ -23570,6 +23606,20 @@ globalThis.__bh = { ctl, app, view, R: R3, lens, sky, stat, orbit, skyAt, viewFr
   app.loop.step(0);
 } };
 app.start();
+var turnTimer = 0;
+var stageEl = document.getElementById("stage");
+if (stageEl) new ResizeObserver(() => {
+  clearTimeout(turnTimer);
+  turnTimer = /** @type {any} */
+  setTimeout(() => {
+    if (wantPort() === PORT) return;
+    try {
+      sessionStorage.setItem(TURN_KEY, JSON.stringify({ sec: ctl.sec, az: view.az, el: view.el, speed: ctl.speed, at: Date.now() }));
+    } catch (e) {
+    }
+    location.reload();
+  }, 500);
+}).observe(stageEl);
 export {
   ctl,
   view
