@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-블랙홀 v1.4 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+블랙홀 v1.5 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>블랙홀 v1.4</title>
-<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 원반 밖에서 나선으로 날아온 소행성이 원근감 있게 다가와 부서지며 원반에 합쳐집니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
+<title>블랙홀 v1.5</title>
+<meta name="claude:search" content="화면 가운데에 가만히 떠 있는 블랙홀 뒤로 은하수 띠와 십자 모양 별이 오른쪽에서 왼쪽으로 흘러가는 32비트풍 도트 애니메이션입니다. 블랙홀 가까이 지나는 별빛은 일반상대론 빛 경로 계산대로 휘어 고리(아인슈타인 고리)로 늘어났다가 펴지고, 블랙홀 뒤를 지나는 별은 두 개의 상으로 갈라지며 밝아집니다. 블랙홀은 검은 그림자, 1도트 광자 고리, 주황 다섯 단계로만 칠한 강착원반(뒤쪽 원반이 그림자 위로 휘어 보임)으로 그렸고, 원반 바깥 끝은 듬성한 도트들이 모여들며 원반을 이루고, 화면 밖에서 공전하며 들어온 소행성이 카메라 곁을 크게 스쳐 멀어지며 작아지다(원근법) 부서져 원반에 합쳐집니다. 그림을 손가락이나 마우스로 끌면 블랙홀 둘레를 돌며 다른 각도에서 볼 수 있습니다. 640x360 도트를 3배로 키운 1920x1080 화면이 240초마다 이음매 없이 반복되고, 아래 콘솔에 그 프레임을 만든 값이 표시됩니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -81,7 +81,7 @@ SOFTWARE.
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보인다. 원반 바깥 끝은 딱 끊기지 않고, 듬성듬성 흩어진 도트들이 모여들며 원반을 이루고 원반과 함께 돈다. 이따금 원반 밖에서 돌덩이(소행성)가 나선을 그리며 날아오는데, 가까울수록 크게 보이고 원반에 가까워질수록 붉게 달아오르다가 원반 바깥에 닿으면 부서져 조각들이 원반을 따라 돌며 스며든다. 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
+<div id="stage"><canvas id="view" tabindex="0" aria-label="블랙홀: 도트 그림. 화면 가운데의 블랙홀 뒤로 십자 모양 별과 은하수 띠가 오른쪽에서 왼쪽으로 흘러가고, 블랙홀 가까이 지나는 별빛은 둘레로 휘어 고리처럼 늘어났다가 펴진다. 블랙홀은 검은 그림자와 1도트 빛의 고리, 주황 다섯 단계로 칠한 강착원반으로 보인다. 원반 바깥 끝은 딱 끊기지 않고, 듬성듬성 흩어진 도트들이 모여들며 원반을 이루고 원반과 함께 돈다. 이따금 화면 밖에서 크레이터가 팬 돌덩이(소행성)가 공전하며 들어온다. 카메라 곁을 지날 때는 화면 가장자리에 크게 나타났다가 블랙홀 쪽으로 멀어지며 작아지고, 원반을 돌며 붉게 달아오르다가 원반 바깥에 닿으면 부서져 조각들이 원반을 따라 돌며 스며든다. 그림을 끌면 다른 각도에서 볼 수 있다"></canvas></div>
 <canvas id="credit" role="img" aria-label="© server_7095"></canvas>
 <div id="bar">
   <button id="play" aria-label="재생/정지">❚❚</button>
@@ -21969,52 +21969,95 @@ function drawStars(st, inv2, M, d, base, flat, vis) {
 // asteroids.js
 var ROCK = {
   // 자리마다 주기(초)와 시작 어긋남(초). 주기는 240의 약수
-  slots: [{ P: 40, off: 0 }, { P: 60, off: 17 }, { P: 48, off: 31 }, { P: 30, off: 9 }, { P: 80, off: 52 }, { P: 40, off: 26 }],
+  slots: [{ P: 60, off: 0 }, { P: 80, off: 23 }, { P: 48, off: 9 }, { P: 120, off: 61 }, { P: 60, off: 41 }, { P: 40, off: 17 }],
   fly: 0.78,
   // 주기 가운데 날아오는 몫 (나머지는 조각이 사그라들고 빈 시간)
-  // 시작 반지름, 합쳐지는 반지름, 시작 높이, 반지름(M). 시작 반지름이 카메라 거리(80M)에 가까우면 카메라 바로 앞에서 크게 나타나 멀어지며 작아짐
-  r0: [42, 68],
+  // 시작 반지름, 합쳐지는 반지름, 시작 각(기본 시점 카메라 방위에서 뺀 값, 라디안: 카메라 왼쪽 뒤), 시작 높이(±), 반지름(M)
+  r0: [95, 125],
   r1: [16.5, 19.5],
-  z0: [4, 15],
-  size: [0.6, 1.6],
+  dphi: [-1.5, -0.3],
+  z0: [1, 12],
+  size: [0.8, 1.6],
+  fall: 1.7,
+  // r(u) = r1 + (r0 − r1)·(1 − u)^fall: 처음엔 빨리 떨어지고 원반 가까이에선 원궤도에 내려앉음
+  spinUp: 0.6,
+  // 각속도 = 케플러 Ω(r)·(r/r1)^spinUp: 바깥에서도 눈에 띄게 공전, 원반에 닿을 땐 원반과 같은 빠르기
+  minDist: 8,
+  // 카메라와 가장 가까운 거리(M) 하한 — 이보다 가까이 오는 궤도는 다시 뽑음
   breakAt: 0.8,
   // 날아오는 시간의 이 몫부터 부서지며 작아짐
-  // 조각 수, 조각이 원반을 따라 돌다 사그라드는 시간(초). 마지막 조각이 사라질 때까지가 가장 짧은 주기(30초) 안에 끝나야 이음매가 없음
-  // (몸통은 0.78P에 끝, 30·(1−0.78) = 6.6초 > 6초)
+  // 조각 수, 조각이 원반을 따라 돌다 사그라드는 시간(초). 마지막 조각이 사라질 때까지가 가장 짧은 주기(40초) 안에 끝나야 이음매가 없음
+  // (몸통은 0.78P에 끝, 40·(1−0.78) = 8.8초 > 6초)
   frags: 22,
   fragLife: 6,
-  maxPx: 14,
-  // 화면 반지름 상한(도트)
+  maxPx: 48,
+  // 화면 반지름 상한(도트) — 카메라 곁을 지날 때 (화면 높이 360의 약 1/4 지름)
   // 밝기 = (람베르트 + amb) × (ref/r)² → 단계 = (log₂ 밝기 + c)·k (원반 빛, 연출). amb: 원반 전체가 넓은 빛이라 그늘진 면에도 도는 빛 — 원반에 가까워질수록 붉게 달아오름
-  light: { ref: 20, c: 3.2, k: 1, amb: 0.22 }
+  light: { ref: 20, c: 3.2, k: 1, amb: 0.22 },
+  crater: { k: 4.2, lo: 0.38, rim: 0.05 }
+  // 크레이터: 돌 표면(돌면서 같이 돎) 3차원 잡음이 lo보다 낮은 곳을 한 단계 어둡게, 그 둘레(lo … lo+rim) 별빛 쪽은 한 단계 밝게
 };
-var ROCK_DARK = [3684424, 2105384];
+var ROCK_GREY = [1579040, 2631720, 3682360, 5261384, 7366752];
+var SL2 = (() => {
+  const v = [-0.45, 0.65, -0.6], l = Math.hypot(v[0], v[1], v[2]);
+  return v.map((x) => x / l);
+})();
+var STARLIGHT = SL2;
 var OMEGA0 = SPIN.turnsInner * TAU26 / T;
 var omega = (r) => OMEGA0 * Math.pow(R_IN / r, 1.5);
-var ease2 = (u) => u * u * (3 - 2 * u);
 var lerp3 = (a, b, t) => a + (b - a) * t;
-function orbitOf(i, k) {
-  const h = (j) => hash(i * 977 + k * 131 + j * 7919, 4242);
-  const z = lerp3(ROCK.z0[0], ROCK.z0[1], h(3)) * (h(4) < 0.5 ? -1 : 1);
-  return {
-    r0: lerp3(ROCK.r0[0], ROCK.r0[1], h(1)),
-    r1: lerp3(ROCK.r1[0], ROCK.r1[1], h(2)),
-    z0: z,
-    phi0: h(5) * TAU26,
-    size: lerp3(ROCK.size[0], ROCK.size[1], h(6)),
-    spin: (h(7) - 0.5) * 2.4,
-    a1: h(8) * TAU26,
-    a2: h(9) * TAU26,
-    seed: i * 31 + k
-  };
+var VF0 = viewFrame(VIEW0, 0);
+var PHI_CAM = Math.atan2(-D * VF0.Y[2], -D * VF0.X[2]);
+var orbitCache = /* @__PURE__ */ new Map();
+function orbitOf(i, k, Lf) {
+  const key = i * 1e3 + k;
+  const c = orbitCache.get(key);
+  if (c) return c;
+  const P = new Float64Array(3);
+  let o = null;
+  for (let tr = 0; tr < 12; tr++) {
+    const h = (j) => hash(i * 977 + k * 131 + tr * 50021 + j * 7919, 4242);
+    const z = lerp3(ROCK.z0[0], ROCK.z0[1], h(3)) * (h(4) < 0.5 ? -1 : 1);
+    o = {
+      r0: lerp3(ROCK.r0[0], ROCK.r0[1], h(1)),
+      r1: lerp3(ROCK.r1[0], ROCK.r1[1], h(2)),
+      z0: z,
+      phi0: PHI_CAM + lerp3(ROCK.dphi[0], ROCK.dphi[1], h(5)),
+      size: lerp3(ROCK.size[0], ROCK.size[1], h(6)),
+      spin: (h(7) - 0.5) * 2.4,
+      a1: h(8) * TAU26,
+      a2: h(9) * TAU26,
+      seed: i * 31 + k
+    };
+    const s0 = stateAt(o, 0, Lf), p0 = project(toCam(s0.r, s0.phi, s0.z, VF0, P));
+    const r0px = Math.min(ROCK.maxPx, o.size * F / p0.dist) * 1.3 + 2;
+    const off = p0.x + r0px < 0 || p0.x - r0px > W || p0.y + r0px < 0 || p0.y - r0px > H;
+    let dmin = 1e9;
+    for (let j = 0; j <= 40; j++) {
+      const st = stateAt(o, j / 40, Lf);
+      dmin = Math.min(dmin, project(toCam(st.r, st.phi, st.z, VF0, P)).dist);
+    }
+    if (off && dmin >= ROCK.minDist) break;
+  }
+  orbitCache.set(
+    key,
+    /** @type {Orbit} */
+    o
+  );
+  return (
+    /** @type {Orbit} */
+    o
+  );
 }
+var radiusAt = (o, u) => o.r1 + (o.r0 - o.r1) * Math.pow(Math.max(0, 1 - u), ROCK.fall);
 function stateAt(o, u, Lf) {
   let phi = o.phi0;
-  const n = 16, du = u / n;
-  for (let j = 0; j < n; j++) phi += omega(lerp3(o.r0, o.r1, ease2((j + 0.5) * du))) * du * Lf;
-  const r = lerp3(o.r0, o.r1, ease2(u));
-  const zz = o.z0 * (1 - u) * (1 - u);
-  return { r, phi, z: zz };
+  const n = 24, du = u / n;
+  for (let j = 0; j < n; j++) {
+    const rm = radiusAt(o, (j + 0.5) * du);
+    phi += omega(rm) * Math.pow(rm / o.r1, ROCK.spinUp) * du * Lf;
+  }
+  return { r: radiusAt(o, u), phi, z: o.z0 * (1 - u) * (1 - u) };
 }
 function toCam(r, phi, z, vf, o) {
   const c = Math.cos(phi) * r, s = Math.sin(phi) * r;
@@ -22034,6 +22077,13 @@ function project(P) {
   }
   return { x: W / 2 + qx / s * th * F, y: H / 2 - qy / s * th * F, dist, behind };
 }
+function diskBetween(P, z, vf) {
+  const hc = -D * vf.N[2];
+  if (Math.abs(z) < 0.3 || z * hc >= 0) return false;
+  const s = hc / (hc - z);
+  const cx = s * P[0], cy = s * P[1], cz = s * (D + P[2]) - D;
+  return Math.hypot(cx, cy, cz) < R_OUT;
+}
 function rockTone(lam, r) {
   const L2 = ROCK.light;
   lam = Math.max(0, lam) + L2.amb;
@@ -22043,13 +22093,13 @@ function rockTone(lam, r) {
 function rockSprites(sec, vf) {
   const out = [];
   const P = new Float64Array(3);
-  let flying = 0, breaking = 0;
+  let flying = 0, breaking = 0, onScreen = 0;
   for (let i = 0; i < ROCK.slots.length; i++) {
     const sl = ROCK.slots[i], nCyc = Math.round(T / sl.P);
     const tt = ((sec + sl.off) % T + T) % T;
     const k = Math.floor(tt / sl.P) % nCyc, tc = tt - Math.floor(tt / sl.P) * sl.P;
     const Lf = sl.P * ROCK.fly;
-    const o = orbitOf(i, k);
+    const o = orbitOf(i, k, Lf);
     if (tc < Lf) {
       const u = tc / Lf;
       const st = stateAt(o, u, Lf);
@@ -22065,6 +22115,7 @@ function rockSprites(sec, vf) {
         rad,
         dist: pr.dist,
         behind: pr.behind,
+        occ: diskBetween(P, st.z, vf),
         z: st.z,
         r: st.r,
         lx: -P[0] * inv2,
@@ -22073,9 +22124,11 @@ function rockSprites(sec, vf) {
         rot: o.spin * tc,
         a1: o.a1,
         a2: o.a2,
-        tone: 0
+        tone: 0,
+        seed: o.seed
       });
       flying++;
+      if (pr.x + rad > 0 && pr.x - rad < W && pr.y + rad > 0 && pr.y - rad < H) onScreen++;
       if (u > ROCK.breakAt) breaking++;
       if (u > 0.55) {
         const nTr = u > ROCK.breakAt ? 3 : 2;
@@ -22092,6 +22145,7 @@ function rockSprites(sec, vf) {
             rad: 0,
             dist: pj.dist,
             behind: pj.behind,
+            occ: diskBetween(P, sj.z, vf),
             z: sj.z,
             r: sj.r,
             lx: 0,
@@ -22100,7 +22154,8 @@ function rockSprites(sec, vf) {
             rot: 0,
             a1: 0,
             a2: 0,
-            tone: rockTone(0.7, sj.r) - 0.6 * j
+            tone: rockTone(0.7, sj.r) - 0.6 * j,
+            seed: 0
           });
         }
       }
@@ -22124,6 +22179,7 @@ function rockSprites(sec, vf) {
         rad: 0,
         dist: pj.dist,
         behind: pj.behind,
+        occ: diskBetween(P, zf, vf),
         z: zf,
         r: rf,
         lx: 0,
@@ -22132,12 +22188,13 @@ function rockSprites(sec, vf) {
         rot: 0,
         a1: 0,
         a2: 0,
-        tone: rockTone(1, rf) + 0.3 + 1.2 * Math.exp(-age / 0.4) - 2.6 * fade
+        tone: rockTone(1, rf) + 0.3 + 1.2 * Math.exp(-age / 0.4) - 2.6 * fade,
+        seed: 0
       });
     }
   }
   out.sort((a, b) => b.dist - a.dist);
-  return { list: out, flying, breaking };
+  return { list: out, flying, breaking, onScreen };
 }
 
 // render.js
@@ -22147,7 +22204,7 @@ var HK_DUST = 32;
 var RING_LIFT = 0.4;
 var RAMP_F = DISK_RAMP.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
 var DUST_R0 = DUST.r0;
-var DARK_F = ROCK_DARK.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
+var GREY_F = ROCK_GREY.map((c) => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255]);
 function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays: rays2 }) {
   const N = W * H;
   const out = new Float32Array(N * 3);
@@ -22203,6 +22260,7 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     edges: 0,
     dust: 0,
     rocks: 0,
+    rocksOn: 0,
     breaking: 0,
     rockDots: 0,
     geoMs: 0
@@ -22566,13 +22624,13 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
     if (!curVF) return [0, 0];
     const S = rockSprites(sec, curVF);
     stats.rocks = S.flying;
+    stats.rocksOn = S.onScreen;
     stats.breaking = S.breaking;
-    const camSide = curVF.N[2] <= 0 ? 1 : -1;
     let y0 = H, y1 = 0;
-    const hidden = (p, behind, opp) => {
+    const hidden = (p, behind, occ) => {
       const isDisk = pTone[p] >= 0;
-      if (!behind) return isDisk && opp;
-      if (isDisk) return pLay[p] === 0 || opp;
+      if (!behind) return isDisk && occ;
+      if (isDisk) return pLay[p] === 0 || occ;
       return vis[p] < 0.5;
     };
     const put = (p, c) => {
@@ -22591,37 +22649,58 @@ function createRenderer2({ lens: lens2, inv: inv2, sky: sky2, disk: disk2, rays:
       if (py < y0) y0 = py;
       if (py >= y1) y1 = py + 1;
     };
-    const colorOf = (t, x, y, limb = 0) => t >= 0 ? RAMP_F[toneIndex(Math.min(NT - 1, t), x, y)] : t > -0.6 ? RAMP_F[0] : DARK_F[limb];
+    const colorOf = (t, g, x, y) => t >= -0.3 ? RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), x, y)] : GREY_F[g < 0 ? 0 : g > 4 ? 4 : g];
+    const CR = ROCK.crater;
     for (const s of S.list) {
-      const opp = s.z * camSide < 0 && Math.abs(s.z) > 0.5;
       if (s.kind === 1 || s.rad < 0.75) {
-        let t = s.tone;
+        let t = s.tone, g = 2;
         if (s.kind === 0) {
           const cosA = -s.lz;
           t = rockTone(Math.max(0.05, (1 + cosA) / 2), s.r);
-        }
-        if (s.kind === 1 && t < 0) continue;
+        } else if (t < 0) continue;
         const px = Math.floor(s.x), py = Math.floor(s.y);
         if (px < 0 || px >= W || py < 0 || py >= H) continue;
         const p = py * W + px;
-        if (hidden(p, s.behind, opp)) continue;
-        put(p, colorOf(t, px, py));
+        if (hidden(p, s.behind, s.occ)) continue;
+        put(p, colorOf(t, g, px, py));
         continue;
       }
       const R4 = s.rad;
       const x0 = Math.max(0, Math.floor(s.x - R4 * 1.3 - 1)), x1 = Math.min(W - 1, Math.ceil(s.x + R4 * 1.3 + 1));
       const yA = Math.max(0, Math.floor(s.y - R4 * 1.3 - 1)), yB = Math.min(H - 1, Math.ceil(s.y + R4 * 1.3 + 1));
+      if (x0 > x1 || yA > yB) continue;
+      const cr = Math.cos(s.rot), sr = Math.sin(s.rot), ct = Math.cos(s.a1), st = Math.sin(s.a1);
+      const ca1 = ct, sa1 = st, ca2 = Math.cos(s.a2), sa2 = Math.sin(s.a2);
+      const craters = R4 >= 3;
+      const lxy = 1 / (Math.hypot(s.lx, s.ly) || 1);
       for (let py = yA; py <= yB; py++) for (let px = x0; px <= x1; px++) {
-        const ox = (px + 0.5 - s.x) / R4, oy = -(py + 0.5 - s.y) / R4;
-        const ang = Math.atan2(oy, ox) - s.rot;
-        const rho = 1 + 0.16 * Math.sin(2 * ang + s.a1) + 0.1 * Math.sin(3 * ang + s.a2);
-        const d2 = (ox * ox + oy * oy) / (rho * rho);
+        const ox = (px + 0.5 - s.x) / R4, oy = -(py + 0.5 - s.y) / R4, rr = ox * ox + oy * oy;
+        if (rr > 1.59) continue;
+        const il = rr > 1e-12 ? 1 / Math.sqrt(rr) : 0, cx = ox * il, cy = oy * il;
+        const c1 = cx * cr + cy * sr, s1 = cy * cr - cx * sr;
+        const rho = 1 + 0.16 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + 0.1 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
+        const d2 = rr / (rho * rho);
         if (d2 > 1) continue;
         const p = py * W + px;
-        if (hidden(p, s.behind, opp)) continue;
+        if (hidden(p, s.behind, s.occ)) continue;
         const nx = ox / rho, ny = oy / rho, nz = -Math.sqrt(Math.max(0, 1 - d2));
-        const t = rockTone(nx * s.lx + ny * s.ly + nz * s.lz, s.r);
-        put(p, colorOf(t, px, py, d2 > 0.55 ? 1 : 0));
+        let t = rockTone(nx * s.lx + ny * s.ly + nz * s.lz, s.r);
+        if (d2 > 0.6 && (nx * s.lx + ny * s.ly) * lxy > 0.35) t += 1.3;
+        const sl = nx * STARLIGHT[0] + ny * STARLIGHT[1] + nz * STARLIGHT[2];
+        let g = Math.floor((0.5 + 0.5 * sl) * 4.99) - (d2 > 0.8 ? 1 : 0);
+        if (craters) {
+          const ax = nx * cr + nz * sr, az = -nx * sr + nz * cr;
+          const by = ny * ct - az * st, bz = ny * st + az * ct;
+          const nv = noise3(ax * CR.k + 11, by * CR.k + 7, bz * CR.k + s.seed * 3.1, 909);
+          if (nv < CR.lo) {
+            g--;
+            t -= 0.9;
+          } else if (nv < CR.lo + CR.rim && sl > 0.15) {
+            g++;
+            t += 0.5;
+          }
+        }
+        put(p, colorOf(t, g, px, py));
       }
     }
     stats.rockDots = nRock;
@@ -22916,7 +22995,7 @@ function createUI({ app: app2, ctl: ctl2, view: view2, orbit: orbit2, R: R4, len
     ["incl", "acos |n\xB7N|", () => `${R4.stats.incl.toFixed(1).padStart(5, " ")}\xB0`, "\uC2DC\uC120\uACFC \uC6D0\uBC18 \uCD95 \uC0AC\uC774 \uAC01 (90\xB0 \uC606\uBAA8\uC2B5 \u2194 0\xB0 \uC704\uC5D0\uC11C \uBCF8 \uACE0\uB9AC)"],
     ["disk", "\u03C6\u2080 + k\u03C0", () => `${String(R4.stats.disk).padStart(5, " ")}\uB3C4\uD2B8 \xB7 \uACE0\uB9AC ${String(R4.stats.ring).padStart(3, " ")} \xB7 \uAC00\uB9BC \uC120 ${String(R4.stats.edges).padStart(3, " ")}`, `\uC6D0\uBC18\xB7\uAD11\uC790 \uACE0\uB9AC \uB3C4\uD2B8 \xB7 1\uB3C4\uD2B8 \uAD11\uC790 \uACE0\uB9AC \xB7 \uAC00\uAE4C\uC6B4 \uBA74\uC774 \uB4A4\uB97C \uAC00\uB9AC\uB294 \uC120, \uAF49 \uCC2C \uC6D0\uBC18 ${R_IN}\u2013${DUST.r0}M`],
     ["dust", `P(r) \xB7 \uB369\uC5B4\uB9AC (${DUST.r0}\u2013${R_OUT}M)`, () => `${String(R4.stats.dust).padStart(5, " ")}\uB3C4\uD2B8`, `\uD769\uC5B4\uC9C4 \uB3C4\uD2B8: \uC6D0\uBC18 \uBC14\uAE65 \uCE78\uB9C8\uB2E4 \uC788\uC744 \uD655\uB960\uC774 \uBC16\uC73C\uB85C \uAC08\uC218\uB85D \uC904\uC5B4\uB4E6(\uB369\uC5B4\uB9AC\uC9F8 \uB4E4\uCB49\uB0A0\uCB49, ${DUST.gamma}\uC81C\uACF1 \xB7 \uCD5C\uB300 ${Math.round(DUST.pmax * 100)} %), \uCE78\uC740 \uACE0\uB9AC\uC640 \uD568\uAED8 \uB3CE`],
-    ["rocks", "r(u) \xB7 1/\uAC70\uB9AC", () => `${R4.stats.rocks}\uAC1C \uB0A0\uC544\uC634 \xB7 ${R4.stats.breaking}\uAC1C \uBD80\uC11C\uC9C0\uB294 \uC911 \xB7 ${String(R4.stats.rockDots).padStart(4, " ")}\uB3C4\uD2B8`, "\uC18C\uD589\uC131: \uC6D0\uBC18 \uBC16\uC5D0\uC11C \uB098\uC120\uC73C\uB85C \uB5A8\uC5B4\uC838 \uC6D0\uBC18 \uBC14\uAE65\uC5D0 \uB2FF\uC73C\uBA74 \uBD80\uC11C\uC9C0\uACE0 \uC870\uAC01\uC774 \uC6D0\uBC18\uC744 \uB530\uB77C \uB3D4. \uD06C\uAE30\uB294 \uCE74\uBA54\uB77C\uC640\uC758 \uAC70\uB9AC\uC5D0 \uBC18\uBE44\uB840, \uBE14\uB799\uD640 \uB4A4\uBA74 \uADF8\uB9BC\uC790\xB7\uC6D0\uBC18\uC5D0 \uAC00\uB824\uC9D0"],
+    ["rocks", "r(u) \xB7 1/\uAC70\uB9AC", () => `${R4.stats.rocks}\uAC1C \uB0A0\uC544\uC634(\uD654\uBA74 \uC548 ${R4.stats.rocksOn}) \xB7 ${R4.stats.breaking}\uAC1C \uBD80\uC11C\uC9C0\uB294 \uC911 \xB7 ${String(R4.stats.rockDots).padStart(4, " ")}\uB3C4\uD2B8`, "\uC18C\uD589\uC131: \uCE74\uBA54\uB77C \uC606\xB7\uB4A4(\uD654\uBA74 \uBC16)\uC5D0\uC11C \uCD9C\uBC1C\uD574 \uC6D0\uBC18\uACFC \uAC19\uC740 \uBC29\uD5A5\uC73C\uB85C \uACF5\uC804\uD558\uBA70 \uB5A8\uC5B4\uC9D0 \u2192 \uCE74\uBA54\uB77C \uACC1\uC744 \uC9C0\uB098 \uD654\uBA74 \uAC00\uC7A5\uC790\uB9AC\uB85C \uD06C\uAC8C \uB4E4\uC5B4\uC624\uACE0, \uBA40\uC5B4\uC9C0\uBA70 \uC791\uC544\uC9C0\uB2E4 \uC6D0\uBC18 \uBC14\uAE65\uC5D0 \uB2FF\uC73C\uBA74 \uBD80\uC11C\uC838 \uC870\uAC01\uC774 \uC6D0\uBC18\uC744 \uB530\uB77C \uB3CE. \uD06C\uAE30\uB294 \uCE74\uBA54\uB77C\uC640\uC758 \uAC70\uB9AC\uC5D0 \uBC18\uBE44\uB840, \uBE14\uB799\uD640 \uB4A4\uBA74 \uADF8\uB9BC\uC790\xB7\uC6D0\uBC18\uC5D0 \uAC00\uB824\uC9D0"],
     ["g", "\u221A(1\u22123M/r) / (1 \u2212 \u03A9\xB7Lz)", () => R4.stats.disk ? `${R4.stats.gMin.toFixed(2)} \u2013 ${R4.stats.gMax.toFixed(2)}` : "   \u2013", `\uAD00\uCE21/\uBC29\uCD9C \uC9C4\uB3D9\uC218: 1\uBCF4\uB2E4 \uD06C\uBA74 \uB2E4\uAC00\uC624\uB294 \uCABD(\uBC1D\uC74C), \uC791\uC73C\uBA74 \uBA40\uC5B4\uC9C0\uB294 \uCABD. \uBC1D\uAE30 \u221D g^${DOPPLER} \u2192 \uC8FC\uD669 ${NT}\uB2E8\uACC4`],
     ["spin", `${SPIN.turnsInner}\xB7(${R_IN}/r)^1.5`, () => `${(T / SPIN.turnsInner).toFixed(1)}\uCD08/\uBC14\uD034`, "\uAC00\uC7A5 \uC548\uCABD \uACE0\uB9AC \uD55C \uBC14\uD034 \uC2DC\uAC04 (\uCF00\uD50C\uB7EC \uD68C\uC804, \uBC14\uAE65\uC77C\uC218\uB85D \uB290\uB9BC)"],
     ["frame", "full \xB7 sky \xB7 disk", () => `${String(stat2.full).padStart(4, " ")} \xB7 ${String(stat2.sky).padStart(5, " ")} \xB7 ${String(stat2.diskOnly).padStart(5, " ")} \xB7 ${stat2.lastMs.toFixed(0).padStart(3, " ")}ms`, "\uBE5B \uACBD\uB85C\uBD80\uD130 \uB2E4\uC2DC(\uC2DC\uC810 \uBC14\uB01C) \xB7 \uD558\uB298\uB9CC \uB2E4\uC2DC(\uD55C \uAC78\uC74C) \xB7 \uC6D0\uBC18\uB9CC \uB2E4\uC2DC \xB7 \uB9C8\uC9C0\uB9C9 \uACC4\uC0B0 \uC2DC\uAC04"],

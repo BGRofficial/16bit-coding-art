@@ -8,21 +8,22 @@
 // v1.2: 원반·광자 고리는 주황 5단계 중 하나로만 칠한다(섞지 않음, 경계만 바둑판). 원반 둘레 번짐은 뺐다(중간색이 많이 생겨서).
 //   도트마다 '그대로 둘 색' 표시(flat)를 남겨 마지막 색 맞춤에서 원반·별 도트에는 점무늬를 넣지 않는다.
 // v1.4: 원반을 칠한 뒤 소행성(asteroids.js)을 먼 것부터 덧칠한다. 지난번에 칠한 소행성 도트는 먼저 바탕으로 되돌린다.
+// v1.5: 큰 돌(반지름 최대 48도트)은 크레이터·별빛 회색 5단계·블랙홀 쪽 가장자리 빛, 원반 가림은 카메라 → 돌 사이에 원반이 있을 때만.
 // v1.3: 원반 바깥(15–23M)은 흩어진 도트(disk.js dustAt) — 있을지 없을지가 시간(고리 회전)에 따라 바뀌므로 full()은 그 만남을 '어쩌면'으로
 //   기록만 하고 뒤까지 계속 찾는다(가려지지 않음). paintDisk()가 그 순간 도트가 있는지 보고 앞에서부터 처음 있는 것을 칠한다.
-import { W, H } from './period.js';
+import { W, H, noise3 } from './period.js';
 import { D, K0, BC, R_IN, R_OUT, F, lensIndex, DPHI } from './lens.js';
 import { sampleSky } from './sky.js';
 import { diskTone, toneIndex, dustAt, DUST, DISK_RAMP, DOPPLER, TONE, NT } from './disk.js';
 import { drawStars } from './stars.js';
-import { rockSprites, rockTone, ROCK_DARK } from './asteroids.js';
+import { rockSprites, rockTone, ROCK, ROCK_GREY, STARLIGHT } from './asteroids.js';
 
 const MAXHIT = 8;                                   // 한 도트에서 기록하는 원반 만남 수 (앞면/뒷면 아치, 아래 상, 광자 고리 × 나눠 본 수, 흩어진 도트 뒤의 것)
 const HK_NEAR = 16, HK_DUST = 32;                   // hK 표시: 관측자 쪽 반(가까운 면), 흩어진 도트 자리(있을 때만 덮음)
 const RING_LIFT = 0.4;                              // 1도트 광자 고리는 같은 자리 원반보다 0.4단계 밝게 (그림자 가장자리를 또렷하게, 연출)
 const RAMP_F = DISK_RAMP.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
 const DUST_R0 = DUST.r0;   // 뜨거운 반복문에서 객체 속성을 읽지 않게 (disk.js D_R0 주석)
-const DARK_F = ROCK_DARK.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
+const GREY_F = ROCK_GREY.map((c) => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);   // 별빛 받는 돌 회색 5단계
 
 /**
  * @param {{ lens: ReturnType<typeof import('./lens.js').buildLens>, inv: ReturnType<typeof import('./lens.js').buildInverse>,
@@ -56,7 +57,7 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   const BK = D / K0;
   const footScale = (sky.n0 / 2) / F;                 // 하늘 텍셀/도트 (화면 가운데 근처)
   const stats = { lensed: 0, disk: 0, ring: 0, shadow: 0, hits: 0, gMin: 9, gMax: 0, ms: 0, skyMs: 0, diskMs: 0, starMs: 0,
-    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, dust: 0, rocks: 0, breaking: 0, rockDots: 0, geoMs: 0 };
+    paintY0: 0, paintY1: 0, incl: 0, samples: 0, stars: 0, bigStars: 0, secondStars: 0, edges: 0, dust: 0, rocks: 0, rocksOn: 0, breaking: 0, rockDots: 0, geoMs: 0 };
   const dv = new Float64Array(3);                     // 블랙홀 방향 (카메라 좌표)
 
   /** 표 줄 i에서 φ 자리의 u (줄 끝을 넘으면 끝 값: 0 = 멀어짐, 0.5 = 빨려 듦) @param {number} i @param {number} phi */
@@ -336,20 +337,19 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
   }
 
   /**
-   * 소행성·조각을 out에 덧칠 (먼 것부터). 가림: 블랙홀보다 앞이면 원반 면 반대쪽(카메라와 다른 쪽)에 있을 때만 원반 도트에 가려짐,
-   * 블랙홀보다 뒤면 그림자에 가려지고, 가까운 면(층 0) 원반이나 원반 면 반대쪽일 때 원반 도트에 가려짐. 칠한 줄 범위를 돌려줌
+   * 소행성·조각을 out에 덧칠 (먼 것부터). 가림: 블랙홀보다 앞이면 카메라 → 돌 사이에 원반이 있을 때(occ)만 원반 도트에 가려짐,
+   * 블랙홀보다 뒤면 그림자에 가려지고, 가까운 면(층 0) 원반이나 occ일 때 원반 도트에 가려짐. 칠한 줄 범위를 돌려줌
    * @param {number} sec @returns {[number, number]}
    */
   function paintRocks(sec) {
     if (!curVF) return [0, 0];
     const S = rockSprites(sec, curVF);
-    stats.rocks = S.flying; stats.breaking = S.breaking;
-    const camSide = curVF.N[2] <= 0 ? 1 : -1;        // 카메라(블랙홀에서 (0, 0, −D))가 원반 면의 어느 쪽인가
+    stats.rocks = S.flying; stats.rocksOn = S.onScreen; stats.breaking = S.breaking;
     let y0 = H, y1 = 0;
-    const hidden = (/** @type {number} */ p, /** @type {boolean} */ behind, /** @type {boolean} */ opp) => {
+    const hidden = (/** @type {number} */ p, /** @type {boolean} */ behind, /** @type {boolean} */ occ) => {
       const isDisk = pTone[p] >= 0;
-      if (!behind) return isDisk && opp;
-      if (isDisk) return pLay[p] === 0 || opp;
+      if (!behind) return isDisk && occ;
+      if (isDisk) return pLay[p] === 0 || occ;
       return vis[p] < 0.5;                            // 그림자
     };
     const put = (/** @type {number} */ p, /** @type {number[]} */ c) => {
@@ -359,38 +359,56 @@ export function createRenderer({ lens, inv, sky, disk, rays }) {
       rockPix[nRock++] = p;
       const py = (p / W) | 0; if (py < y0) y0 = py; if (py >= y1) y1 = py + 1;
     };
-    const colorOf = (/** @type {number} */ t, /** @type {number} */ x, /** @type {number} */ y, limb = 0) =>
-      t >= 0 ? RAMP_F[toneIndex(Math.min(NT - 1, t), x, y)] : t > -0.6 ? RAMP_F[0] : DARK_F[limb];
+    // 원반 빛 단계 t가 −0.3 이상이면 원반 주황 단계, 아니면 별빛 회색 g(0 … 4)
+    const colorOf = (/** @type {number} */ t, /** @type {number} */ g, /** @type {number} */ x, /** @type {number} */ y) =>
+      t >= -0.3 ? RAMP_F[toneIndex(Math.min(NT - 1, Math.max(0, t)), x, y)] : GREY_F[g < 0 ? 0 : g > 4 ? 4 : g];
+    const CR = ROCK.crater;
     for (const s of S.list) {
-      const opp = s.z * camSide < 0 && Math.abs(s.z) > 0.5;
       if (s.kind === 1 || s.rad < 0.75) {             // 조각·부스러기·아주 작은(먼) 소행성: 1도트
-        let t = s.tone;
+        let t = s.tone, g = 2;
         if (s.kind === 0) {                           // 작은 소행성: 보이는 면 중 빛 받는 몫(위상)으로
           const cosA = -s.lz;                         // 소행성 → 블랙홀 방향과 소행성 → 카메라 방향(≈ −z) 사이
           t = rockTone(Math.max(0.05, (1 + cosA) / 2), s.r);
-        }
-        if (s.kind === 1 && t < 0) continue;
+        } else if (t < 0) continue;
         const px = Math.floor(s.x), py = Math.floor(s.y);
         if (px < 0 || px >= W || py < 0 || py >= H) continue;
         const p = py * W + px;
-        if (hidden(p, s.behind, opp)) continue;
-        put(p, colorOf(t, px, py));
+        if (hidden(p, s.behind, s.occ)) continue;
+        put(p, colorOf(t, g, px, py));
         continue;
       }
       const R = s.rad;
       const x0 = Math.max(0, Math.floor(s.x - R * 1.3 - 1)), x1 = Math.min(W - 1, Math.ceil(s.x + R * 1.3 + 1));
       const yA = Math.max(0, Math.floor(s.y - R * 1.3 - 1)), yB = Math.min(H - 1, Math.ceil(s.y + R * 1.3 + 1));
+      if (x0 > x1 || yA > yB) continue;
+      const cr = Math.cos(s.rot), sr = Math.sin(s.rot), ct = Math.cos(s.a1), st = Math.sin(s.a1);
+      const ca1 = ct, sa1 = st, ca2 = Math.cos(s.a2), sa2 = Math.sin(s.a2);
+      const craters = R >= 3;                         // 반지름 3도트 이상만 크레이터
+      const lxy = 1 / (Math.hypot(s.lx, s.ly) || 1);  // 화면에서 블랙홀 쪽 방향 정규화
       for (let py = yA; py <= yB; py++) for (let px = x0; px <= x1; px++) {
-        const ox = (px + 0.5 - s.x) / R, oy = -(py + 0.5 - s.y) / R;
-        const ang = Math.atan2(oy, ox) - s.rot;
-        const rho = 1 + 0.16 * Math.sin(2 * ang + s.a1) + 0.1 * Math.sin(3 * ang + s.a2);   // 울퉁불퉁한 돌 윤곽 (돌면서 바뀜)
-        const d2 = (ox * ox + oy * oy) / (rho * rho);
+        const ox = (px + 0.5 - s.x) / R, oy = -(py + 0.5 - s.y) / R, rr = ox * ox + oy * oy;
+        if (rr > 1.59) continue;                      // 울퉁불퉁해도 반지름 1.26배를 넘지 않음
+        // 울퉁불퉁한 돌 윤곽 ρ(θ) = 1 + 0.16 sin(2θ' + a1) + 0.1 sin(3θ' + a2), θ' = θ − rot (돌면서 바뀜) — 삼각함수 없이 배각 공식으로
+        const il = rr > 1e-12 ? 1 / Math.sqrt(rr) : 0, cx = ox * il, cy = oy * il;
+        const c1 = cx * cr + cy * sr, s1 = cy * cr - cx * sr;
+        const rho = 1 + 0.16 * (2 * s1 * c1 * ca1 + (c1 * c1 - s1 * s1) * sa1) + 0.1 * ((3 * s1 - 4 * s1 * s1 * s1) * ca2 + (4 * c1 * c1 * c1 - 3 * c1) * sa2);
+        const d2 = rr / (rho * rho);
         if (d2 > 1) continue;
         const p = py * W + px;
-        if (hidden(p, s.behind, opp)) continue;
+        if (hidden(p, s.behind, s.occ)) continue;
         const nx = ox / rho, ny = oy / rho, nz = -Math.sqrt(Math.max(0, 1 - d2));        // 카메라를 향한 면의 법선
-        const t = rockTone(nx * s.lx + ny * s.ly + nz * s.lz, s.r);
-        put(p, colorOf(t, px, py, d2 > 0.55 ? 1 : 0));
+        let t = rockTone(nx * s.lx + ny * s.ly + nz * s.lz, s.r);
+        if (d2 > 0.6 && (nx * s.lx + ny * s.ly) * lxy > 0.35) t += 1.3;   // 블랙홀(원반) 쪽 가장자리에 도는 빛 (연출)
+        // 별빛 회색: 0.5 + 0.5·(n·별빛), 가장자리 한 단계 어둡게
+        const sl = nx * STARLIGHT[0] + ny * STARLIGHT[1] + nz * STARLIGHT[2];
+        let g = Math.floor((0.5 + 0.5 * sl) * 4.99) - (d2 > 0.8 ? 1 : 0);
+        if (craters) {                                // 돌과 같이 도는 표면 좌표의 잡음이 낮은 곳 = 크레이터(한 단계 어둡게)
+          const ax = nx * cr + nz * sr, az = -nx * sr + nz * cr;
+          const by = ny * ct - az * st, bz = ny * st + az * ct;
+          const nv = noise3(ax * CR.k + 11, by * CR.k + 7, bz * CR.k + s.seed * 3.1, 909);
+          if (nv < CR.lo) { g--; t -= 0.9; } else if (nv < CR.lo + CR.rim && sl > 0.15) { g++; t += 0.5; }
+        }
+        put(p, colorOf(t, g, px, py));
       }
     }
     stats.rockDots = nRock;

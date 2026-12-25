@@ -6,6 +6,10 @@
   `03_코드/98_history/index_v1.0_블랙홀_df3c54f.html`). Drag / touch orbits the camera around the hole (disk shape, light
   bending and sky are recomputed, not a rotated picture). Loop 240 s, no sound. Files: `index.html` (work copy), `dist/index.html` (one file, `tools/build-single.mjs`), `dist/index_앱용.html`
   (one script, `tools/make-app.mjs`), stills in `07_출력물/캡처`.
+- **v1.5 (user: "화면 밖에서 강착원반으로 공전해서 소행성이 들어가면서 원근법을 살리는 형태의 소행성있는 모션을 제작해봐"):**
+  rocks now start off-screen beside/behind the camera (95–125 M from the hole; the camera is at 80 M) and spiral in, so they
+  sweep past the camera, enter at a screen edge large (≤ 48 dots radius) and shrink as they fall toward the disk. v1.4 kept in
+  `03_코드/98_history/index_v1.4_블랙홀_bfaab67.html`.
 - **v1.4 (user: "도트를 더 듬성하게 깔고 소행성이 원근감있게 합쳐지는 애니메이션을 적용해줘."):** dust probability
   p = 0.85·p_v1.3^2.5 (≈ 40 % fewer dots: default view 2239 → 1337, el 55° 8436 → 5197). Asteroids (`asteroids.js`): read
   "합쳐지는" as rocks falling in and merging into the disk (not rocks merging with each other), "원근감" as real 3-D orbits seen
@@ -77,6 +81,15 @@
   when on the far side. `paintDisk()` first restores last frame's rock dots from base/flatBase, paints the disk, then the rocks
   far → near (exact palette colours, flat = 1); the upload rows are the union of disk rows and old/new rock rows (checked:
   every changed dot inside them; 4 incremental paints = a fresh full(), diff 0). `full()` also clears pTone of old disk dots.
+- **Asteroids (v1.5):** slots {P 60/80/48/120/60/40 s, offset 0/23/9/61/41/17 s}. Orbit per (slot, cycle), cached: r0 95–125 M,
+  φ0 = φ_cam(VIEW0) + U(−1.5, −0.3) rad, z0 ±1–12 M, size 0.8–1.6 M; re-drawn (≤ 12 tries) unless the start sprite is off-screen in
+  VIEW0 and the closest approach to the camera ≥ 8 M. r(u) = r1 + (r0 − r1)(1 − u)^1.7, z = z0(1 − u)², φ = φ0 + ∫ Ω_K(r)·(r/r1)^0.6 dt
+  (24-step midpoint) — equals the disk's Keplerian rate at r1. Behind-camera points project past 90° (off-screen). Occlusion by
+  the disk: only if the camera → rock segment crosses the disk plane within R_OUT (`diskBetween`; v1.4's "far side of the plane"
+  rule could hide a near-camera rock behind on-screen disk dots). Shading: disk-light tone ≥ −0.3 → disk ramp, else 5 warm sky
+  greys by starlight (0.5 + 0.5 n·L, L = (−0.45, 0.65, −0.6)), rim −1 at d² > 0.8; craters = noise3 on the spinning normal
+  (k 4.2) < 0.38 → −1 grey / −0.9 tone, 0.38–0.43 on the lit side → +1; BH-facing limb (d² > 0.6) +1.3 tones. Outline uses
+  double/triple-angle identities instead of atan2/sin (same shape). paintDisk avg ≈ 1.4 ms, worst ≈ 5 ms when a big rock is on screen.
 - **Perf note (v1.4):** adding two fields to the `DUST` object (9 properties) made `full()` ≈ 2.3× slower in V8 (13 → 30 ms)
   because the hot loops read `DUST.r0` etc.; they now read module constants (`D_R0`… in disk.js, `DUST_R0` in render.js):
   full ≈ 13 ms, paintDisk incl. rocks ≈ 1.3 ms.
@@ -97,7 +110,10 @@
   double tap (< 320 ms) or ↺ / R → back to VIEW0 (az −90°, el 8°, roll −6°) in 0.6 s. The callback only marks the view
   dirty: the engine calls render every frame even when paused (calling `loop.step` there recursed: render → tick →
   changed → step).
-- **Checks:** v1.4 frame 0 = frame 14400 (diff 0, rocks included), resky = full (incl. flat), incremental paintDisk = fresh full
+- **Checks:** v1.5 frame 0 = frame 14400 (diff 0), resky = full, incremental paintDisk = fresh full (12 cases) and changed rows
+  inside paintY0..Y1; source / dist / app identical at t 0 and 150, browser = Node render; full ≈ 13–15 ms; console `rocks`
+  shows on-screen count; page errors none;
+  v1.4 frame 0 = frame 14400 (diff 0, rocks included), resky = full (incl. flat), incremental paintDisk = fresh full
   (12 cases, diff 0) and all changed rows inside paintY0..Y1; source / dist / app identical at t 0 and 150, browser = Node render;
   full ≈ 12.9 ms, resky ≈ 9.3 ms, paintDisk ≈ 1.3 ms (V8); console row `rocks`; page errors none;
   v1.3 frame 0 = frame 14400 (diff 0), resky = full (incl. flat mask), bDisk change pixel-identical;
