@@ -1,6 +1,6 @@
 /* 필름 틀 (공용 블록 v2, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
    v1 세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠.
-   v2(data-cut="one") 가운데 컷 하나(세로 9:16·가로 16:9)에 작품 한 장, 앞뒤 컷은 빈 필름. 위치·크기는 film_frame.js가 정함.
+   v2(data-cut="one") 가운데 컷 하나(세로 9:16·가로 16:9)에 작품 한 장, 앞뒤 컷에는 같은 그림을 비춤. 위치·크기는 film_frame.js가 정함.
    ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
 html.film #bar, html.film #con, html.film #credit { display: none !important; }
 html.film, html.film body { background: #0b0806; }
@@ -15,7 +15,7 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 #film .base .fb { fill: var(--base); }
 #film .base .fg { opacity: .9; }
 #film .base .bk { fill: #020101; }                                   /* v2: 필름이 뜰 때 바깥 바탕 */
-#film .base .fe { fill: #18120e; stroke: rgba(243, 191, 152, .09); stroke-width: 1; }   /* v2: 앞뒤 빈 컷 */
+#film .mir canvas { position: absolute; display: block; background: #18120e; }   /* v2: 앞뒤 컷에 비춘 그림 */
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
