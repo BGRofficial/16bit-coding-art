@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!--
-크리스마스 트리 v1.6 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
+크리스마스 트리 v1.7 — 앱(claude.ai)용 한 파일. dist/index.html과 같은 코드를 스크립트 하나로 묶은 것.
 이 파일에는 pixelcore 엔진(https://github.com/xikhar/pixelcore, 커밋 d6ed15e)이 들어 있고, 엔진은 아래 MIT 라이선스를 따른다.
 
 MIT License
@@ -29,8 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.6</title>
-<meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 장식 볼을 끌었다 놓으면 볼과 걸린 가지가 튕기며 볼 뒤에서 작은 장식들과 금빛 불꽃이 폭죽처럼 흩어집니다. 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다.">
+<title>크리스마스 트리 v1.7</title>
+<meta name="claude:search" content="크리스마스트리 가까이, 금·구리·샴페인·주황 장식 볼과 솔잎 가지 사이로 다섯 줄 전선에 걸린 작은 노란 전구가 줄마다 번갈아 깜빡이는 32비트풍 도트 애니메이션입니다. 640x360 도트를 정수 배로 키워 보여 주고, 재즈 곡과 겨울 방 소리(바람·벽난로 타닥)가 함께 흐르며 이음매 없이 반복됩니다. 장식 볼을 끌었다 놓으면 볼과 걸린 가지가 튕기며 볼 뒤에서 작은 장식들과 금빛 불꽃이 폭죽처럼 흩어집니다. 그림은 얇은 필름 테두리 안에 화면을 꽉 채워 보이며, 휴대폰 세로 화면에서는 3:4 컷이 위아래로, 가로 화면에서는 4:3 컷이 옆으로 이어진 필름 띠처럼 보이고, 재생·배속 같은 조작은 필름 가장자리에 찍힌 글자처럼 놓여 있습니다. 휴대폰을 세로로 들면 볼 네 개와 눈송이가 모두 보이도록 세로로 다시 짠 그림이 나옵니다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -21388,12 +21388,13 @@ function pickLayout() {
   if (!PAGE || !QS) return { port: false, h: 360 };
   const st = document.getElementById("stage"), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
   const lay = QS.get("layout");
-  const port = lay ? lay === "port" : document.body.classList.contains("card") && h > w * 1.05;
+  const port = lay ? lay === "port" : h > w * 1.05;
   const want = Number(QS.get("h")) || Math.round(360 * h / Math.max(1, w));
   return { port, h: port ? Math.min(820, Math.max(520, want)) : 360 };
 }
 var LAYOUT = pickLayout();
 var PORT = LAYOUT.port;
+var wantPort = () => PAGE && QS && !QS.get("layout") ? pickLayout().port : PORT;
 var W = PORT ? 360 : 640;
 var H = LAYOUT.h;
 var TAU26 = Math.PI * 2;
@@ -23344,7 +23345,19 @@ new ResizeObserver(() => requestAnimationFrame(() => {
   if (app.loop.paused) app.loop.step(0);
 })).observe(view);
 globalThis.__xmas = { ctl, app, baked, LIGHTS, swing: swing2, burst, ui, extras, addLayers };
-if (!CARD) app.start();
+if (!CARD) {
+  app.start();
+  let turnTimer = 0;
+  new ResizeObserver(() => {
+    clearTimeout(turnTimer);
+    turnTimer = setTimeout(() => {
+      if (wantPort() !== PORT) location.reload();
+    }, 500);
+  }).observe(
+    /** @type {HTMLElement} */
+    document.getElementById("stage")
+  );
+}
 export {
   ctl,
   extras

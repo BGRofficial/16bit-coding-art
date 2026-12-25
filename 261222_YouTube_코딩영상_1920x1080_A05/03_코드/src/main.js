@@ -9,8 +9,10 @@
 // 카드판(card.html, <body class="card">, v-1.5): 같은 그림을 막대·콘솔 없이 쓰고, 인트로(card.js)에서 트리를 누를 때까지 그림과 배경음을 멈춰 둔다.
 // 카드판 v-1.12: 카드만 더 그리는 것(산타·말풍선, 볼을 튕기면 장식 폭죽)은 card.js가 extras에 넣는다. 기본 판(index.html)은 v1.6부터 장식 폭죽 하나만 넣는다(튕기기 전 그림은 그대로).
 // 카드판 v-1.14: 그림 아래에 붙는 층(addLayers)과 화면을 아래로 옮기는 카메라(extras의 camY)도 카드만 쓴다. 기본 판은 카메라 늘 0, 층 4개 그대로.
+// v1.7: 기본 판도 그림 칸이 세로면(필름 틀의 휴대폰 세로 화면) 카드판 v-1.7의 세로 그림(폭 360, period.js PORT)을 쓴다 — 가로 그림을 덮어 키우면 볼 하나가 컷을 채웠음.
+//       그림은 열 때 한 번 굽으므로 화면을 돌려 칸 방향이 바뀌면 다시 연다(아래, card.js와 같은 방법).
 import { createApp, setFrame, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch } from './engine/pixelcore.js';
-import { W, H, PORT, T, fract, tierLevel } from './period.js';
+import { W, H, PORT, T, fract, tierLevel, wantPort } from './period.js';
 import { bakeTree, TIERS, tierPath, DECO } from './tree.js';
 import { createSwing } from './orn.js';
 import { createBurst } from './card_burst.js';
@@ -137,4 +139,13 @@ if (CARD) app.loop.pause(true);   // 카드판: 인트로 동안 멈춤 (createU
 ui = createUI({ app, ctl, baked, lights: LIGHTS.length, colors: COLORS.length, swing, burst, mode: CARD ? 'card' : 'full' });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
 /** @type {any} */ (globalThis).__xmas = { ctl, app, baked, LIGHTS, swing, burst, ui, extras, addLayers };
-if (!CARD) app.start();
+if (!CARD) {
+  app.start();
+  // v1.7: 화면을 돌려 그림 칸 방향(가로·세로)이 바뀌면 그 방향 그림으로 다시 연다(배경음은 한 번 눌러야 다시 나옴).
+  // 사파리 주소창처럼 조금 바뀌는 것은 방향이 그대로라 다시 열지 않음. 카드판은 card.js가 같은 일을 한다
+  let turnTimer = 0;
+  new ResizeObserver(() => {
+    clearTimeout(turnTimer);
+    turnTimer = setTimeout(() => { if (wantPort() !== PORT) location.reload(); }, 500);
+  }).observe(/** @type {HTMLElement} */ (document.getElementById('stage')));
+}

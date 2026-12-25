@@ -5,20 +5,22 @@
 // 지금까지 배치된 요소를 세로 비율로 반응형으로"): 카드판 그림 칸이 세로면 폭 360에 높이는 칸 비율대로(520~820, 아이폰 세로 약 760)
 // 다시 짠 세로 그림을 굽는다(tree.js의 *_PORT). 정하는 것은 열 때 한 번(돌려도 다시 굽지 않고, 그때는 칸을 덮게 잘린다).
 // ?layout=port|land 로 고정, ?h=<높이> 로 세로 높이 고정(예: 640 = 9:16 = 1080x1920). 노드(시험)에서는 가로
+// 기본 판 v1.7(2026-12-25 사용자 "크리스마스 트리 세로버전은 크리스마스 카드 세로 버전에서 가져와서 적용해줘, 볼 오너먼트가 너무 크다"):
+// 기본 판(index.html)도 그림 칸이 세로면 같은 세로 그림. 필름 틀 화면의 휴대폰 세로는 칸이 세로라 세로 그림, 가로 화면·?ui=console(칸 16:9)은 그대로 가로
 const PAGE = typeof document !== 'undefined' && typeof location !== 'undefined';
 const QS = PAGE ? new URLSearchParams(location.search) : null;
 function pickLayout() {
   if (!PAGE || !QS) return { port: false, h: 360 };
   const st = document.getElementById('stage'), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
   const lay = QS.get('layout');
-  const port = lay ? lay === 'port' : document.body.classList.contains('card') && h > w * 1.05;
+  const port = lay ? lay === 'port' : h > w * 1.05;   // v-1.7은 카드판만, v1.7부터 기본 판도
   const want = Number(QS.get('h')) || Math.round((360 * h) / Math.max(1, w));
   return { port, h: port ? Math.min(820, Math.max(520, want)) : 360 };
 }
 const LAYOUT = pickLayout();
 /** 세로 그림인가 */
 export const PORT = LAYOUT.port;
-/** 지금 그림 칸으로 다시 정하면 세로인가 (열어 둔 채 화면을 돌렸는지 볼 때, card.js). ?layout 으로 고정했으면 늘 지금 것 */
+/** 지금 그림 칸으로 다시 정하면 세로인가 (열어 둔 채 화면을 돌렸는지 볼 때, card.js·main.js). ?layout 으로 고정했으면 늘 지금 것 */
 export const wantPort = () => (PAGE && QS && !QS.get('layout') ? pickLayout().port : PORT);
 export const W = PORT ? 360 : 640, H = LAYOUT.h, TAU = Math.PI * 2;
 export const BGM_SAMPLES = 7656359;            // 소리 한 바퀴 샘플 수 (44.1kHz, 173.614초) — tools/bgm/make_bgm.py가 알려 준 값
