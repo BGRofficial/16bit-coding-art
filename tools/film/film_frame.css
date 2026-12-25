@@ -1,5 +1,6 @@
-/* 필름 틀 (공용 블록 v1, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
-   세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠. 위치·크기는 film_frame.js가 정함.
+/* 필름 틀 (공용 블록 v2, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
+   v1 세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠.
+   v2(data-cut="one") 가운데 컷 하나(세로 9:16·가로 16:9)에 작품 한 장, 앞뒤 컷은 빈 필름. 위치·크기는 film_frame.js가 정함.
    ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
 html.film #bar, html.film #con, html.film #credit { display: none !important; }
 html.film, html.film body { background: #0b0806; }
@@ -7,12 +8,14 @@ html.film #err { z-index: 60; }   /* 작품 오류 글자는 필름 위로 */
 html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: var(--film-r, 0px);
                    top: var(--film-t, 0px); bottom: var(--film-b, 0px); }
 #film { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;
-        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --fs: 13px; --pad: 20px;
+        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --off: 0px; --fs: 13px; --pad: 20px;
         color: var(--ink); font: 600 var(--fs)/1 "Barlow Condensed", "Noto Sans KR", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 #film .base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #film .base .fb { fill: var(--base); }
 #film .base .fg { opacity: .9; }
+#film .base .bk { fill: #020101; }                                   /* v2: 필름이 뜰 때 바깥 바탕 */
+#film .base .fe { fill: #18120e; stroke: rgba(243, 191, 152, .09); stroke-width: 1; }   /* v2: 앞뒤 빈 컷 */
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
@@ -45,14 +48,14 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 #film .eb .a { color: var(--dim); font-weight: 600; font-size: .9em; }
 /* 세로: 좌우 띠, 글자는 90도 돌아 위에서 아래로 */
 #film.port .edge { top: 0; bottom: 0; width: var(--bw); writing-mode: vertical-rl; text-orientation: sideways; }
-#film.port .ea { left: 0; padding: var(--pad) 0; }
-#film.port .eb { right: 0; }
+#film.port .ea { left: var(--off); padding: var(--pad) 0; }
+#film.port .eb { right: var(--off); }
 #film.port .eb > span { left: 0; right: 0; justify-content: flex-start; }
 #film.port .ea .b::after { inset: -8px -14px -8px -8px; }
 /* 가로: 위아래 띠 */
 #film.land .edge { left: 0; right: 0; height: var(--bw); }
-#film.land .ea { bottom: 0; padding: 0 var(--pad); }
-#film.land .eb { top: 0; }
+#film.land .ea { bottom: var(--off); padding: 0 var(--pad); }
+#film.land .eb { top: var(--off); }
 #film.land .eb > span { top: 0; bottom: 0; }
 #film.land .ea .b::after { inset: -14px -8px -8px -8px; }
 @media (prefers-reduced-motion: reduce) { #film .snd.wait { animation: none; text-decoration: underline; } }

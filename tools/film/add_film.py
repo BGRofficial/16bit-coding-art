@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """필름 틀(film_frame.css + film_frame.js)을 작품 페이지에 넣는다. 이미 들어 있으면 지금 것으로 바꾼다.
 
-  python3 add_film.py <index.html> --no A01 --title 운해 [--stage '#stage'] [--hint '마우스 힌트|터치 힌트'] [--fit center]
+  python3 add_film.py <index.html> --no A01 --title 운해 [--stage '#stage'] [--hint '마우스 힌트|터치 힌트'] [--fit center] [--cut one]
+
+- --cut one: 컷 하나에 작품 한 장(세로 9:16·가로 16:9, v2). 없으면 v1(3:4·4:3 컷이 이어지고 그림이 띠 안쪽 전체)
 
 - <head> 끝: 화면 깜빡임 없이 html.film을 먼저 붙이는 한 줄 + 글꼴 + CSS
 - 본문: 저작권 띠 스크립트(// 저작권 띠) 바로 앞, 없으면 </body> 앞에 JS (띠를 지우고 멈추려면 그보다 먼저 돌아야 함)
@@ -35,6 +37,7 @@ def main():
     ap.add_argument('--stage', default='#stage')
     ap.add_argument('--hint', default='')
     ap.add_argument('--fit', default='', choices=['', 'center'], help='center: 주인공이 가운데인 작품, 늘 가운데 한 장')
+    ap.add_argument('--cut', default='', choices=['', 'one'], help='one: 컷 하나에 작품 한 장 (세로 9:16·가로 16:9)')
     a = ap.parse_args()
     p = pathlib.Path(a.page)
     s = p.read_text(encoding='utf-8')
@@ -48,7 +51,7 @@ def main():
     i = s.index('</head>')
     s = s[:i] + head + s[i:]
     attrs = ' '.join(f'data-{k}="{html.escape(v, quote=True)}"'
-                     for k, v in (('no', a.no), ('title', a.title), ('stage', a.stage), ('hint', a.hint), ('fit', a.fit)) if v)
+                     for k, v in (('no', a.no), ('title', a.title), ('stage', a.stage), ('hint', a.hint), ('fit', a.fit), ('cut', a.cut)) if v)
     body = f'{B0}\n<script {attrs}>\n{js}\n</script>\n{B1}\n'
     m = re.search(r'<script>\s*\n// 저작권 띠', s)
     i = m.start() if m else s.rindex('</body>')

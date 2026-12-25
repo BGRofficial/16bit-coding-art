@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>크리스마스 트리 v1.7</title>
+<title>크리스마스 트리 v1.8</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.1). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
@@ -55,8 +55,9 @@
 <script>if (!/[?&]ui=(0|console)(&|$)/.test(location.search)) document.documentElement.classList.add('film');</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@600;700&display=swap">
 <style>
-/* 필름 틀 (공용 블록 v1, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
-   세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠. 위치·크기는 film_frame.js가 정함.
+/* 필름 틀 (공용 블록 v2, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
+   v1 세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠.
+   v2(data-cut="one") 가운데 컷 하나(세로 9:16·가로 16:9)에 작품 한 장, 앞뒤 컷은 빈 필름. 위치·크기는 film_frame.js가 정함.
    ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
 html.film #bar, html.film #con, html.film #credit { display: none !important; }
 html.film, html.film body { background: #0b0806; }
@@ -64,12 +65,14 @@ html.film #err { z-index: 60; }   /* 작품 오류 글자는 필름 위로 */
 html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: var(--film-r, 0px);
                    top: var(--film-t, 0px); bottom: var(--film-b, 0px); }
 #film { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;
-        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --fs: 13px; --pad: 20px;
+        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --off: 0px; --fs: 13px; --pad: 20px;
         color: var(--ink); font: 600 var(--fs)/1 "Barlow Condensed", "Noto Sans KR", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 #film .base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #film .base .fb { fill: var(--base); }
 #film .base .fg { opacity: .9; }
+#film .base .bk { fill: #020101; }                                   /* v2: 필름이 뜰 때 바깥 바탕 */
+#film .base .fe { fill: #18120e; stroke: rgba(243, 191, 152, .09); stroke-width: 1; }   /* v2: 앞뒤 빈 컷 */
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
@@ -102,14 +105,14 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 #film .eb .a { color: var(--dim); font-weight: 600; font-size: .9em; }
 /* 세로: 좌우 띠, 글자는 90도 돌아 위에서 아래로 */
 #film.port .edge { top: 0; bottom: 0; width: var(--bw); writing-mode: vertical-rl; text-orientation: sideways; }
-#film.port .ea { left: 0; padding: var(--pad) 0; }
-#film.port .eb { right: 0; }
+#film.port .ea { left: var(--off); padding: var(--pad) 0; }
+#film.port .eb { right: var(--off); }
 #film.port .eb > span { left: 0; right: 0; justify-content: flex-start; }
 #film.port .ea .b::after { inset: -8px -14px -8px -8px; }
 /* 가로: 위아래 띠 */
 #film.land .edge { left: 0; right: 0; height: var(--bw); }
-#film.land .ea { bottom: 0; padding: 0 var(--pad); }
-#film.land .eb { top: 0; }
+#film.land .ea { bottom: var(--off); padding: 0 var(--pad); }
+#film.land .eb { top: var(--off); }
 #film.land .eb > span { top: 0; bottom: 0; }
 #film.land .ea .b::after { inset: -14px -8px -8px -8px; }
 @media (prefers-reduced-motion: reduce) { #film .snd.wait { animation: none; text-decoration: underline; } }
@@ -140,11 +143,15 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 </script>
 <script type="module" src="main.js"></script>
 <!-- film-frame:body -->
-<script data-no="A05" data-title="크리스마스 트리" data-stage="#stage" data-hint="볼을 끌어 튕기기|볼을 끌어 튕기기" data-fit="center">
-// 필름 틀 (공용 블록 v1, 원본 tools/film/film_frame.js) — 2026-12-25
-// 그림을 얇은 필름 띠로 감싼다. 세로 화면(휴대폰) = 3:4 컷이 위아래로 이어진 세로 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 가로 띠.
-// 컷 크기는 화면에 맞춘다: 띠 두께를 조금 조절해 컷이 딱 n장 들어가면 그렇게, 안 되면 가운데 한 장을 온전히 두고
-// 앞뒤 컷은 화면 끝에서 잘린 채 이어진다. 그림(#stage)은 띠 안쪽 전체에 한 장으로 그려지고 컷 사이 틈·모서리만 필름이 가린다.
+<script data-no="A05" data-title="크리스마스 트리" data-stage="#stage" data-hint="볼을 끌어 튕기기|볼을 끌어 튕기기" data-cut="one">
+// 필름 틀 (공용 블록 v2, 원본 tools/film/film_frame.js) — 2026-12-25
+// 그림을 얇은 필름 띠로 감싼다. 두 가지 배치(script 태그 data-cut):
+// - 기본(v1): 세로 화면(휴대폰) = 3:4 컷이 위아래로 이어진 세로 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 가로 띠.
+//   띠 두께를 조금 조절해 컷이 딱 n장 들어가면 그렇게, 안 되면 가운데 한 장을 온전히 두고 앞뒤 컷은 화면 끝에서 잘린 채 이어진다.
+//   그림(#stage)은 띠 안쪽 전체에 한 장으로 그려지고 컷 사이 틈·모서리만 필름이 가린다.
+// - data-cut="one"(v2, 사용자 "프레임 하나당 작품 한 개, 가로 1920x1080 · 세로 1080x1920 비율"): 가운데 컷 하나에 작품 한 장.
+//   세로 화면 = 9:16 컷, 가로 화면 = 16:9 컷. 그림(#stage)은 그 컷 자리에만 그려지고, 앞뒤로 보이는 컷은 빈 필름.
+//   화면이 컷보다 뭉툭하면(아이패드·노트북) 길이에 맞추고 띠를 넓히며, 너무 넓어지면 띠는 그대로 두고 필름이 검은 바탕 위에 뜬다.
 // 조작 막대·콘솔·저작권 띠는 숨기고, 재생·시각·배경음·배속·8/16비트는 숨은 원래 버튼을 대신 눌러 준다(작품 코드는 그대로).
 // ?ui=0(그림만)·?ui=console(예전 화면)이면 아무것도 하지 않는다.
 // 넣기: add_film.py (script 태그의 data-no·data-title·data-stage·data-hint·data-fit으로 작품 번호·제목·그림 자리·힌트·배치를 받음).
@@ -156,10 +163,12 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
   root.classList.add('film');
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const RATIO = 4 / 3;                                   // 컷의 긴 변 ÷ 짧은 변 (세로 3:4, 가로 4:3)
+  const one = ds.cut === 'one';                          // 컷 하나 = 작품 한 장 (v2)
+  const RATIO = one ? 16 / 9 : 4 / 3;                    // 컷의 긴 변 ÷ 짧은 변 (v1 세로 3:4·가로 4:3, v2 세로 9:16·가로 16:9)
   const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16];
   const lab = v => (v === 0.25 ? '¼' : v === 0.5 ? '½' : String(v));
   const no = ds.no || '', title = ds.title || document.title;
+  const workN = parseInt(no.replace(/\D/g, ''), 10) || 1;  // v2: 가운데 컷 번호 = 작품 번호 (A05 → 5), 앞뒤 빈 컷은 4·6
   const centerOnly = ds.fit === 'center';                // 주인공이 화면 한가운데인 작품: 컷 사이 틈이 가운데를 가르지 않게 늘 가운데 한 장
   const [hintM, hintT] = (ds.hint || '').split('|');
 
@@ -179,7 +188,8 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
   film.innerHTML =
     '<svg class="base" aria-hidden="true"><defs><pattern id="filmGrain" patternUnits="userSpaceOnUse" width="160" height="160">' +
       '<image width="160" height="160"></image></pattern></defs>' +
-      '<path class="fb" fill-rule="evenodd"></path><path class="fg" fill-rule="evenodd" fill="url(#filmGrain)"></path></svg>' +
+      '<path class="bk" fill-rule="evenodd"></path><path class="fb" fill-rule="evenodd"></path><path class="fe"></path>' +
+      '<path class="fg" fill-rule="evenodd" fill="url(#filmGrain)"></path></svg>' +
     '<div class="edge ea" role="toolbar" aria-label="조작">' +
       `<span class="ttl"><b>${esc(no)}</b><i>${esc(title)}</i></span>` +
       '<button class="b play" aria-label="재생·정지 (Space)"><span class="pl">▶ PLAY</span><span class="clk"></span></button>' +
@@ -194,7 +204,8 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
     '</div>' +
     '<div class="edge eb" aria-hidden="true"></div>';
   document.body.appendChild(film);
-  const paths = film.querySelectorAll('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  const svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  const P = { bk: film.querySelector('.bk'), fb: film.querySelector('.fb'), fe: film.querySelector('.fe'), fg: film.querySelector('.fg') };
   {                                                      // 필름 바탕의 입자: 160px 잡음 한 장을 만들어 무늬로 깔아 둠(한 번만)
     const c = document.createElement('canvas');
     c.width = c.height = 160;
@@ -232,50 +243,92 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
     const g = Math.round(Math.min(port ? 24 : 26, Math.max(12, X * (port ? 0.042 : 0.028)))); // 컷 사이 틈 (실제 필름처럼 넉넉히)
     const b0 = Math.round(Math.min(44, Math.max(26, X * (port ? 0.085 : 0.05)))); // 띠 기본 두께
     const bMax = Math.max(b0, X * (port ? 0.125 : 0.075));
-    let b = b0, len, fit = null;
+    let b = b0, len, cross, off = 0, center = -1;        // off: 필름이 바탕 위에 뜰 때 화면 끝에서 띠까지 (v2)
     const starts = [];
-    for (let n = 1; n <= (centerOnly ? 0 : 6); n++) {    // 컷 n장이 틈까지 딱 맞는 두께를 찾는다
-      const ln = (L - (n + 1) * g) / n, bb = (X - ln / RATIO) / 2;
-      if (bb >= 22 && bb <= bMax && (!fit || Math.abs(bb - b0) < Math.abs(fit.b - b0))) fit = { n, b: bb, len: ln };
-    }
-    if (fit) {
-      b = fit.b; len = fit.len;
-      for (let i = 0; i < fit.n; i++) starts.push(g + i * (len + g));
-    } else {                                             // 못 맞추면 가운데 한 장 + 앞뒤로 잘린 컷
-      len = (X - 2 * b) * RATIO;
-      const p = len + g;
-      let s = (L - len) / 2;
+    if (one) {
+      cross = X - 2 * b0;
+      len = Math.round(cross * RATIO);
+      if (len + 2 * g > L) {                             // 화면이 컷보다 뭉툭함 → 컷 길이를 화면에 맞추고 띠를 넓힘
+        len = L - 2 * g;
+        cross = Math.round(len / RATIO);
+        if ((X - cross) % 2) cross -= 1;                 // 그림 자리를 정수 픽셀로
+        b = (X - cross) / 2;
+        if (b > b0 * 1.5) { off = b - b0; b = b0; }      // 띠가 너무 넓어지면 띠는 그대로, 필름이 바탕 위에 뜸
+      } else {
+        const bb = (X - (L - 2 * g) / RATIO) / 2;        // 컷 한 장이 딱 맞는 두께가 있으면 그렇게
+        if (bb >= 22 && bb <= bMax) {
+          len = L - 2 * g;
+          cross = Math.round(len / RATIO);
+          if ((X - cross) % 2) cross -= 1;
+          b = (X - cross) / 2;
+        }
+      }
+      const s0 = Math.round((L - len) / 2), p = len + g;
+      let s = s0;
       while (s > 0) s -= p;
-      for (; s < L; s += p) if (s + len > 0) starts.push(s);
+      for (; s < L; s += p) if (s + len > 0) { if (s === s0) center = starts.length; starts.push(s); }
+    } else {
+      let fit = null;
+      for (let n = 1; n <= (centerOnly ? 0 : 6); n++) {  // 컷 n장이 틈까지 딱 맞는 두께를 찾는다
+        const ln = (L - (n + 1) * g) / n, bb = (X - ln / RATIO) / 2;
+        if (bb >= 22 && bb <= bMax && (!fit || Math.abs(bb - b0) < Math.abs(fit.b - b0))) fit = { n, b: bb, len: ln };
+      }
+      if (fit) {
+        b = fit.b; len = fit.len;
+        for (let i = 0; i < fit.n; i++) starts.push(g + i * (len + g));
+      } else {                                           // 못 맞추면 가운데 한 장 + 앞뒤로 잘린 컷
+        len = (X - 2 * b) * RATIO;
+        const p = len + g;
+        let s = (L - len) / 2;
+        while (s > 0) s -= p;
+        for (; s < L; s += p) if (s + len > 0) starts.push(s);
+      }
+      cross = X - 2 * b;
     }
-    const cross = X - 2 * b;
+    const e0 = off + b;                                  // 화면 끝에서 컷 구멍까지 (가로지르는 방향)
     const r = Math.min(12, Math.max(4, cross * 0.022));  // 컷 모서리 둥글기
     const fs = Math.round(Math.min(17, Math.max(11, b * 0.4)));
 
     film.classList.toggle('port', port);
     film.classList.toggle('land', !port);
     film.style.setProperty('--bw', b + 'px');
+    film.style.setProperty('--off', off + 'px');
     film.style.setProperty('--fs', fs + 'px');
     film.style.setProperty('--pad', Math.round(Math.max(g, starts[0] > 0 ? starts[0] : g) + r + 6) + 'px');
-    root.style.setProperty('--film-l', port ? b + 'px' : '0px');
-    root.style.setProperty('--film-r', port ? b + 'px' : '0px');
-    root.style.setProperty('--film-t', port ? '0px' : b + 'px');
-    root.style.setProperty('--film-b', port ? '0px' : b + 'px');
+    if (one) {                                           // 그림 = 가운데 컷 자리만
+      const s0 = starts[center], a = e0 + 'px', z = (X - e0 - cross) + 'px', u = s0 + 'px', w = (L - s0 - len) + 'px';
+      root.style.setProperty('--film-l', port ? a : u);
+      root.style.setProperty('--film-r', port ? z : w);
+      root.style.setProperty('--film-t', port ? u : a);
+      root.style.setProperty('--film-b', port ? w : z);
+    } else {
+      root.style.setProperty('--film-l', port ? b + 'px' : '0px');
+      root.style.setProperty('--film-r', port ? b + 'px' : '0px');
+      root.style.setProperty('--film-t', port ? '0px' : b + 'px');
+      root.style.setProperty('--film-b', port ? '0px' : b + 'px');
+    }
 
-    // 필름 바탕 = 화면 전체 − 둥근 컷 구멍들 (evenodd)
+    // 필름 바탕 = 필름 띠 − 둥근 컷 구멍들 (evenodd). v2는 가운데 컷만 구멍, 앞뒤 컷은 그 위에 빈 필름으로 칠함
     svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
     const rr = (x, y, w, h) =>
       `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
       `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
     const f = v => Math.round(v * 100) / 100;
-    let d = `M0 0H${vw}V${vh}H0Z`;
-    for (const s of starts) d += port ? rr(f(b), f(s), f(cross), f(len)) : rr(f(s), f(b), f(len), f(cross));
-    paths.forEach(el => el.setAttribute('d', d));
+    const cut = s => port ? rr(f(e0), f(s), f(cross), f(len)) : rr(f(s), f(e0), f(len), f(cross));
+    const full = `M0 0H${vw}V${vh}H0Z`;
+    const strip = port ? `M${f(off)} 0H${f(vw - off)}V${vh}H${f(off)}Z` : `M0 ${f(off)}H${vw}V${f(vh - off)}H0Z`;
+    let d = off ? strip : full;
+    let blank = '';
+    starts.forEach((s, i) => { if (one && i !== center) blank += cut(s); else d += cut(s); });
+    P.bk.setAttribute('d', off ? full + strip : '');      // 필름이 뜰 때 바깥 바탕 (evenodd로 띠 자리는 비움)
+    P.fb.setAttribute('d', d);
+    P.fe.setAttribute('d', blank);
+    P.fg.setAttribute('d', d);
 
     // 컷마다 번호 · © server_7095 16BIT · 번호A
     let html = '';
     starts.forEach((s, i) => {
-      const k = i + 1, at = (v, cls, body, shift) =>
+      const k = one ? Math.max(0, workN + i - center) : i + 1, at = (v, cls, body, shift) =>
         `<span class="${cls}" style="${port ? 'top' : 'left'}:${f(v)}px;transform:translate${port ? 'Y' : 'X'}(${shift}%)">${body}</span>`;
       html += at(s + r + 6, 'n', k, 0) +
               at(s + len / 2, 'mk', '© server_7095<em>16BIT</em>', -50) +
