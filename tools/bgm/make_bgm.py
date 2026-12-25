@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """16bit 시리즈 배경음 만들기: 사용자 곡 + 장면 소리(코드로 합성한 ASMR)를 끊김 없이 반복되는 한 파일로.
 
-장면: unhae(운해 A01) · malti(말티재 A02) · bonfire(모닥불 A03) · riding(라이딩 A04)
+장면: unhae(운해 A01) · malti(말티재 A02) · bonfire(모닥불 A03) · riding(라이딩 A04) · xmas(크리스마스 트리 A05)
 
 하는 일
 1. 곡이 있으면(--music) 운해와 같은 방법으로 반복 음악을 만든다: 앞뒤 무음 제거, 끝 잔향 5초를 처음에 겹침,
@@ -45,7 +45,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from bgmlib import SR, decode, measure, build_loop, gain_for, encode, music_duck_frac, settle  # noqa: E402
 
-SCENES = ('unhae', 'malti', 'bonfire', 'riding')
+SCENES = ('unhae', 'malti', 'bonfire', 'riding', 'xmas')
 
 # 모든 작품 공통 기준 (2026-12-20). 바꾸면 tools/bgm/README.md '규칙'도 같이 고칠 것
 MUSIC_LUFS = -20.0      # 음악만의 평균
