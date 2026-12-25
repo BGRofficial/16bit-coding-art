@@ -53,6 +53,7 @@
 </style>
 <!-- film-frame:head -->
 <script>if (!/[?&]ui=(0|console)(&|$)/.test(location.search)) document.documentElement.classList.add('film');</script>
+<script>if (!/[?&]ui=(0|console)(&|$)/.test(location.search)) { const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { if (/^(experimental-)?webgl/.test(String(t)) && this.closest && this.closest("#stage")) o = Object.assign({}, o, { preserveDrawingBuffer: true }); return gc.call(this, t, o); }; }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@600;700&display=swap">
 <style>
 /* 필름 틀 (공용 블록 v2, 원본 tools/film/film_frame.css) — 그림을 얇은 필름 띠로 감싸고 조작을 가장자리 글자로.
@@ -72,7 +73,9 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 #film .base .fb { fill: var(--base); }
 #film .base .fg { opacity: .9; }
 #film .base .bk { fill: #020101; }                                   /* v2: 필름이 뜰 때 바깥 바탕 */
-#film .mir canvas { position: absolute; display: block; background: #18120e; }   /* v2: 앞뒤 컷에 비춘 그림 */
+/* v2: 앞뒤 컷에 비춘 그림. transform 등은 작품의 canvas { left:50%; transform: translate(-50%,-50%) } 같은 규칙을 끊음 (운해·말티재·모닥불) */
+#film .mir canvas { position: absolute; display: block; background: #18120e; image-rendering: pixelated;
+                   transform: none; margin: 0; max-width: none; max-height: none; }
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
@@ -152,7 +155,8 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 // - data-cut="one"(v2, 사용자 "프레임 하나당 작품 한 개, 가로 1920x1080 · 세로 1080x1920 비율"): 가운데 컷 하나에 작품 한 장.
 //   세로 화면 = 9:16 컷, 가로 화면 = 16:9 컷. 그림(#stage)은 그 컷 자리에만 그려지고, 앞뒤로 보이는 컷에는 같은 그림을
 //   매 장면 그대로 비춘다(사용자 "필름처럼 다음이랑 전에 있는 필름 컷에 아트를 반복"). 비추기 위해 그림 칸의 WebGL 캔버스는
-//   preserveDrawingBuffer를 켜고(아무 때나 마지막 장면을 읽을 수 있게), 복사가 무거운 기기에서는 장면을 건너뛰며 비춘다.
+//   preserveDrawingBuffer를 켜고(아무 때나 마지막 장면을 읽을 수 있게 — <head>의 한 줄이 작품 코드보다 먼저 getContext를 감쌈,
+//   add_film.py가 넣음), 복사가 무거운 기기에서는 장면을 건너뛰며 비춘다. 2026-12-26 사용자 "모든 아티팩트 프레임에 적용" → 모든 작품 기본.
 //   화면이 컷보다 뭉툭하면(아이패드·노트북) 길이에 맞추고 띠를 넓히며, 너무 넓어지면 띠는 그대로 두고 필름이 검은 바탕 위에 뜬다.
 // 조작 막대·콘솔·저작권 띠는 숨기고, 재생·시각·배경음·배속·8/16비트는 숨은 원래 버튼을 대신 눌러 준다(작품 코드는 그대로).
 // ?ui=0(그림만)·?ui=console(예전 화면)이면 아무것도 하지 않는다.
@@ -179,13 +183,6 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
     Object.assign(stage.style, { position: 'fixed', left: 'var(--film-l)', right: 'var(--film-r)', top: 'var(--film-t)', bottom: 'var(--film-b)' });
   }
   $('#credit')?.remove();                                // 저작권은 필름 가장자리 글자로 옮김 (띠 그리기도 멈춤)
-  if (one && stage) {                                    // v2: 그림 칸 WebGL은 마지막 장면을 남겨 둠 → 앞뒤 컷에 아무 때나 복사 (작품 코드보다 먼저 돎)
-    const gc = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, opts) {
-      if (/^(webgl|experimental-webgl)/.test(String(type)) && stage.contains(this)) opts = Object.assign({}, opts, { preserveDrawingBuffer: true });
-      return gc.call(this, type, opts);
-    };
-  }
 
   // ---------- 숨은 원래 조작 ----------
   const H = { play: $('#play'), snd: $('#snd'), bit: $('#bit'), rst: $('#reset'), clock: $('#clock') };
@@ -346,6 +343,7 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
       mirrors.push({ el, ctx: el.getContext('2d') });
     }
     while (mirrors.length > want) mirrors.pop()?.el.remove();
+    src = null;                                          // 다시 고르며 확대 방식도 새 캔버스에 옮김
     let mi = 0;
     starts.forEach((s, i) => {
       if (!one || i === center) return;
@@ -369,9 +367,11 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 
   // ---------- v2: 가운데 그림을 앞뒤 컷에 매 장면 복사 ----------
   let src = null, every = 1, tick = 0, spent = 0, copies = 0, copyNow = false;
-  function pickSrc() {                                   // 그림 칸에서 가장 큰 캔버스
+  function pickSrc() {                                   // 그림 칸에서 가장 큰 캔버스 (그림 칸이 캔버스 자체면 그것)
+    if (!stage) return null;
+    if (stage instanceof HTMLCanvasElement) return stage;
     let best = null, area = 0;
-    if (stage) for (const c of stage.querySelectorAll('canvas')) { const a = c.clientWidth * c.clientHeight; if (a > area) { area = a; best = c; } }
+    for (const c of stage.querySelectorAll('canvas')) { const a = c.clientWidth * c.clientHeight; if (a > area) { area = a; best = c; } }
     return best;
   }
   function copyFrame() {
@@ -379,12 +379,23 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
     if (!mirrors.length || document.hidden) return;
     if (++tick % every && !copyNow) return;
     copyNow = false;
-    if (!src || !src.isConnected) src = pickSrc();
-    if (!src || !src.width || !src.height) return;
+    if (!src || !src.isConnected) {
+      src = pickSrc();
+      if (src) { const ir = getComputedStyle(src).imageRendering; for (const m of mirrors) m.el.style.imageRendering = ir; }   // 원본이 매끈하게 키우면 비춘 것도 매끈하게
+    }
+    if (!src || !src.width || !src.height || !stage) return;
+    // 작품마다 캔버스를 칸에 놓는 법이 달라(운해: 낮은 해상도 캔버스를 칸보다 조금 크게, 트리: 칸 크기) 화면에 놓인 자리 그대로 옮긴다
+    const sr = src.getBoundingClientRect(), tr = stage.getBoundingClientRect();
+    if (sr.width < 1 || sr.height < 1 || tr.width < 1 || tr.height < 1) return;
+    const k = src.width / sr.width;                     // 비춘 캔버스는 원본과 같은 해상도(복사 비용 최소), 화면 확대는 CSS가 원본과 같은 방식으로
+    const mw = Math.max(1, Math.round(tr.width * k)), mh = Math.max(1, Math.round(tr.height * k));
+    const dx = (sr.left - tr.left) * k, dy = (sr.top - tr.top) * k, dw = sr.width * k, dh = sr.height * k;
     const t0 = performance.now();
     for (const m of mirrors) {
-      if (m.el.width !== src.width || m.el.height !== src.height) { m.el.width = src.width; m.el.height = src.height; }
-      try { m.ctx?.drawImage(src, 0, 0); } catch { /* 그림이 아직 없음 */ }
+      if (m.el.width !== mw || m.el.height !== mh) { m.el.width = mw; m.el.height = mh; }
+      if (!m.ctx) continue;
+      m.ctx.imageSmoothingEnabled = false;
+      try { m.ctx.drawImage(src, dx, dy, dw, dh); } catch { /* 그림이 아직 없음 */ }
     }
     spent += performance.now() - t0;
     if (++copies === 30) {                               // 30번 평균이 3 ms를 넘으면(사파리의 WebGL 읽기 등) 장면을 건너뛰며 비춤 (최대 8장에 한 번)

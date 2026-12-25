@@ -15,7 +15,9 @@ html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: 
 #film .base .fb { fill: var(--base); }
 #film .base .fg { opacity: .9; }
 #film .base .bk { fill: #020101; }                                   /* v2: 필름이 뜰 때 바깥 바탕 */
-#film .mir canvas { position: absolute; display: block; background: #18120e; }   /* v2: 앞뒤 컷에 비춘 그림 */
+/* v2: 앞뒤 컷에 비춘 그림. transform 등은 작품의 canvas { left:50%; transform: translate(-50%,-50%) } 같은 규칙을 끊음 (운해·말티재·모닥불) */
+#film .mir canvas { position: absolute; display: block; background: #18120e; image-rendering: pixelated;
+                   transform: none; margin: 0; max-width: none; max-height: none; }
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
