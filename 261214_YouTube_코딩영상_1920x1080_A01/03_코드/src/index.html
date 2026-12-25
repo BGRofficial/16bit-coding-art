@@ -58,15 +58,16 @@
    세로 화면 = 3:4 컷이 위아래로 이어진 띠, 가로 화면 = 4:3 컷이 옆으로 이어진 띠. 위치·크기는 film_frame.js가 정함.
    ?ui=0(그림만)·?ui=console(예전 콘솔 화면)에서는 html.film이 안 붙어 아무것도 바뀌지 않는다. */
 html.film #bar, html.film #con, html.film #credit { display: none !important; }
-html.film, html.film body { background: #070605; }
+html.film, html.film body { background: #0b0806; }
 html.film #stage { position: fixed !important; left: var(--film-l, 0px); right: var(--film-r, 0px);
                    top: var(--film-t, 0px); bottom: var(--film-b, 0px); }
 #film { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden;
-        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #070605; --bw: 32px; --fs: 13px; --pad: 20px;
+        --ink: #f3bf98; --dim: rgba(243, 191, 152, .5); --hot: #ffe4cf; --base: #0b0806; --bw: 32px; --fs: 13px; --pad: 20px;
         color: var(--ink); font: 600 var(--fs)/1 "Barlow Condensed", "Noto Sans KR", system-ui, sans-serif;
         -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 #film .base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#film .base path { fill: var(--base); }
+#film .base .fb { fill: var(--base); }
+#film .base .fg { opacity: .9; }
 #film .edge { position: absolute; display: flex; align-items: center; white-space: nowrap; letter-spacing: .05em;
               text-shadow: 0 0 .55em rgba(255, 150, 100, .28); user-select: none; -webkit-user-select: none; }
 #film .ea { gap: calc(var(--fs) * 1.05); }
@@ -733,7 +734,9 @@ void main(){
   const film = document.createElement('div');
   film.id = 'film';
   film.innerHTML =
-    '<svg class="base" aria-hidden="true"><path fill-rule="evenodd"></path></svg>' +
+    '<svg class="base" aria-hidden="true"><defs><pattern id="filmGrain" patternUnits="userSpaceOnUse" width="160" height="160">' +
+      '<image width="160" height="160"></image></pattern></defs>' +
+      '<path class="fb" fill-rule="evenodd"></path><path class="fg" fill-rule="evenodd" fill="url(#filmGrain)"></path></svg>' +
     '<div class="edge ea" role="toolbar" aria-label="조작">' +
       `<span class="ttl"><b>${esc(no)}</b><i>${esc(title)}</i></span>` +
       '<button class="b play" aria-label="재생·정지 (Space)"><span class="pl">▶ PLAY</span><span class="clk"></span></button>' +
@@ -748,7 +751,21 @@ void main(){
     '</div>' +
     '<div class="edge eb" aria-hidden="true"></div>';
   document.body.appendChild(film);
-  const path = film.querySelector('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  const paths = film.querySelectorAll('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  {                                                      // 필름 바탕의 입자: 160px 잡음 한 장을 만들어 무늬로 깔아 둠(한 번만)
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const x = c.getContext('2d'), im = x.createImageData(160, 160), px = im.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const n = Math.random(), dust = Math.random() < 0.0015;   // 고운 입자 + 드문 먼지 점
+      px[i] = 255; px[i + 1] = 214; px[i + 2] = 178;
+      px[i + 3] = dust ? 70 : Math.round(n * n * 26);
+    }
+    x.putImageData(im, 0, 0);
+    const img = film.querySelector('image'), url = c.toDataURL('image/png');
+    img.setAttribute('href', url);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+  }
   const E = {
     play: film.querySelector('.play'), pl: film.querySelector('.pl'), clk: film.querySelector('.clk'),
     snd: film.querySelector('.snd'), spd: film.querySelector('.spd'), sx: film.querySelector('.sx'),
@@ -769,7 +786,7 @@ void main(){
     const key = vw + 'x' + vh;
     if (key === lastKey) return;
     lastKey = key;
-    const g = Math.round(Math.min(12, Math.max(5, L * 0.009)));                  // 컷 사이 틈
+    const g = Math.round(Math.min(port ? 24 : 26, Math.max(12, X * (port ? 0.042 : 0.028)))); // 컷 사이 틈 (실제 필름처럼 넉넉히)
     const b0 = Math.round(Math.min(44, Math.max(26, X * (port ? 0.085 : 0.05)))); // 띠 기본 두께
     const bMax = Math.max(b0, X * (port ? 0.125 : 0.075));
     let b = b0, len, fit = null;
@@ -810,7 +827,7 @@ void main(){
     const f = v => Math.round(v * 100) / 100;
     let d = `M0 0H${vw}V${vh}H0Z`;
     for (const s of starts) d += port ? rr(f(b), f(s), f(cross), f(len)) : rr(f(s), f(b), f(len), f(cross));
-    path.setAttribute('d', d);
+    paths.forEach(el => el.setAttribute('d', d));
 
     // 컷마다 번호 · © server_7095 16BIT · 번호A
     let html = '';

@@ -33,7 +33,9 @@
   const film = document.createElement('div');
   film.id = 'film';
   film.innerHTML =
-    '<svg class="base" aria-hidden="true"><path fill-rule="evenodd"></path></svg>' +
+    '<svg class="base" aria-hidden="true"><defs><pattern id="filmGrain" patternUnits="userSpaceOnUse" width="160" height="160">' +
+      '<image width="160" height="160"></image></pattern></defs>' +
+      '<path class="fb" fill-rule="evenodd"></path><path class="fg" fill-rule="evenodd" fill="url(#filmGrain)"></path></svg>' +
     '<div class="edge ea" role="toolbar" aria-label="조작">' +
       `<span class="ttl"><b>${esc(no)}</b><i>${esc(title)}</i></span>` +
       '<button class="b play" aria-label="재생·정지 (Space)"><span class="pl">▶ PLAY</span><span class="clk"></span></button>' +
@@ -48,7 +50,21 @@
     '</div>' +
     '<div class="edge eb" aria-hidden="true"></div>';
   document.body.appendChild(film);
-  const path = film.querySelector('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  const paths = film.querySelectorAll('path'), svg = film.querySelector('svg'), eb = film.querySelector('.eb');
+  {                                                      // 필름 바탕의 입자: 160px 잡음 한 장을 만들어 무늬로 깔아 둠(한 번만)
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const x = c.getContext('2d'), im = x.createImageData(160, 160), px = im.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const n = Math.random(), dust = Math.random() < 0.0015;   // 고운 입자 + 드문 먼지 점
+      px[i] = 255; px[i + 1] = 214; px[i + 2] = 178;
+      px[i + 3] = dust ? 70 : Math.round(n * n * 26);
+    }
+    x.putImageData(im, 0, 0);
+    const img = film.querySelector('image'), url = c.toDataURL('image/png');
+    img.setAttribute('href', url);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+  }
   const E = {
     play: film.querySelector('.play'), pl: film.querySelector('.pl'), clk: film.querySelector('.clk'),
     snd: film.querySelector('.snd'), spd: film.querySelector('.spd'), sx: film.querySelector('.sx'),
@@ -69,7 +85,7 @@
     const key = vw + 'x' + vh;
     if (key === lastKey) return;
     lastKey = key;
-    const g = Math.round(Math.min(12, Math.max(5, L * 0.009)));                  // 컷 사이 틈
+    const g = Math.round(Math.min(port ? 24 : 26, Math.max(12, X * (port ? 0.042 : 0.028)))); // 컷 사이 틈 (실제 필름처럼 넉넉히)
     const b0 = Math.round(Math.min(44, Math.max(26, X * (port ? 0.085 : 0.05)))); // 띠 기본 두께
     const bMax = Math.max(b0, X * (port ? 0.125 : 0.075));
     let b = b0, len, fit = null;
@@ -110,7 +126,7 @@
     const f = v => Math.round(v * 100) / 100;
     let d = `M0 0H${vw}V${vh}H0Z`;
     for (const s of starts) d += port ? rr(f(b), f(s), f(cross), f(len)) : rr(f(s), f(b), f(len), f(cross));
-    path.setAttribute('d', d);
+    paths.forEach(el => el.setAttribute('d', d));
 
     // 컷마다 번호 · © server_7095 16BIT · 번호A
     let html = '';
