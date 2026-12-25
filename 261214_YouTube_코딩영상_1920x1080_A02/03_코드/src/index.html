@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>말티재</title>
-<meta name="claude:search" content="충북 보은에서 속리산으로 넘어가는 고갯길 말티재를 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 해를 마주 보는 V자 골짜기의 숲 비탈을 굽이굽이 오르는 연회색 도로 위로 자동차들이 오르내리고, 굽이에서는 속도를 줄입니다. 산들바람이 숲을 쓸고 지나가면 나무가 반짝이고, 화면 아래와 오른쪽을 가득 채운 앞쪽 도트 나무 숲이 흔들리며 잎이 날리고, 해 둘레에는 도트 뭉게구름이 숨쉬듯 모양을 바꿉니다. 약 1분(60.7초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 숲 바람·새소리·멀리 지나가는 차 소리를 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
+<meta name="claude:search" content="충북 보은에서 속리산으로 넘어가는 고갯길 말티재를 그린 16비트·8비트 도트 그림 루프 애니메이션입니다. 해를 마주 보는 V자 골짜기의 숲 비탈을 굽이굽이 오르는 연회색 도로 위로 자동차들이 오르내리고, 굽이에서는 속도를 줄입니다. 산들바람이 숲을 쓸고 지나가면 나무가 반짝이고, 화면 아래와 오른쪽을 가득 채운 앞쪽 도트 나무 숲은 먼 가장자리에서 화면 아래로 올수록 나무가 커지고 잎 무리·그늘·가지가 세밀해져 원근감이 나며 흔들리고 잎이 날리고, 해 둘레에는 도트 뭉게구름이 숨쉬듯 모양을 바꿉니다. 약 1분(60.7초)마다 이음매 없이 반복되며, 아래 콘솔에 그 프레임을 만든 함수와 값이 표시됩니다. 곡에 코드로 합성한 숲 바람·새소리·멀리 지나가는 차 소리를 섞은 배경음이 그림과 맞춰 반복 재생되며, 켜고 끌 수 있습니다.">
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -134,12 +134,34 @@ void main(){
 }
 </script>
 
-<!-- 1단계-2: 능선 높이. 0 = 숲 능선 (V자 골짜기, 수관 울퉁불퉁), 1 = 골짜기 너머 먼 능선, 2 = 앞 숲 윗선 (사용자가 그린 선) -->
+<!-- 1단계-2: 능선 높이. 0 = 숲 능선 (V자 골짜기, 수관 울퉁불퉁), 1 = 골짜기 너머 먼 능선,
+     2 = 앞 숲 윗선 (사용자가 그린 선, r·g) + 앞 숲 배치선 (원근의 기준선, b·a) -->
 <script id="fsRidge" type="x-shader">
 uniform vec2 uRes;
 uniform vec2 uSk[NSKY];        // 숲 능선 꺾은선 (화면 가운데 기준 x, y)
 uniform vec2 uFar[NFAR];       // 먼 능선 꺾은선
 uniform vec2 uFg[NFG];         // 앞 숲 윗선 꺾은선 (화면 가운데 기준 x, y)
+float fgLine(float xc){
+  float h = uFg[0].y;
+  for (int k = 0; k < NFG - 1; k++){
+    if (xc >= uFg[k].x && xc <= uFg[k + 1].x) h = mix(uFg[k].y, uFg[k + 1].y, (xc - uFg[k].x) / max(uFg[k + 1].x - uFg[k].x, 1e-4));
+  }
+  if (xc > uFg[NFG - 1].x) h = uFg[NFG - 1].y;
+  return h;
+}
+// 앞 숲 배치선 = 윗선을 높이 FGYB 에서 부드럽게 자르고(오른쪽 언덕 위는 평평) 가로 ±0.2 로 고르게 편 선.
+// 나무 크기는 이 선 아래로 들어간 깊이로 정해진다 → 먼 가장자리는 작고, 화면 아래(가까운 쪽)로 갈수록 크다
+const float FGYB = 0.45;
+float fgLayout(float xc){
+  float acc = 0.0;
+  for (int k = 0; k < 17; k++){
+    float a = fgLine(xc + (float(k) - 8.0) * 0.025), d = FGYB - a;
+    float hk = max(0.15 - abs(d), 0.0) / 0.15;
+    acc += min(a, FGYB) - hk * hk * 0.15 * 0.25;                 // 부드러운 min
+  }
+  return acc / 17.0;
+}
+vec2 pack16(float h){ h = clamp(h, 0.0, 0.9999); return vec2(floor(h * 255.0) / 255.0, fract(h * 255.0)); }
 void main(){
   float dotH = 1.0 / uRes.y;
   float xc = cam(vec2(gl_FragCoord.x * dotH, 0.5)).x - uM0.x;
@@ -161,16 +183,11 @@ void main(){
     }
     if (xc > uFar[NFAR - 1].x) h = uFar[NFAR - 1].y;
     h += 0.012 * (noise1(xc * 5.0 + 11.0) - 0.5) + 0.004 * (noise1(xc * 22.0) - 0.5);
-  } else {                                        // 앞 숲 윗선: 장면 높이 −0.6 ~ 1.4 를 0 ~ 1 로 담음
-    h = uFg[0].y;
-    for (int k = 0; k < NFG - 1; k++){
-      if (xc >= uFg[k].x && xc <= uFg[k + 1].x) h = mix(uFg[k].y, uFg[k + 1].y, (xc - uFg[k].x) / max(uFg[k + 1].x - uFg[k].x, 1e-4));
-    }
-    if (xc > uFg[NFG - 1].x) h = uFg[NFG - 1].y;
-    h = (h + 0.6) / 2.0;
+  } else {                                        // 앞 숲 윗선·배치선: 장면 높이 −0.6 ~ 1.4 를 0 ~ 1 로 담음
+    gl_FragColor = vec4(pack16((fgLine(xc) + 0.6) / 2.0), pack16((fgLayout(xc) + 0.6) / 2.0));
+    return;
   }
-  h = clamp(h, 0.0, 0.9999);
-  gl_FragColor = vec4(floor(h * 255.0) / 255.0, fract(h * 255.0), 0.0, 1.0);
+  gl_FragColor = vec4(pack16(h), 0.0, 1.0);
 }
 </script>
 
@@ -353,56 +370,134 @@ vec3 leafCol(float code){
   return flip > 0.5 ? c * 1.25 + 0.05 : c * 0.75;
 }
 
-// 앞 숲: 사용자가 그린 선 안을 잎 뭉치로 가득 채운 도트 나무 숲
-//   윗선 = uRidge 3번째 줄 (화면 세로줄마다 장면 높이). 잎 뭉치 중심은 윗선보다 0.55r 아래까지만 → 윤곽이 선을 따라 울퉁불퉁
-//   아래쪽(가까운) 뭉치가 앞. 윗선에서 깊이 들어간 뭉치일수록 위 나무 그늘로 어둡다
-const float FGC = 0.075;                                          // 잎 뭉치 격자 칸 (장면 단위)
-float fgTopAt(float col){ vec4 t = texture2D(uRidge, vec2(col / uRes.x, 2.5 / 3.0)); return (t.r + t.g / 255.0) * 2.0 - 0.6; }
+// 앞 숲: 사용자가 그린 선 안을 도트 나무로 가득 채운 숲 — v2.4 원근: 먼 가장자리는 작고 단순, 아래(가까운 쪽)로 갈수록 크고 세밀
+//   윗선 = uRidge 3번째 줄 r·g (화면 세로줄마다 장면 높이). 나무 중심은 윗선보다 0.55r 아래까지만 → 윤곽이 선을 따라 울퉁불퉁
+//   배치선 = 같은 줄 b·a (윗선을 FGYB 에서 자르고 고르게 편 선). 나무 크기는 이 선 아래로 들어간 깊이 n 으로 정해진다
+//     크기 σ(n) = FS0 + FSG·n (FGC 배). 줄 좌표 v(n) = ln(σ/FS0) / (FSG·FGC·FRH)
+//     → 한 줄 내려갈 때마다 σ가 같은 비율(약 15 %)로 커져 크기가 갑자기 바뀌는 경계선이 없다. 도트 크기는 그대로
+//   가까운(큰) 나무일수록 수관이 둘레 덩이로 갈라져 윤곽이 불규칙하고, 수관 안 잎 무리(4~7도트)·명암 대비·그늘 속 가지가
+//   더해져 세밀해진다. 먼 가장자리 나무는 예전 잎 뭉치와 같은 모양. 아래쪽(가까운) 나무가 앞
+const float FGC = 0.075;                                          // 잎 뭉치 격자 칸의 기준 (장면 단위)
+const float FS0 = 0.8, FSG = 2.2, FRH = 0.85;                     // 가장자리 크기, 깊이 1 당 커지는 양, 줄 높이 / 칸 폭
+float fgSig(float n){ return FS0 + FSG * max(n, 0.0); }
+float fgV(float n){ return n < 0.0 ? n / (FS0 * FGC * FRH) : log(fgSig(n) / FS0) / (FSG * FGC * FRH); }
+float fgN(float v){ return v < 0.0 ? v * FS0 * FGC * FRH : FS0 * (exp(v * FSG * FGC * FRH) - 1.0) / FSG; }
+vec2 fgLines(float col){ vec4 t = texture2D(uRidge, vec2(col / uRes.x, 2.5 / 3.0)); return vec2(t.r + t.g / 255.0, t.b + t.a / 255.0) * 2.0 - 0.6; }
 float fgColOf(float x){ return ((x - uCam.y) / uCam.x + uCam.w) * uRes.y; }   // 장면 x → 화면 도트 열
-vec4 fgCanopy(vec2 p, vec2 fc, float dotS, float topHere){
+vec4 fgCanopy(vec2 p, vec2 fc, float dotS, vec2 lnHere){
+  float topHere = lnHere.x;
   if (p.y > topHere + 0.08) return vec4(0.0);
   const vec2 SUN2 = vec2(0.55, 0.83);                            // 화면에서 해 쪽 (오른쪽 위)
-  vec2 cell = floor(p / FGC);
-  float bestY = 1e9, be = 1.0, br = 1.0, bdeep = 0.0, bseed = 0.0;
-  vec2 bq = vec2(0.0);
-  for (int j = -1; j <= 1; j++){
+  const vec2 ROT6 = vec2(0.5, 0.8660254);                        // 60도 회전 (cos, sin)
+  float kp = floor(fgV(lnHere.y - p.y));                         // 이 도트가 든 줄
+  float bestY = 1e9, br = 1.0, bdeep = 0.0, bseed = 0.0, bnear = 0.0, bl = 1.0, be = 1.0;
+  vec2 bq = vec2(0.0), blq = vec2(0.0), bcen = vec2(0.0);
+  for (int j = -2; j <= 2; j++){                                 // 배치선이 기울고 아래 줄 나무가 커서 위아래 2줄씩 (±4줄·±3칸으로 넓혀도 같은 그림임을 확인)
+    float k = kp + float(j);
+    float cw = FGC * fgSig(fgN(k + 0.5));                        // 이 줄의 가로 칸
+    float off = hash11(k * 7.31 + 2.0);                          // 줄마다 가로로 어긋나게
+    float ip = floor(p.x / cw - off);
     for (int i = -1; i <= 1; i++){
-      vec2 id = cell + vec2(float(i), float(j));
-      float h1 = hash12(id + 3.1), h2 = hash12(id + 19.7), h3 = hash12(id + 47.3);
-      vec2 c = (id + 0.15 + 0.7 * vec2(h1, h2)) * FGC;
-      float r = FGC * (0.58 + 0.30 * h3);
-      float topC = fgTopAt(fgColOf(c.x));
-      if (c.y > topC - 0.55 * r) continue;                       // 선 밖으로 나가는 뭉치는 없음
-      float up = 0.6 + 0.6 * smoothstep(0.35, 0.0, topC - c.y);  // 윗선 가까운 뭉치일수록 크게 흔들림
+      vec2 id = vec2(ip + float(i), k);
+      float h1 = hash12(id + 3.1), h2 = hash12(id + 19.7), h3 = hash12(id + 47.3), h4 = hash12(id + 61.9);
+      float nc = fgN(k + 0.15 + 0.7 * h2);                       // 나무 깊이 (줄 안에서 들쭉날쭉)
+      float sc = fgSig(nc);
+      float irr = smoothstep(1.05, 2.5, sc);                     // 가까울수록 1: 덩이가 갈라지고 불규칙해짐
+      float xc = (id.x + off + 0.5 + 0.7 * (h1 - 0.5)) * cw;
+      vec2 ln = fgLines(fgColOf(xc));
+      vec2 c = vec2(xc, ln.y - nc);
+      float r = FGC * sc * (0.58 + (0.30 - 0.08 * irr) * h3);   // 가까운 나무는 덩이가 벌어지는 만큼 바탕 반지름을 줄여 칸 밖으로 넘치지 않게
+      if (c.y > ln.x - 0.55 * r) continue;                       // 선 밖으로 나가는 나무는 없음
+      float deep = ln.x - c.y;
+      float up = 0.6 + 0.6 * smoothstep(0.35, 0.0, deep);        // 윗선 가까운 나무일수록 크게 흔들림
       c.x += r * up * (0.10 * sin(PI2 * (2.0 * uLoop + h1)) + 0.12 * uFgW.x * sin(PI2 * (5.0 * uLoop + h2)));
       c.y += r * 0.04 * sin(PI2 * (3.0 * uLoop + h2));
       if (c.y >= bestY) continue;
       vec2 q = (p - c) / r;
-      float rr = dot(q, q);
-      if (rr > 1.5) continue;
+      if (dot(q, q) > 1.85) continue;                            // 덩이까지 합친 수관 끝 ≤ 1.33r
+      // 수관 = 가운데 덩이 + 둘레 덩이 6개. 먼 나무(irr 0)는 덩이가 모두 겹쳐 하나(예전 잎 뭉치와 같은 모양),
+      // 가까울수록 둘레 덩이가 벌어져 꽃양배추처럼 갈라진다. 가운데 덩이가 앞, 둘레는 아래쪽 덩이가 앞
       float ang = atan(q.y, q.x + 1e-5);
-      float edge = 1.0 + 0.09 * sin(ang * 6.0 + h1 * 17.0) + 0.05 * sin(ang * 11.0 + h2 * 29.0)
-                 + 0.14 * (hash12(floor(fc / 2.0) + floor(h3 * 97.0)) - 0.5);       // 잎 끝이 도트로 삐죽
-      if (rr < edge * edge){ bestY = c.y; bq = q; be = edge; br = r; bdeep = topC - c.y; bseed = h3; }
+      float e0 = 1.0 + (1.0 - irr) * (0.09 * sin(ang * 6.0 + h1 * 17.0) + 0.05 * sin(ang * 11.0 + h2 * 29.0));
+      float r0 = mix(1.0, 0.56 + 0.1 * h4, irr);
+      float hitKey = 9.0, hl = 1.0, he = 1.0;
+      vec2 hq = vec2(0.0);
+      float ed = 0.14 * (hash12(floor(fc / 2.0) + floor(h3 * 97.0)) - 0.5);                   // 잎 끝이 도트로 삐죽
+      vec2 d0 = q / r0;
+      float e = e0 + ed / r0 * (1.0 - 0.45 * irr);
+      if (dot(d0, d0) < e * e){ hitKey = -9.0; hq = d0; hl = r0; he = e; }
+      if (irr > 0.01){
+        vec2 v = vec2(cos(PI2 * h4), sin(PI2 * h4));
+        for (int l = 1; l < 7; l++){
+          float fl = float(l);
+          float g1 = hash11(fl * 3.1 + h1 * 37.0), g2 = hash11(fl * 5.3 + h2 * 41.0), g3 = hash11(fl * 7.7 + h3 * 43.0);
+          vec2 o = irr * ((0.42 + 0.22 * g1) * v + (g2 - 0.5) * 0.30 * vec2(-v.y, v.x));
+          float rl = mix(1.0, 0.40 + 0.20 * g3, irr);
+          v = vec2(v.x * ROT6.x - v.y * ROT6.y, v.x * ROT6.y + v.y * ROT6.x);
+          if (o.y >= hitKey) continue;
+          vec2 dl = (q - o) / rl;
+          float el = 1.0 + ed / rl;
+          if (dot(dl, dl) < el * el){ hitKey = o.y; hq = dl; hl = rl; he = el; }
+        }
+      }
+      if (hitKey < 8.0){ bestY = c.y; bq = q; br = r; bdeep = deep; bseed = h3; bnear = irr; blq = hq; bl = hl; be = he; bcen = c; }
     }
   }
   if (bestY > 1e8){
-    // 뭉치 사이 틈: 윗선 근처는 뒤가 비쳐 보이고, 안쪽은 짙은 잎 그늘로 채움
+    // 나무 사이 틈: 윗선 근처는 뒤가 비쳐 보이고, 안쪽은 짙은 잎 그늘로 채움
     if (p.y > topHere - 0.45 * FGC) return vec4(0.0);
     float t = hash12(floor(fc / vec2(2.0, 1.0)) + 7.0);
     return vec4(t > 0.75 ? vec3(0.09, 0.19, 0.07) : vec3(0.04, 0.10, 0.04), 1.0);
   }
-  vec3 n = normalize(vec3(bq, sqrt(max(be * be - dot(bq, bq), 0.0))));
+  vec3 LF = normalize(vec3(0.45, 0.75, 0.5));
+  vec3 nl = normalize(vec3(blq, sqrt(max(be * be - dot(blq, blq), 0.0))));               // 덩이 공 명암
+  vec2 qc = bq / 1.15;
+  vec3 nc3 = vec3(qc, sqrt(max(1.0 - dot(qc, qc), 0.0)));                                 // 수관 전체 둥근 명암
+  float light = mix(dot(nl, LF), dot(normalize(nc3), LF), 0.45 * bnear) * 0.5 + 0.5;
   float leaf = hash12(floor(fc / vec2(2.0, 1.0)) + bseed * 91.0) - 0.5;              // 잎 무늬 (2×1 도트)
-  float tone = (dot(n, normalize(vec3(0.45, 0.75, 0.5))) * 0.5 + 0.5) * 5.0 + leaf * 1.3
+  float tone = light * 5.0 + leaf * (1.3 - 1.0 * bnear) + bnear * (1.4 * (light - 0.72) - 0.3)   // 가까울수록 명암 대비가 크고 짙음
              - 1.5 * smoothstep(0.02, 0.40, bdeep) + 0.5 * uFgW.x * smoothstep(0.15, 0.0, bdeep);
-  if (length(bq) > be - 1.3 * dotS / br && dot(bq, SUN2) < 0.0) tone = 0.0;          // 그늘 쪽 테두리 1도트
+  // 가까운 나무의 잎 무리: 나무와 함께 움직이는 작은 격자(4~7도트)에 겹쳐 놓은 둥근 무리, 아래 무리가 앞
+  //   → 무리 윗머리가 해를 받아 밝은 반달 줄이 생기고, 그늘 쪽 테두리와 무리 사이 틈은 어둡다
+  if (bnear > 0.02){
+    float Cd = mix(4.0, 7.0, bnear);
+    vec2 g = (p - bcen) / (dotS * Cd), gc = floor(g);
+    float ky = 9.0, kr = 1.0;
+    vec2 kq = vec2(0.0);
+    for (int jj = -1; jj <= 1; jj++){
+      for (int ii = -1; ii <= 1; ii++){
+        vec2 cid = gc + vec2(float(ii), float(jj));
+        vec2 pt = cid + 0.15 + 0.7 * vec2(hash12(cid + bseed * 53.0), hash12(cid + bseed * 71.0 + 5.0));
+        float rc = 0.70 + 0.22 * hash12(cid + bseed * 29.0 + 3.0);
+        vec2 d = g - pt;
+        if (pt.y < ky && dot(d, d) < rc * rc){ ky = pt.y; kq = d / rc; kr = rc; }
+      }
+    }
+    if (ky > 8.0) tone -= 1.5 * bnear;                                                  // 무리 사이 틈: 잎 그늘
+    else {
+      float lk = dot(vec3(kq, sqrt(max(1.0 - dot(kq, kq), 0.0))), LF) * 0.5 + 0.5;
+      tone += bnear * 2.2 * (lk - 0.72);
+      if (length(kq) > 1.0 - 1.2 / (Cd * kr) && dot(kq, SUN2) < 0.0) tone -= bnear;      // 무리 그늘 쪽 테두리 1도트
+    }
+  }
+  // 가까운 나무의 그늘진 틈에는 줄기에서 뻗은 가지가 비친다 (수관 가운데서 뻗는 선 5~7개, 가장 어두운 칸에서만 보임, 테두리 1도트는 뺌)
+  float twig = 0.0;
+  if (bnear > 0.3 && tone < 1.0){
+    vec2 lp = (p - bcen) / dotS;
+    float rl = length(lp), R = br / dotS;
+    float nsp = 5.0 + floor(3.0 * fract(bseed * 7.3));
+    float a = atan(lp.y, lp.x + 1e-5) / PI2 * nsp + bseed * 11.0;
+    float off = abs(fract(a) - 0.5) / nsp * PI2 * rl;            // 가장 가까운 가지 선까지 거리 (도트)
+    if (rl > 0.2 * R && rl < 0.85 * R && off < 0.6 + 0.5 * (1.0 - rl / R)) twig = 1.0;
+  }
+  if (length(blq) > be - 1.3 * dotS / (br * bl) && dot(blq, SUN2) < 0.0){ tone = 0.0; twig = 0.0; }   // 덩이 그늘 쪽 테두리 1도트
   tone = clamp(floor(tone), 0.0, 4.0);
   vec3 col = tone < 0.5 ? vec3(0.05, 0.12, 0.05) : (tone < 1.5 ? vec3(0.12, 0.25, 0.08) : (tone < 2.5 ? vec3(0.24, 0.41, 0.12) : (tone < 3.5 ? vec3(0.43, 0.60, 0.18) : vec3(0.70, 0.83, 0.32))));
   float kind = fract(bseed * 13.7);
   if (kind < 0.025) col = mix(col, vec3(0.52, 0.24, 0.13) * (0.45 + 0.2 * tone), 0.6);   // 붉은 잎 나무 (레퍼런스 사진처럼 드문드문)
-  else if (kind < 0.18) col *= vec3(1.10, 1.06, 0.80);                                  // 연두 잎
-  else if (kind < 0.30) col *= vec3(0.80, 0.90, 0.86);                                  // 짙은 침엽수
+  else if (kind < 0.18 + 0.035 * bnear) col *= vec3(1.10, 1.06, 0.80);                  // 연두 잎
+  else if (kind < 0.30 + 0.035 * bnear) col *= vec3(0.80, 0.90, 0.86);                  // 짙은 침엽수
+  if (twig > 0.5) col = vec3(0.20, 0.14, 0.08);                                         // 가지
   return vec4(col, 1.0);
 }
 
@@ -447,8 +542,8 @@ void main(){
   float glow = ld < 0.035 ? 1.0 : (ld < 0.065 ? 0.45 : (ld < 0.12 ? 0.22 : (ld < 0.21 ? 0.10 : 0.0)));
   col += WARM * glow * (p.y > sky ? 1.0 : 0.45);
 
-  // ---- 앞 숲: 사용자가 그린 선 안을 도트 나무로 가득 (잎 뭉치 명암 5단계) ----
-  vec4 ft = fgCanopy(p, fc, dotS, fgTopAt(fc.x));
+  // ---- 앞 숲: 사용자가 그린 선 안을 도트 나무로 가득 (명암 5단계, 아래로 갈수록 크고 세밀) ----
+  vec4 ft = fgCanopy(p, fc, dotS, fgLines(fc.x));
   if (ft.a > 0.5) col = mix(ft.rgb, WARM, 0.06 * sunNear);
 
   // ---- 바람에 날리는 잎 (맨 앞) ----
@@ -592,7 +687,7 @@ void main(){
     const ext = (a, b, d) => { const sl = (b[1] - a[1]) / (b[0] - a[0]); return [b[0] + d, Math.min(0.95, Math.max(-0.5, b[1] + sl * d))]; };
     return [ext(pts[3], pts[0], -1.2), ...pts, ext(pts[pts.length - 4], pts[pts.length - 1], 1.2)];
   })();
-  const FGC = 0.075;                  // 앞 숲 잎 뭉치 격자 (셰이더와 같은 값)
+  const FGC = 0.075;                  // 앞 숲 잎 뭉치 격자의 기준 (셰이더와 같은 값, 가장자리 나무는 0.8배)
 
   // ---------- 도로: 레퍼런스(1920x1080) 위에서 딴 중심선 → 지면 좌표 ----------
   // 왼쪽 아래 화면 밖(앞쪽 나무 덩이 뒤)에서 시작해 굽이를 돌고, 골짜기 고개 너머로 사라진다
@@ -879,9 +974,9 @@ void main(){
       leafU.set([Math.floor(x * H), Math.floor(y * H), l.size, l.kind * 2 + flip], i * 4);
       if (x > 0 && x < A && y > 0 && y < 1) leafOn++;
     });
-    // 앞 숲: 윗선 가까운 잎 뭉치의 흔들림 (셰이더 fgCanopy 와 같은 식, 뭉치 반지름 0.73·FGC 기준)
+    // 앞 숲: 윗선 가까운 나무의 흔들림 (셰이더 fgCanopy 와 같은 식, 가장자리 나무 반지름 0.73·FS0·FGC 기준, FS0 = 0.8)
     const gF = gustAt(0, 20, tau);
-    const treePx = 0.73 * FGC * 1.2 * (0.10 * Math.sin(2 * Math.PI * 2 * tau) + 0.12 * gF) / CAM.k * H * dot;
+    const treePx = 0.73 * FGC * 0.8 * 1.2 * (0.10 * Math.sin(2 * Math.PI * 2 * tau) + 0.12 * gF) / CAM.k * H * dot;
     // 돌풍: 화면 가운데 지면과 화면 전체 최대
     const gc = ground(CAM.cx, 0.45);
     const gustC = gustAt(gc[0], gc[1], tau);
@@ -1011,7 +1106,7 @@ void main(){
     ['cloud',  'x − τ·2.0H (주기 2.0H)',          s => `${(-s.bandPx).toFixed(1)}px`,            '얇은 구름 띠 흐름'],
     ['gust',   'noiseP(U/45 + W/60 − 24τ)',       s => f2(s.gustC),                               '돌풍 세기 (화면 가운데)'],
     ['gustMax','max 화면 29곳',                   s => f2(s.gustMax),                             '가장 센 돌풍'],
-    ['tree',   'r(.10 sin 2π2τ + .12·gust)',      s => `${f2(s.treePx)}px`,                       '앞 숲 잎 뭉치 흔들림 (윗선)'],
+    ['tree',   'r(.10 sin 2π2τ + .12·gust)',      s => `${f2(s.treePx)}px`,                       '앞 숲 나무 흔들림 (윗선, 아래로 갈수록 나무 큼)'],
     ['up',     'θᵢ = fract(τ + φᵢ), 6대',         s => `${s.upOn}/6`,                             '오르는 차 (화면 안)'],
     ['down',   'θⱼ = fract(τ + φⱼ), 5대',         s => `${s.dnOn}/5`,                             '내려가는 차 (화면 안)'],
     ['s↑1',    'T⁻¹(θ) 시간 적분',                s => `${f3(s.s0)}·L` + (s.z0 ? ` 굽이${s.z0}` : ''), '↑1 위치 (도로 길이 비율)'],
@@ -1024,7 +1119,7 @@ void main(){
   const NO_FLASH = new Set(['τ', 'sun', 'cloud', 'gust', 'gustMax', 'tree', 's↑1', 'v↑1', 'len↑1']);   // 매 프레임 바뀌는 값은 깜빡이지 않음
   const esc = x => String(x).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   con.innerHTML =
-    `<span class="c">// malti.render() v2.3 — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${mmss(0.99999)} · 배경음 ${(BGM_SECONDS / 60).toFixed(1)}분 = ${BGM_LOOPS}바퀴 · 굽이 ${BEND_COUNT}개 · 도로 ${Math.round(ROAD_LEN)} m</span>\n` +
+    `<span class="c">// malti.render() v2.4 — 이미지 변경 #<span id="cnt">0</span> · <span id="ctime">00:00</span> / ${mmss(0.99999)} · 배경음 ${(BGM_SECONDS / 60).toFixed(1)}분 = ${BGM_LOOPS}바퀴 · 굽이 ${BEND_COUNT}개 · 도로 ${Math.round(ROAD_LEN)} m</span>\n` +
     '<div class="grid">' +
     ROWS.map((r, i) => `<span class="k">${esc(r[0])}</span><span>= ${esc(r[1])}</span><span>→</span><span class="v" id="v${i}"></span><span class="c rc">// ${esc(r[3])}</span>`).join('') +
     `</div><span class="c">// 출력: <span id="cout"></span> · 바이어 4×4 디더링</span>\n<span class="c">// 굽이 기록</span>\n<span id="log"></span>`;
