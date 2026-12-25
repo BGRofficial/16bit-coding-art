@@ -8,7 +8,7 @@
 // 하늘 층은 구름이 한 도트 옮길 때만 그 띠가 걸친 줄을 다시 칠해 올린다(updateLayerRect).
 import './frame.js';
 import { createApp, withUrlEnv, registerPalette, hexToLinear, createEmitterSwitch, PixelBuf } from './engine/pixelcore.js';
-import { W, H, T, FRAMES, SIGNAL, fract } from './period.js';
+import { W, H, T, FRAMES, SIGNAL, fract, PORT, wantPort } from './period.js';
 import { bakeSky, bakeClouds, paintSky, bandShift, bandRows } from './sky.js';
 import { bakeFore } from './fore.js';
 import { ENV as BASE, LAMP_COLOR, LAMP } from './light.js';
@@ -49,8 +49,16 @@ function fitCover(rd) {
   rd.setScale((r - s) / r <= 0.1 ? r : s);
 }
 
+// v1.3: 화면을 돌려 그림 방향(가로·세로)이 바뀌면 다시 열 때, 장면 시각·배속을 이어받는다(5초 안에 다시 열렸을 때만, A07 v1.7과 같음)
+const TURN_KEY = 'dohwa-turn';
+/** @type {{ sec: number, speed: number, at: number } | null} */ let carried = null;
+try {
+  const j = sessionStorage.getItem(TURN_KEY);
+  if (j) { sessionStorage.removeItem(TURN_KEY); const o = JSON.parse(j); if (Date.now() - o.at < 5000) carried = o; }
+} catch (e) { /* 저장소를 못 쓰는 틀(샌드박스)에서는 처음부터 */ }
+
 // 장면 시계: sec(0 … T초). 조작 막대가 배속(speed)과 위치를 바꾸고, 시간 막대를 끄는 동안(hold)은 멈춘다
-export const ctl = { sec: 0, speed: 1, hold: false };
+export const ctl = { sec: carried ? carried.sec : 0, speed: carried ? carried.speed : 1, hold: false };
 /** @type {{ painted: () => void } | null} */ let ui = null;
 const stat = { skyUploads: 0, lastRows: 0, level: 1 };
 
@@ -108,5 +116,18 @@ const clock = q.has('cap') ? { raf: (/** @type {(t: number) => void} */ f) => se
 const app = await createApp({ canvas: view, width: W, height: H, seed: 1, scenes: { main: scene }, initial: 'main', clock });
 ui = createUI({ app, ctl, clouds, shiftNow: () => shift, level: () => stat.level, colors: COLORS.length, bakeMs, stat });
 new ResizeObserver(() => requestAnimationFrame(() => { fitCover(app.renderer); if (app.loop.paused) app.loop.step(0); })).observe(view);
-/** @type {any} */ (globalThis).__dohwa = { ctl, app, clouds, fore, stat, signalLevel, bandShift };
+/** @type {any} */ (globalThis).__dohwa = { ctl, app, clouds, fore, stat, signalLevel, bandShift, port: PORT, wh: [W, H] };
 app.start();
+
+// v1.3: 열어 둔 채 화면을 돌려 그림 칸 방향이 바뀌면 그 방향 그림으로 다시 연다(A05 v1.7·A07 v1.7과 같음).
+// 사파리 주소창처럼 조금 바뀌는 것은 방향이 그대로라 다시 열지 않는다
+let turnTimer = 0;
+const stageEl = document.getElementById('stage');
+if (stageEl) new ResizeObserver(() => {
+  clearTimeout(turnTimer);
+  turnTimer = /** @type {any} */ (setTimeout(() => {
+    if (wantPort() === PORT) return;
+    try { sessionStorage.setItem(TURN_KEY, JSON.stringify({ sec: ctl.sec, speed: ctl.speed, at: Date.now() })); } catch (e) { /* 없어도 됨 */ }
+    location.reload();
+  }, 500));
+}).observe(stageEl);

@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>도화운 v1.2</title>
+<title>도화운 v1.3</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   /* 위: 그림 칸(검은 여백 없이 꽉 채움, v1.1). 칸 높이 = 화면 너비 × 9/16(그림과 같은 비율)이 기본이고, 화면이 낮아 다 못 들어가면
      칸이 줄고 그림은 칸을 덮도록 키워 위아래를 조금 자른다(main.js fitCover). 아래: 조작 막대와 콘솔은 남는 높이를 채운다.
-     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다 */
+     ?ui=0 이면 막대와 콘솔을 숨기고 그림이 화면 전체를 덮는다. 글꼴을 못 받으면 고정폭 글꼴로 대신한다.
+     v1.3: 그림 칸이 세로(높이 > 폭 × 1.05)면 같은 도트 크기의 세로 그림 270×(270 × 칸 비율)을 따로 그린다(period.js, ?layout=port|land) */
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body { display: flex; flex-direction: column; height: 100dvh; color: #e6e2ea;
          font: 11px/1 GalmuriMono11, Galmuri11, ui-monospace, monospace; -webkit-font-smoothing: none; }

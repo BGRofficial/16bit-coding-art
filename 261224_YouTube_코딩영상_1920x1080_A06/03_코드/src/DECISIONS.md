@@ -45,6 +45,12 @@
 - **Wires (v1.1):** every wire is a pixel-perfect 1-dot line (`wire()` drops the middle dot of each L-shaped step);
   nothing hangs on a wire (the v1.0 spacer knobs read as dots sticking out below). Two wires from the left pole that ran
   1 dot apart (reading as one 2-dot wire) were moved apart.
+- **Portrait (v1.3):** when the picture box is taller than wide (×1.05) the scene is a separate 270×(270 × box ratio,
+  360–600) picture at the same dot size (9:16 film cut → 270×480), chosen once at load (`?layout=port|land`, `?h=`), reloaded
+  on a turn with the clock carried (sessionStorage, 5 s). Foreground groups keep their size and move sideways (fore.js `SX`);
+  ground things (tree band, big tree, buildings) drop by DY = H − 270; the middle pole, amber signal and wires drop by
+  0.3·DY; the top crossbar and hanging signals stay. Sky: the 162 rows above the bottom keep landscape spacing, the extra
+  sky stretches the top 108 rows. Clouds: same sprites spread vertically. Landscape output is bit-identical to v1.2.
 - **Regions to check:** tower cloud (peach core left of centre, rose rim, dark-rose dissolving bottom, no hard dither
   line); signal box (amber lens, warm spill on box and arm, off lenses dark); poles (near-black, a faint warm left edge);
   top rows (sky colour to y 0 — v1.0 fixed a NaN that left the top row black); tree band (near-black, scalloped top).

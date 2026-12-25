@@ -1,7 +1,27 @@
 // @ts-check
 // 공통: 그림 크기, 루프 길이, 구름이 한 도트씩 옮겨 가는 박자, 항상 같은 값이 나오는 난수.
 // 모든 움직임은 장면 시계(초)의 함수이고, 한 바퀴(T초)에 정수 번 돈다 → 0초와 T초가 같은 그림(이음매 없음).
-export const W = 480, H = 270;                 // 그림 크기(도트). ×4 = 1920×1080 (도트 1개 = 4픽셀, 짝수 배율이라 영상에서 색이 안 번짐)
+// v1.3: 그림 칸(#stage)이 세로면 같은 도트 크기의 세로 그림(폭 270도트)을 따로 계산한다(A05 v1.7·A07 v1.7과 같은 방식).
+// 가로 480×270을 세로 칸에 덮어 키우면 가운데 1/3만 크게 보였다(필름 틀 v2 세로 9:16 컷). 세로 그림 높이 = 270 × 칸 비율(360–600, 9:16 컷 = 480).
+// 정하는 것은 열 때 한 번, 화면을 돌려 방향이 바뀌면 main.js가 다시 연다. ?layout=port|land 로 고정, ?h=<높이>(세로일 때). 노드(시험)에서는 가로
+const PAGE = typeof document !== 'undefined' && typeof location !== 'undefined';
+const QS = PAGE ? new URLSearchParams(location.search) : null;
+function pickLayout() {
+  if (!PAGE || !QS) return { port: false, h: 270 };
+  const st = document.getElementById('stage'), w = st?.clientWidth || innerWidth, h = st?.clientHeight || innerHeight;
+  const lay = QS.get('layout');
+  const port = lay ? lay === 'port' : h > w * 1.05;
+  const want = Number(QS.get('h')) || Math.round((270 * h) / Math.max(1, w));
+  return { port, h: port ? Math.min(600, Math.max(360, want)) : 270 };
+}
+const LAYOUT = pickLayout();
+/** 세로 그림인가 (v1.3) */
+export const PORT = LAYOUT.port;
+/** 지금 그림 칸으로 다시 정하면 세로인가 (열어 둔 채 화면을 돌렸는지 볼 때, main.js). ?layout 으로 고정했으면 늘 지금 것 */
+export const wantPort = () => (PAGE && QS && !QS.get('layout') ? pickLayout().port : PORT);
+export const W = PORT ? 270 : 480, H = LAYOUT.h; // 그림 크기(도트). 가로 ×4 = 1920×1080 (도트 1개 = 4픽셀, 짝수 배율이라 영상에서 색이 안 번짐), 세로 9:16 = 270×480
+/** 세로 그림에서 아래(지평선·나무 띠)를 가로 그림보다 내리는 도트 수. 가로 0 */
+export const DY = H - 270;
 export const FPS = 60;                         // 엔진 틱 (1/60초)
 export const T = 240;                          // 그림 한 바퀴 240초 = 4분
 export const FRAMES = T * FPS;                 // 14400틱

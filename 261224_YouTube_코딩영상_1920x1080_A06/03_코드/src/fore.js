@@ -5,14 +5,26 @@
 // 거의 검은 바탕색에 면 방향(법선)을 넣어 두면, 엔진이 해 진 쪽(왼쪽 앞)의 약한 빛으로 기둥 왼쪽 가장자리를 살짝 밝히고
 // 노란 신호등 빛이 상자·가로대·기둥에 비친다.
 import { PixelBuf } from './engine/pixelcore.js';
-import { W, H, rng, clamp, lerp, noise1, fbm, hash2 } from './period.js';
+import { W, H, DY, PORT, rng, clamp, lerp, noise1, fbm, hash2 } from './period.js';
 import { FORE, TREE, AMBER, LENS_OFF } from './palette.js';
 import { lift } from './light.js';
 
 const Z_POLE = 0.40, Z_WIRE = 0.405, Z_TREE_NEAR = 0.38, Z_TREE = 0.43, Z_BLDG = 0.47;
 
+// v1.3 세로 그림(폭 270): 가로 그림의 무리를 도트 크기 그대로 옆으로 모은다(가로에서는 모두 0 → 가로 그림은 그대로).
+// a 왼쪽 신호등 기둥·발판·가로대 · b 가운데 전봇대 · c 가로대에 매단 신호등 · d 오른쪽 기둥·가로등·노란 신호등·오른쪽 끝 신호등
+// · tree 왼쪽 큰 나무 · bl/bm/br 왼쪽·가운데·오른쪽 낮은 건물. 위에 달린 것(가로대·전선·신호등)은 가로와 같은 높이,
+// 땅에 선 것(나무·건물·나무 띠)은 DY만큼 내린다 → 늘어난 가운데 높이는 하늘과 구름이 차지한다.
+const SX = PORT ? { a: -62, b: -99, c: -150, d: -209, tree: -40, bl: -54, bm: -140, br: -209 }
+  : { a: 0, b: 0, c: 0, d: 0, tree: 0, bl: 0, bm: 0, br: 0 };
+const ARM = PORT ? 30 : 47;
+/** 세로 그림에서 가운데 전봇대·노란 신호등·전선을 내리는 도트 (위 가로대·매단 신호등은 그대로) → 전선 그물이 화면 위 1/3쯤에 걸린다. 가로 0 */
+const MY = PORT ? Math.round(DY * 0.3) : 0;                    // 오른쪽 기둥 가로등 팔 길이 (세로는 가운데 전봇대 가로등과 겹치지 않게 짧게)
+/** 아래 나무 띠의 둥근 머리 [가운데 x, 너비, 높이] */
+const BUMPS = PORT ? [[150, 40, 14], [238, 28, 9], [20, 34, 8]] : [[236, 40, 14], [378, 28, 9], [58, 34, 8]];
+
 /** 노란 신호등 렌즈 자리 (빛 내는 몸의 가운데, main.js가 점 조명을 둔다) */
-export const SIGNAL_LAMP = { x: 455, y: 109, r: 4 };
+export const SIGNAL_LAMP = { x: 455 + SX.d, y: 109 + MY, r: 4 };
 
 /**
  * @returns {{ play: PixelBuf, lamp: { x: number, y: number, r: number, px: number[] }, stats: any }}
@@ -74,48 +86,59 @@ export function bakeFore() {
     }
     for (const [x, y] of keep) dot(x, y, c, 0, 0, Z_WIRE);
   };
+  /**
+   * 무리 사이 전선 (v1.3): 두 끝을 그 무리의 자리로 옮기고(세로는 MY만큼 아래로), 줄 길이가 줄면 처짐도 같은 비율로 줄인다(가로에서는 그대로).
+   * 무리 'L'·'R' = 화면 왼쪽·오른쪽 밖
+   * @param {string} ga @param {number} x0 @param {number} y0 @param {string} gb @param {number} x1 @param {number} y1 @param {number} sag
+   */
+  const link = (ga, x0, y0, gb, x1, y1, sag, c = FORE[0]) => {
+    const mx = (/** @type {string} */ g, /** @type {number} */ x) => (g === 'L' ? x : g === 'R' ? x - 480 + W : x + /** @type {any} */ (SX)[g]);
+    const ax = mx(ga, x0), bx = mx(gb, x1);
+    wire(ax, y0 + MY, bx, y1 + MY, PORT ? (sag * Math.abs(bx - ax)) / Math.max(1, Math.abs(x1 - x0)) : sag, c);
+  };
 
   // ---- 아래: 낮은 건물 (나무 뒤) ----
-  box(108, 178, 56, 92, FORE[2], Z_BLDG);
-  for (let x = 108; x < 164; x += 4) dot(x, 176, FORE[2], 0, -0.5, Z_BLDG), dot(x, 177, FORE[2], 0, 0, Z_BLDG);   // 옥상 난간 기둥
-  for (let x = 108; x < 164; x++) dot(x, 175, FORE[2], 0, -0.6, Z_BLDG);
-  box(436, 186, 44, 84, FORE[2], Z_BLDG);
-  box(300, 196, 40, 74, FORE[2], Z_BLDG);
+  box(108 + SX.bl, 178 + DY, 56, 92, FORE[2], Z_BLDG);
+  for (let x = 108; x < 164; x += 4) dot(x + SX.bl, 176 + DY, FORE[2], 0, -0.5, Z_BLDG), dot(x + SX.bl, 177 + DY, FORE[2], 0, 0, Z_BLDG);   // 옥상 난간 기둥
+  for (let x = 108; x < 164; x++) dot(x + SX.bl, 175 + DY, FORE[2], 0, -0.6, Z_BLDG);
+  box(436 + SX.br, 186 + DY, 44, 84, FORE[2], Z_BLDG);
+  box(300 + SX.bm, 196 + DY, 40, 74, FORE[2], Z_BLDG);
 
   // ---- 기둥과 가로대 ----
   // 왼쪽 신호등 기둥 (굵은 강철, 위는 화면 밖) + 이음 띠
-  pole(84, 15, 0, H, FORE[4]);
-  for (const y of [42, 128]) for (let x = 83; x < 100; x++) dot(x, y, FORE[5], (x - 91.5) / 9, -0.4);
+  const a = SX.a, c0 = SX.c, d = SX.d, b = SX.b;
+  pole(84 + a, 15, 0, H, FORE[4]);
+  for (const y of [42, 128]) for (let x = 83; x < 100; x++) dot(x + a, y, FORE[5], (x - 91.5) / 9, -0.4);
   // 기둥 위 점검 발판 난간 (사진 왼쪽 위 철망 같은 구조)
-  for (let x = 40; x <= 84; x += 11) bar(x, 30, x, 76, 1.6, FORE[3]);
-  bar(40, 30, 84, 30, 2, FORE[3]); bar(40, 52, 84, 52, 1.4, FORE[3]); bar(40, 76, 84, 76, 2, FORE[3]);
-  bar(40, 30, 34, 36, 1.4, FORE[3]);
-  for (let k = 0; k < 4; k++) bar(40 + k * 11, 76, 51 + k * 11, 52, 1.2, FORE[3]);   // 대각 보강
+  for (let x = 40; x <= 84; x += 11) bar(x + a, 30, x + a, 76, 1.6, FORE[3]);
+  bar(40 + a, 30, 84 + a, 30, 2, FORE[3]); bar(40 + a, 52, 84 + a, 52, 1.4, FORE[3]); bar(40 + a, 76, 84 + a, 76, 2, FORE[3]);
+  bar(40 + a, 30, 34 + a, 36, 1.4, FORE[3]);
+  for (let k = 0; k < 4; k++) bar(40 + k * 11 + a, 76, 51 + k * 11 + a, 52, 1.2, FORE[3]);   // 대각 보강
   // 가로대 (왼쪽 기둥 → 오른쪽 끝, 오른쪽으로 갈수록 살짝 가늘어짐) + 버팀대 + 위 당김줄
-  for (let x = 92; x < W; x++) { const th = lerp(6, 4, (x - 92) / (W - 92)); for (let y = 0; y < th; y++) dot(x, 12 + y, FORE[4], 0, (y / (th - 1)) * 1.8 - 0.9); }
-  bar(98, 46, 168, 17, 3, FORE[4]);
-  wire(96, 4, 250, 13, 0, FORE[3]);                            // 가로대 위 당김줄 (전선처럼 한 도트 두께)
+  for (let x = 92 + a; x < W; x++) { const th = lerp(6, 4, (x - 92 - a) / (W - 92 - a)); for (let y = 0; y < th; y++) dot(x, 12 + y, FORE[4], 0, (y / (th - 1)) * 1.8 - 0.9); }
+  bar(98 + a, 46, 168 + a, 17, 3, FORE[4]);
+  wire(96 + a, 4, 250 + a, 13, 0, FORE[3]);                    // 가로대 위 당김줄 (전선처럼 한 도트 두께)
   // 가로대에 매단 신호등 (꺼짐, 가로 3구)
-  for (const bx of [294, 338]) bar(bx, 17, bx, 21, 2, FORE[3]);
-  box(284, 20, 64, 15, FORE[3]);
+  for (const bx of [294, 338]) bar(bx + c0, 17, bx + c0, 21, 2, FORE[3]);
+  box(284 + c0, 20, 64, 15, FORE[3]);
   for (let k = 0; k < 3; k++) {
-    const cx = 295 + k * 21, cy = 27;
+    const cx = 295 + k * 21 + c0, cy = 27;
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y <= 18) dot(cx + x, cy + y, k === 0 ? LENS_OFF[0] : k === 2 ? LENS_OFF[1] : AMBER.off, x / 5, y / 5);
     for (let x = -5; x <= 5; x++) dot(cx + x, cy - 5, FORE[5], 0, -0.9), dot(cx + x, cy - 6, FORE[5], 0, -0.9);   // 차양
   }
   // 오른쪽 끝 신호등 (반쯤 화면 밖)
-  bar(466, 17, 466, 30, 2, FORE[3]);
-  box(456, 30, 30, 16, FORE[3]);
+  bar(466 + d, 17, 466 + d, 30, 2, FORE[3]);
+  box(456 + d, 30, 30, 16, FORE[3]);
   // 오른쪽 기둥 (가늘고 높음) + 가로등 팔과 등
-  pole(412, 9, 0, H, FORE[4]);
-  for (let i = 0; i <= 40; i++) { const t = i / 40, x = lerp(413, 366, t), y = 58 - Math.sin(t * Math.PI * 0.5) * 10; bar(x, y, x - 1.2, y - 0.2, 2.4, FORE[4]); }
-  box(354, 46, 16, 5, FORE[3]); for (let x = 356; x < 368; x++) dot(x, 51, FORE[5], 0, 0.9);
+  pole(412 + d, 9, 0, H, FORE[4]);
+  for (let i = 0; i <= 40; i++) { const t = i / 40, x = lerp(413 + d, 413 - ARM + d, t), y = 58 - Math.sin(t * Math.PI * 0.5) * 10; bar(x, y, x - 1.2, y - 0.2, 2.4, FORE[4]); }
+  box(413 - ARM - 12 + d, 46, 16, 5, FORE[3]); for (let x = 413 - ARM - 10; x < 413 - ARM + 2; x++) dot(x + d, 51, FORE[5], 0, 0.9);
   // 노란 신호등 (켜짐): 기둥 오른쪽 팔 + 가로 3구 상자 + 아래 작은 카메라
-  bar(420, 106, 434, 106, 3, FORE[4]);
-  box(432, 100, 47, 18, FORE[3]);
+  bar(420 + d, 106 + MY, 434 + d, 106 + MY, 3, FORE[4]);
+  box(432 + d, 100 + MY, 47, 18, FORE[3]);
   /** @type {number[]} */ const lampPx = [];
   for (let k = 0; k < 3; k++) {
-    const cx = 441 + k * 14, cy = 109;
+    const cx = 441 + k * 14 + d, cy = 109 + MY;
     for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
       const d2 = x * x + y * y;
       if (d2 > 22) continue;
@@ -127,28 +150,28 @@ export function bakeFore() {
     }
     for (let x = -6; x <= 6; x++) dot(cx + x, cy - 6, FORE[5], 0, -0.9), dot(cx + x, cy - 7, FORE[6], 0, -0.9);
   }
-  bar(426, 122, 426, 128, 2, FORE[3]); box(420, 127, 14, 6, FORE[3]); box(431, 128, 4, 4, FORE[2]);
+  bar(426 + d, 122 + MY, 426 + d, 128 + MY, 2, FORE[3]); box(420 + d, 127 + MY, 14, 6, FORE[3]); box(431 + d, 128 + MY, 4, 4, FORE[2]);
   // 가운데 전봇대 (콘크리트, 위로 갈수록 가늘다) + 완금 2개 + 애자 + 발판 볼트 + 꼭대기 가로등 팔
-  pole(195, 8, 56, H, FORE[5], 2);
-  for (let y = 132; y < 200; y += 9) { dot(193, y, FORE[5], -0.8, 0); dot(203, y + 4, FORE[5], 0.8, 0); }
-  bar(160, 86, 238, 86, 3.4, FORE[4]);
-  bar(178, 113, 220, 113, 3, FORE[4]);
-  bar(185, 95, 196, 87, 1.4, FORE[3]); bar(212, 95, 201, 87, 1.4, FORE[3]);   // 완금 버팀
-  for (const x of [165, 178, 216, 232]) { box(x - 1, 81, 3, 3, FORE[5]); dot(x, 80, FORE[5], 0, -0.8); }
-  for (const x of [182, 214]) { box(x - 1, 108, 3, 3, FORE[5]); dot(x, 107, FORE[5], 0, -0.8); }
-  for (let i = 0; i <= 30; i++) { const t = i / 30, x = lerp(199, 230, t), y = 62 - Math.sin(t * Math.PI * 0.55) * 9; bar(x, y, x + 1, y, 2, FORE[4]); }
-  box(226, 51, 11, 4, FORE[3]);
+  pole(195 + b, 8, 56 + MY, H, FORE[5], 2);
+  for (let y = 132 + MY; y < 200 + MY; y += 9) { dot(193 + b, y, FORE[5], -0.8, 0); dot(203 + b, y + 4, FORE[5], 0.8, 0); }
+  bar(160 + b, 86 + MY, 238 + b, 86 + MY, 3.4, FORE[4]);
+  bar(178 + b, 113 + MY, 220 + b, 113 + MY, 3, FORE[4]);
+  bar(185 + b, 95 + MY, 196 + b, 87 + MY, 1.4, FORE[3]); bar(212 + b, 95 + MY, 201 + b, 87 + MY, 1.4, FORE[3]);   // 완금 버팀
+  for (const x of [165, 178, 216, 232]) { box(x - 1 + b, 81 + MY, 3, 3, FORE[5]); dot(x + b, 80 + MY, FORE[5], 0, -0.8); }
+  for (const x of [182, 214]) { box(x - 1 + b, 108 + MY, 3, 3, FORE[5]); dot(x + b, 107 + MY, FORE[5], 0, -0.8); }
+  for (let i = 0; i <= 30; i++) { const t = i / 30, x = lerp(199 + b, 230 + b, t), y = 62 + MY - Math.sin(t * Math.PI * 0.55) * 9; bar(x, y, x + 1, y, 2, FORE[4]); }
+  box(226 + b, 51 + MY, 11, 4, FORE[3]);
   // 변압기 (전봇대 옆 원통)
-  for (let y = 124; y < 146; y++) for (let x = 204; x < 214; x++) dot(x, y, FORE[3], ((x - 208.5) / 5), y === 124 ? -0.8 : 0);
+  for (let y = 124 + MY; y < 146 + MY; y++) for (let x = 204; x < 214; x++) dot(x + b, y, FORE[3], ((x - 208.5) / 5), y === 124 + MY ? -0.8 : 0);
 
   // ---- 전선 (1도트, 가장 어두움) ----
-  wire(160, 86, -2, 102, 6); wire(165, 82, -2, 74, 4);
-  wire(238, 86, 482, 100, 12); wire(232, 82, 412, 70, 8); wire(412, 70, 482, 66, 2);
-  wire(178, 113, -2, 152, 6); wire(220, 113, 412, 156, 14); wire(412, 156, 482, 162, 3);
-  wire(99, 50, 412, 132, 20);                                   // 왼쪽 기둥에서 구름 앞을 비스듬히 건너가는 긴 줄 (옆 줄과 겹쳐 굵어 보이지 않게 띄움)
-  wire(99, 66, 178, 113, 6);
-  wire(214, 108, 300, 200, 10);                                 // 늘어진 인입선
-  wire(420, 112, 482, 132, 3);
+  link('b', 160, 86, 'L', -2, 102, 6); link('b', 165, 82, 'L', -2, 74, 4);
+  link('b', 238, 86, 'R', 482, 100, 12); link('b', 232, 82, 'd', 412, 70, 8); link('d', 412, 70, 'R', 482, 66, 2);
+  link('b', 178, 113, 'L', -2, 152, 6); link('b', 220, 113, 'd', 412, 156, 14); link('d', 412, 156, 'R', 482, 162, 3);
+  link('a', 99, 50, 'd', 412, 132, 20);                         // 왼쪽 기둥에서 구름 앞을 비스듬히 건너가는 긴 줄 (옆 줄과 겹쳐 굵어 보이지 않게 띄움)
+  link('a', 99, 66, 'b', 178, 113, 6);
+  if (!PORT) wire(214, 108, 300, 200, 10);                     // 늘어진 인입선 (가운데 건물로. 세로 그림은 건물이 멀리 내려가 300도트 넘는 곧은 줄이 돼서 뺌)
+  link('d', 420, 112, 'R', 482, 132, 3);
 
   // ---- 나무 ----
   /**
@@ -200,21 +223,25 @@ export function bakeFore() {
     }
   };
   // 왼쪽 위 큰 나무 (기둥 뒤): 큰 덩어리 + 오른쪽으로 뻗은 가지 끝 덩어리, 가지 끝에 잎 달린 잔가지가 구름 쪽으로
-  const lt = (/** @type {number} */ x, /** @type {number} */ y) => {
+  // 세로 그림은 땅에 선 나무라 DY만큼 내리고 옆으로 tx만큼 (가로 0)
+  const tx = SX.tree, ty = DY;
+  const lt0 = (/** @type {number} */ x, /** @type {number} */ y) => {
     const d1 = (1 - Math.hypot((x - 26) / 66, (y - 120) / 64)) * 40, d2 = (1 - Math.hypot((x - 96) / 34, (y - 146) / 22)) * 22;
     const d3 = (1 - Math.hypot((x - 6) / 44, (y - 62) / 24)) * 22;
     return Math.max(d1, d2, d3) + (noise1(x * 0.09 + y * 0.04, 77) - 0.5) * 10;
   };
-  bar(70, 186, 118, 150, 2.2, TREE[1], Z_TREE); bar(96, 160, 124, 136, 1.6, TREE[1], Z_TREE);   // 가지 (덩어리 사이로 보이는)
-  const nLeft = crown(lt, [0, 28, 140, 205], 501, Z_TREE);
-  sprig(120, 140, -0.35, 26, 0.035, 61); sprig(124, 150, 0.25, 20, 0.05, 62); sprig(110, 128, -0.9, 18, 0.06, 63); sprig(60, 60, -0.3, 20, 0.04, 64);
+  const lt = PORT ? (/** @type {number} */ x, /** @type {number} */ y) => lt0(x - tx, y - ty) : lt0;
+  bar(70 + tx, 186 + ty, 118 + tx, 150 + ty, 2.2, TREE[1], Z_TREE); bar(96 + tx, 160 + ty, 124 + tx, 136 + ty, 1.6, TREE[1], Z_TREE);   // 가지 (덩어리 사이로 보이는)
+  const nLeft = crown(lt, [0 + tx, 28 + ty, 140 + tx, 205 + ty], 501, Z_TREE);
+  sprig(120 + tx, 140 + ty, -0.35, 26, 0.035, 61); sprig(124 + tx, 150 + ty, 0.25, 20, 0.05, 62); sprig(110 + tx, 128 + ty, -0.9, 18, 0.06, 63); sprig(60 + tx, 60 + ty, -0.3, 20, 0.04, 64);
   // 아래 나무 띠: 가운데 하나가 조금 높고, 왼쪽·오른쪽에도 둥근 머리 (몰리지 않게 고르게)
   const band = (/** @type {number} */ x, /** @type {number} */ y) => {
-    const top = 210 - 14 * Math.exp(-(((x - 236) / 40) ** 2)) - 9 * Math.exp(-(((x - 378) / 28) ** 2)) - 8 * Math.exp(-(((x - 58) / 34) ** 2))
+    const [b0, b1, b2] = BUMPS;
+    const top = 210 + DY - b0[2] * Math.exp(-(((x - b0[0]) / b0[1]) ** 2)) - b1[2] * Math.exp(-(((x - b1[0]) / b1[1]) ** 2)) - b2[2] * Math.exp(-(((x - b2[0]) / b2[1]) ** 2))
       + (noise1(x * 0.06, 88) - 0.5) * 12;
     return y - top;
   };
-  const nBand = crown(band, [0, 180, W, H], 502, Z_TREE_NEAR);
-  for (let y = 222; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, y > 250 ? TREE[0] : TREE[1], 0, -0.2, Z_TREE_NEAR + 0.005);   // 아래는 빈틈 없이
+  const nBand = crown(band, [0, 180 + DY, W, H], 502, Z_TREE_NEAR);
+  for (let y = 222 + DY; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, y > 250 + DY ? TREE[0] : TREE[1], 0, -0.2, Z_TREE_NEAR + 0.005);   // 아래는 빈틈 없이
   return { play: pb, lamp: { ...SIGNAL_LAMP, px: lampPx }, stats: { clustersLeft: nLeft, clustersBand: nBand, rand: R() } };
 }
